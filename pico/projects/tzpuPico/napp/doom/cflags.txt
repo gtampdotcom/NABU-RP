@@ -1,0 +1,2 @@
+# A firmware driver: its build (the firmware: -O3, the FPU, softfp calls), and its warnings as the firmware has them.
+-march=armv8-m.main+fp+dsp -mfloat-abi=softfp -O3 -fno-math-errno -Wno-unused-function -Wno-unused-variable -Wno-unused-but-set-variable -Wno-unused-label -Wno-empty-body -Wno-sign-compare -Wno-implicit-fallthrough -Wno-missing-field-initializers -Wno-misleading-indentation -Wno-unused-but-set-parameter -Wno-dangling-pointer

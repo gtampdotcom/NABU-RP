@@ -1,0 +1,255 @@
+/* picoZ80 JSON Configuration
+   Partition 1: Sharp MZ-80B
+   Partition 2: NABU PC with boot menu
+
+   Initialisation Order:
+   1.  Default: All Physical
+   2.  Apply Core Configuration.
+   3.  Apply Driver Configuration.
+   4.  Apply Memory Configuration.
+   5.  Apply IO Configuration.
+*/
+
+{
+  "rp2350": {
+            "core": {
+                    "voltage":   1.15,
+                    "cpufreq":   240000000,
+                    "psramfreq": 133000000
+                    },
+            "z80": [
+                    /* Bootloader Configuration (not used) */
+                    {
+                    },
+
+                    /* RP2350 Partition 1: Sharp MZ-80B */
+                    {
+                    "core":   {
+                              "voltage":    1.20,
+                              "cpufreq":    320000000,
+                              "psramfreq":  133000000
+                              },
+                    "memory": [   {
+                                  "enable":     0,
+                                  "addr":       0x0000,
+                                  "size":       0x10000,
+                                  "type":       "PHYSICAL",
+                                  "func":       "",
+                                  "tcycwait":   0,
+                                  "tcycsync":   0,
+                                  "bank":       0,
+                                  "task":       "",
+                                  "file":       "",
+                                  "fileofs":    0
+                                  }
+                              ],
+                    "io":     [   {
+                                  "enable":     0,
+                                  "addr":       0x0000,
+                                  "size":       0x10000,
+                                  "type":       "PHYSICAL",
+                                  "func":       ""
+                                  }
+                              ],
+                    "drivers":[   {
+                                  "name":       "MZ80B",
+                                  "enable":     1,
+                                  "type":       "VIRTUAL",
+                                  "if":         [
+                                                  /* MZ-8BFI Floppy Disk Interface.
+                                                     MB8866-based FDC at I/O ports 0xD8-0xDE.
+                                                  */
+                                                  {
+                                                  "name":     "MZ-8BFI",
+                                                  "type":     "VIRTUAL",
+                                                  "enable":   1,
+                                                  "rom":      [ ],
+                                                  "param":    [ {
+                                                                "file":       "dsk/MZ-80B.dsk",
+                                                                "enable":     1
+                                                                }
+                                                              ]
+                                                  },
+
+                                                  /* MZ-1E14 QD Interface Card.
+                                                     Interface with ROM containing QD drivers.
+                                                  */
+                                                  {
+                                                  "name":     "MZ-1E14",
+                                                  "type":     "VIRTUAL",
+                                                  "enable":   0,
+                                                  "rom":      [ {
+                                                                "file":       "roms/MZ-1E14.bin",
+                                                                "enable":     1,
+                                                                "loadaddr":   [ {
+                                                                                "enable":   1,
+                                                                                "position": 0x0,
+                                                                                "addr":     0xE800,
+                                                                                "bank":     0,
+                                                                                "size":     0x800,
+                                                                                "tcycwait": 1,
+                                                                                "tcycsync": 1
+                                                                                }
+                                                                              ]
+                                                                }
+                                                              ],
+                                                  "param":    [ {
+                                                                "file":       "qd/BASIC_5Z008A_RFS.qd",
+                                                                "enable":     1
+                                                                },
+                                                                {
+                                                                "file":       "qd/BASIC_5Z008B.qd",
+                                                                "enable":     1
+                                                                }
+                                                              ]
+                                                  },
+
+                                                  /* MZ-1E19 QD Interface Card (ROM-less).
+                                                     A ROM-less QD interface for the MZ-80B/2000/2200.
+                                                  */
+                                                  {
+                                                  "name":     "MZ-1E19",
+                                                  "type":     "VIRTUAL",
+                                                  "enable":   0,
+                                                  "rom":      [ ],
+                                                  "param":    [ {
+                                                                "file":       "qd/BASIC_5Z008A_RFS.qd",
+                                                                "enable":     1
+                                                                },
+                                                                {
+                                                                "file":       "qd/BASIC_5Z008B.qd",
+                                                                "enable":     1
+                                                                }
+                                                              ]
+                                                  },
+
+                                                  /* MZ-1R12 S-RAM Board.
+                                                     First board defaults to 0xF8-0xFA with system ROM enabled.
+                                                  */
+                                                  {
+                                                  "name":     "MZ-1R12",
+                                                  "type":     "VIRTUAL",
+                                                  "enable":   0,
+                                                  "rom":      [ {
+                                                                "file":       "roms/MZ-1R12.bin",
+                                                                "enable":     0,
+                                                                "loadaddr":   [ {
+                                                                                "enable":   1,
+                                                                                "position": 0x0,
+                                                                                "addr":     0xE800,
+                                                                                "bank":     0,
+                                                                                "size":     0x800,
+                                                                                "tcycwait": 1,
+                                                                                "tcycsync": 1
+                                                                                }
+                                                                              ]
+                                                                }
+                                                              ],
+                                                  "param":    [ {
+                                                                "file":       "ram/RAMBOARD1.ram",
+                                                                "enable":     1
+                                                                }
+                                                              ]
+                                                  },
+
+                                                  /* MZ-1R18 RAM File Board.
+                                                     One board allowed, creates a 64K RAM board accessed at 0xEA/0xEB.
+                                                  */
+                                                  {
+                                                  "name":     "MZ-1R18",
+                                                  "type":     "VIRTUAL",
+                                                  "enable":   0
+                                                  },
+
+                                                  /* MZ-1R23 ROM Board. */
+                                                  {
+                                                  "name":     "MZ-1R23",
+                                                  "type":     "VIRTUAL",
+                                                  "enable":   0
+                                                  },
+
+                                                  /* MZ-1R37 ROM Board. */
+                                                  {
+                                                  "name":     "MZ-1R37",
+                                                  "type":     "VIRTUAL",
+                                                  "enable":   0
+                                                  },
+
+                                                  /* PIO-3034 Parallel I/O Adapter. */
+                                                  {
+                                                  "name":     "PIO-3034",
+                                                  "type":     "VIRTUAL",
+                                                  "enable":   0
+                                                  },
+
+                                                  /* Celestite LAN Board. */
+                                                  {
+                                                  "name":     "Celestite",
+                                                  "type":     "VIRTUAL",
+                                                  "enable":   0
+                                                  }
+                                                ]
+                                  }
+                              ]
+                    }
+,
+
+                    /* RP2350 Partition 2: NABU PC with boot menu */
+                    {
+                    "core":   {
+                              "voltage":    1.20,
+                              "cpufreq":    320000000,
+                              "psramfreq":  133000000
+                              },
+                    "memory": [   {
+                                  "enable":     0,
+                                  "addr":       0x0000,
+                                  "size":       0x10000,
+                                  "type":       "PHYSICAL",
+                                  "func":       "",
+                                  "tcycwait":   0,
+                                  "tcycsync":   0,
+                                  "bank":       0,
+                                  "task":       "",
+                                  "file":       "",
+                                  "fileofs":    0
+                                  }
+                              ],
+                    "io":     [   {
+                                  "enable":     0,
+                                  "addr":       0x0000,
+                                  "size":       0x10000,
+                                  "type":       "PHYSICAL",
+                                  "func":       ""
+                                  }
+                              ],
+                    "drivers":[   {
+                                  "name":       "NabuPC",
+                                  "enable":     1,
+                                  "type":       "VIRTUAL",
+                                  "rom":        [ {
+                                                  "file":     "roms/nabu/nabupc-u53-90020060-reva-2732.bin",
+                                                  "enable":   0
+                                                  }
+                                                ],
+                                  "if":         [
+                                                  /* Boot menu at power on and reset: browse the SD card from the directory below and boot a
+                                                     .nabu / .pak, or use the real adapter on the HCCA socket. menu.cfg in that directory
+                                                     holds the last choice and the autoboot delay. */
+                                                  {
+                                                  "name":     "NabuMenu",
+                                                  "type":     "VIRTUAL",
+                                                  "enable":   1,
+                                                  "param":    [ {
+                                                                "file":       "nabu",
+                                                                "enable":     1
+                                                                }
+                                                              ]
+                                                  }
+                                                ]
+                                  }
+                              ]
+                    }
+                   ]
+          }
+}

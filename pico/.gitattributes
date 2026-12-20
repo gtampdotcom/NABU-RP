@@ -1,0 +1,18 @@
+* linguist-vendored
+*.asm linguist-vendored=false
+*.c linguist-vendored=false
+*.cpp linguist-vendored=false
+*.pl linguist-vendored=false
+*.sh linguist-vendored=false
+*.vhd linguist-vendored=false
+
+# Line-ending normalization. Shell/Perl scripts MUST be LF: on a Windows
+# checkout (Git-for-Windows defaults core.autocrlf=true) a CRLF script run under
+# bash/Git Bash appends \r to variables — e.g. PRJDIR=$(dirname $PWD) becomes
+# ".../esp32<CR>", which breaks mkdir/cd/tar in the esp32 build scripts.
+*.sh  text eol=lf
+*.pl  text eol=lf
+# Windows-native scripts stay CRLF.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf

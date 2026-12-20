@@ -1,0 +1,30 @@
+The Doom engine of the NABU persona's Doom (../NabuDoom.c)
+==========================================================
+
+These files are doomgeneric, https://github.com/ozkl/doomgeneric, which is Chocolate Doom's engine:
+
+  Copyright (C) 1993-1996 id Software, Inc.
+  Copyright (C) 2005-2014 Simon Howard and others
+  doomgeneric: ozkl and contributors
+
+They are free software under the GNU General Public License, version 2 or (at your option) any later
+version: see COPYING. The files without a header of their own (i_video.c, dummy.c) are under the same
+licence, as doomgeneric is. The NABU persona's firmware, NabuDoom.c included, is under the GPL version 3.
+
+No game data is here: Doom needs a WAD, which the user puts on the SD card.
+
+Only the files the NABU uses were taken (doomgeneric's platform files are not here; NabuDoom.c is the
+platform). All of them are compiled in NabuDoom.c, as one file. What the NABU changed is marked "NABU:":
+
+  doomtype.h    DOOM_HOT, DOOM_POLL() and DOOM_PSRAM: nothing unless NabuDoom.c defines them.
+  r_draw.c      The column and span drawers are DOOM_HOT (in RAM).
+  m_fixed.c     FixedMul and FixedDiv are DOOM_HOT.
+  r_segs.c, r_plane.c, r_things.c
+                DOOM_POLL() in the loops that draw: the keyboard is looked at.
+  d_main.c      No melt between screens: it is a loop of its own, the game would stop for a second.
+  i_video.c     I_FinishUpdate hands the picture to DG_DrawFrame as it is.
+  i_system.c    The zone is what the PSRAM has room for (DG_ZoneSize).
+  wi_stuff.c    anim_t and anims are wi_anim_t and wi_anims: p_spec.c has its own.
+  d_loop.c, p_maputl.c, p_mobj.c, r_bsp.c, r_main.c, statdump.c
+                Tables that are seldom used are DOOM_PSRAM (in the PSRAM, not the RAM).
+  info.c        states and mobjinfo are DOOM_PSRAM; what they start as is states_init and mobjinfo_init.

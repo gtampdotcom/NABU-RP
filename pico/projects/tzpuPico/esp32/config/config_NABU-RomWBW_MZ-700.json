@@ -1,0 +1,504 @@
+/* picoZ80 JSON Configuration
+   Partition 1: NABU PC with RomWBW card
+   Partition 2: Sharp MZ-700
+
+   Initialisation Order:
+   1.  Default: All Physical
+   2.  Apply Core Configuration.
+   3.  Apply Driver Configuration.
+   4.  Apply Memory Configuration.
+   5.  Apply IO Configuration.
+*/
+
+{
+  "rp2350": {
+            "core": {
+                    "voltage":   1.15,
+                    "cpufreq":   240000000,
+                    "psramfreq": 133000000
+                    },
+            "z80": [
+                    /* Bootloader Configuration (not used) */
+                    {
+                    },
+
+                    /* RP2350 Partition 1: NABU PC with RomWBW card */
+                    {
+                    "core":   {
+                              "voltage":    1.20,
+                              "cpufreq":    320000000,
+                              "psramfreq":  133000000
+                              },
+                    "memory": [   {
+                                  "enable":     0,
+                                  "addr":       0x0000,
+                                  "size":       0x10000,
+                                  "type":       "PHYSICAL",
+                                  "func":       "",
+                                  "tcycwait":   0,
+                                  "tcycsync":   0,
+                                  "bank":       0,
+                                  "task":       "",
+                                  "file":       "",
+                                  "fileofs":    0
+                                  }
+                              ],
+                    "io":     [   {
+                                  "enable":     0,
+                                  "addr":       0x0000,
+                                  "size":       0x10000,
+                                  "type":       "PHYSICAL",
+                                  "func":       ""
+                                  }
+                              ],
+                    "drivers":[   {
+                                  "name":       "NabuPC",
+                                  "enable":     1,
+                                  "type":       "VIRTUAL",
+                                  "rom":        [ {
+                                                  "file":     "roms/nabu/nabupc-u53-90020060-reva-2732.bin",
+                                                  "enable":   0
+                                                  }
+                                                ],
+                                  "if":         [
+                                                  /* RomWBW card: 512K ROM + 512K RAM with the Z2 MMU,
+                                                     16C550 UART at 0x48 (USB serial port 2) and a PPIDE
+                                                     disk at 0x60. rom: the RomWBW NABU_std.rom image.
+                                                     param: IDE master and slave raw disk images.
+                                                  */
+                                                  {
+                                                  "name":     "NabuRomWBW",
+                                                  "type":     "VIRTUAL",
+                                                  "enable":   1,
+                                                  "rom":      [ {
+                                                                "file":       "roms/nabu/NABU_std.rom",
+                                                                "enable":     1,
+                                                                "loadaddr":   [ {
+                                                                                "enable":   0,
+                                                                                "position": 0,
+                                                                                "addr":     0,
+                                                                                "bank":     0,
+                                                                                "size":     0,
+                                                                                "tcycwait": 0,
+                                                                                "tcycsync": 0
+                                                                                }
+                                                                              ]
+                                                                }
+                                                              ],
+                                                  "param":    [ {
+                                                                "file":       "nabu/romwbw.img",
+                                                                "enable":     1
+                                                                }
+                                                              ]
+                                                  },
+
+                                                  /* Virtual network adapter, off: the HCCA socket stays with
+                                                     the real adapter unless this is enabled.
+                                                  */
+                                                  {
+                                                  "name":     "NabuHCCA",
+                                                  "type":     "VIRTUAL",
+                                                  "enable":   0,
+                                                  "param":    [ {
+                                                                "file":       "nabu",
+                                                                "enable":     1
+                                                                }
+                                                              ]
+                                                  }
+                                                ]
+                                  }
+                              ]
+                    }
+,
+
+                    /* RP2350 Partition 2: Sharp MZ-700 */
+                    {
+                    "core":   {
+                              "voltage":    1.20,
+                              "cpufreq":    320000000,
+                              "psramfreq":  133000000
+                              },
+                    "memory": [   {
+                                  "enable":     0,
+                                  "addr":       0x0000,
+                                  "size":       0x1000,
+                                  "type":       "PHYSICAL",
+                                  "func":       "",
+                                  "tcycwait":   0,
+                                  "tcycsync":   0,
+                                  "bank":       0,
+                                  "task":       "",
+                                  "file":       "",
+                                  "fileofs":    0
+                                  },
+                                  {
+                                  "enable":     0,
+                                  "addr":       0x1000,
+                                  "size":       0xC000,
+                                  "type":       "RAM",
+                                  "func":       "",
+                                  "tcycwait":   0,
+                                  "tcycsync":   0,
+                                  "bank":       0,
+                                  "task":       "",
+                                  "file":       "",
+                                  "fileofs":    0
+                                  },
+                                  {
+                                  "enable":     0,
+                                  "addr":       0xD000,
+                                  "size":       0x1000,
+                                  "type":       "PHYSICAL",
+                                  "func":       "",
+                                  "tcycwait":   0,
+                                  "tcycsync":   0,
+                                  "bank":       0,
+                                  "task":       "",
+                                  "file":       "",
+                                  "fileofs":    0
+                                  },
+                                  {
+                                  "enable":     0,
+                                  "addr":       0xE000,
+                                  "size":       0x0800,
+                                  "type":       "PHYSICAL",
+                                  "func":       "",
+                                  "tcycwait":   0,
+                                  "tcycsync":   0,
+                                  "bank":       0,
+                                  "task":       "",
+                                  "file":       "",
+                                  "fileofs":    0
+                                  },
+                                  {
+                                  "enable":     0,
+                                  "addr":       0xE800,
+                                  "size":       0x0800,
+                                  "type":       "ROM",
+                                  "func":       "",
+                                  "tcycwait":   1,
+                                  "tcycsync":   1,
+                                  "bank":       0,
+                                  "task":       "",
+                                  "file":       "MZ-1E14.bin",
+                                  "fileofs":    0
+                                  },
+                                  {
+                                  "enable":     0,
+                                  "addr":       0xF000,
+                                  "size":       0x1000,
+                                  "type":       "PHYSICAL",
+                                  "func":       "",
+                                  "tcycwait":   0,
+                                  "tcycsync":   0,
+                                  "bank":       0,
+                                  "task":       "",
+                                  "file":       "",
+                                  "fileofs":    0
+                                  }
+                              ],
+                    "io":     [   {
+                                  "enable":     0,
+                                  "addr":       0x0000,
+                                  "size":       0x10000,
+                                  "type":       "PHYSICAL",
+                                  "func":       ""
+                                  }
+                              ],
+                    "drivers":[   {
+                                  "name":       "MZ700",
+                                  "enable":     1,
+                                  "type":       "VIRTUAL",
+                                  "if":         [ 
+                                                  /* RFS - ROM Filing System.
+                                                    An enhanced monitor, originally developed on the MZ-80A ROM Disk board.
+                                                  */
+                                                  {
+                                                  "name":     "RFS",
+                                                  "type":     "VIRTUAL",
+                                                  "enable":   1,
+                                                  "rom":      [ {
+                                                                "file":       "roms/MROM_PICOZ80_256.bin",
+                                                                "enable":     1,
+                                                                "loadaddr":   [ /* Monitor ROM. */
+                                                                                {
+                                                                                "enable":   1,
+                                                                                "position": 0x0,
+                                                                                "addr":     0x0,
+                                                                                "bank":     32,
+                                                                                "size":     0x80000,
+                                                                                "tcycwait": 1,
+                                                                                "tcycsync": 1
+                                                                                }
+                                                                              ]
+                                                                },
+																{
+                                                                "file":       "roms/USER_ROM_PICOZ80_256.bin",
+                                                                "enable":     1,
+                                                                "loadaddr":   [ /* User ROM 1. */
+                                                                                {
+                                                                                "enable":   1,
+                                                                                "position": 0x0,
+                                                                                "addr":     0x0,
+                                                                                "bank":     40,
+                                                                                "size":     0x80000,
+                                                                                "tcycwait": 0,
+                                                                                "tcycsync": 0
+                                                                                }
+                                                                              ]
+                                                                },
+																{
+                                                                "file":       "roms/USER_ROM_II_PICOZ80_256.bin",
+                                                                "enable":     1,
+                                                                "loadaddr":   [ /* User ROM 2. */
+                                                                                {
+                                                                                "enable":   1,
+                                                                                "position": 0x0,
+                                                                                "addr":     0x0,
+                                                                                "bank":     48,
+                                                                                "size":     0x80000,
+                                                                                "tcycwait": 0,
+                                                                                "tcycsync": 0
+                                                                                }
+                                                                              ]
+                                                                },
+																{
+                                                                "file":       "roms/USER_ROM_III_PICOZ80_256.bin",
+                                                                "enable":     1,
+                                                                "loadaddr":   [ /* User ROM 3. */
+                                                                                {
+                                                                                "enable":   1,
+                                                                                "position": 0x0,
+                                                                                "addr":     0x0,
+                                                                                "bank":     56,
+                                                                                "size":     0x80000,
+                                                                                "tcycwait": 0,
+                                                                                "tcycsync": 0
+                                                                                }
+                                                                              ]
+                                                                }
+                                                              ]
+                                                  },
+
+                                                  /* TZFS - Tranzputer Filing System.
+                                                    An enhanced monitor, using a virtual I/O processor in the RP2350B to fulfill requests such as SD access.
+                                                  */
+                                                  {
+                                                  "name":     "TZFS",
+                                                  "type":     "VIRTUAL",
+                                                  "enable":   0,
+                                                  "rom":      [ {
+                                                                "file":       "roms/MZ700/tzfs_PICOZ80_MZ700.rom",
+                                                                "enable":     1,
+                                                                "loadaddr":   [ /* Base TZFS. */
+                                                                                {
+                                                                                "enable":   1,
+                                                                                "position": 0x0,
+                                                                                "addr":     0xE800,
+                                                                                "bank":     0,
+                                                                                "size":     0x1800,
+                                                                                "tcycwait": 0,
+                                                                                "tcycsync": 0
+                                                                                },
+                                                                                /* Bank 0 is used for MZ700 virtual Core RAM */
+                                                                                /* TZFS Bank 2 */
+                                                                                {
+                                                                                "enable":   1,
+                                                                                "position": 0x1800,
+                                                                                "addr":     0xF000,
+                                                                                "bank":     2,
+                                                                                "size":     0x1000,
+                                                                                "tcycwait": 0,
+                                                                                "tcycsync": 0
+                                                                                },
+                                                                                /* TZFS Bank 3 */
+                                                                                {
+                                                                                "enable":   1,
+                                                                                "position": 0x2800,
+                                                                                "addr":     0xF000,
+                                                                                "bank":     4,
+                                                                                "size":     0x1000,
+                                                                                "tcycwait": 0,
+                                                                                "tcycsync": 0
+                                                                                },
+                                                                                /* TZFS Bank 4 */
+                                                                                {
+                                                                                "enable":   1,
+                                                                                "position": 0x3800,
+                                                                                "addr":     0x1200,
+                                                                                "bank":     5,
+                                                                                "size":     0xBE00,
+                                                                                "tcycwait": 0,
+                                                                                "tcycsync": 0
+                                                                                }
+                                                                              ]
+                                                                }
+                                                              ]
+                                                  },
+
+                                                  /* MZ-1E05 Floppy Disk Interface.
+                                                  */
+                                                  {
+                                                  "name":     "MZ-1E05",
+                                                  "type":     "VIRTUAL",
+                                                  "enable":   1,
+                                                  "rom":      [ {
+                                                                "file":       "roms/MZ-1E05.bin",
+                                                                "enable":     0,
+                                                                "loadaddr":   [ {
+                                                                                "enable":   1,
+                                                                                "position": 0x0,
+                                                                                "addr":     0xF000,
+                                                                                "bank":     0,
+                                                                                "size":     0xD00,
+                                                                                "tcycwait": 0,
+                                                                                "tcycsync": 0
+                                                                                }
+                                                                              ]
+                                                                }
+                                                              ],
+                                                  "param":    [ {
+                                                                "file":       "dsk/MZ-2Z009-RFS.dsk",
+                                                                "enable":     1
+                                                                }
+                                                              ]
+                                                  },
+                                                  /* MZ-1E14 QD Interface Card MZ-700. 
+                                                   * Interface is same as MZ-1E19, just specify a ROM containing the drivers.
+                                                  */
+                                                  {
+                                                  "name":     "MZ-1E14",
+                                                  "type":     "VIRTUAL",
+                                                  "enable":   0,
+                                                  "rom":      [ {
+                                                                "file":       "roms/MZ-1E14.bin",
+                                                                "enable":     1,
+                                                                "loadaddr":   [ {
+                                                                                "enable":   1,
+                                                                                "position": 0x0,
+                                                                                "addr":     0xE800,
+                                                                                "bank":     0,
+                                                                                "size":     0x800,
+                                                                                "tcycwait": 1,
+                                                                                "tcycsync": 1
+                                                                                }
+                                                                              ]
+                                                                }
+                                                              ],
+                                                  "param":    [ {
+                                                                "file":       "qd/BASIC_5Z008A_RFS.qd",
+                                                                "enable":     1
+                                                                },
+                                                                {
+                                                                "file":       "qd/BASIC_5Z008B.qd",
+                                                                "enable":     1
+                                                                }
+                                                              ]
+                                                  },
+                                                  /* MZ-1E19 QD Interface Card.
+                                                   * A ROM-less QD interface card for the MZ-800/1500/2000/2200.
+                                                  */
+                                                  {
+                                                  "name":     "MZ-1E19",
+                                                  "type":     "VIRTUAL",
+                                                  "enable":   1,
+                                                  "rom":      [ {
+                                                                "file":       "roms/MZ-1E14.bin",
+                                                                "enable":     0,
+                                                                "loadaddr":   [ {
+                                                                                "enable":   1,
+                                                                                "position": 0x0,
+                                                                                "addr":     0xE800,
+                                                                                "bank":     0,
+                                                                                "size":     0x800,
+                                                                                "tcycwait": 2,
+                                                                                "tcycsync": 1
+                                                                                }
+                                                                              ]
+                                                                }
+                                                              ],
+                                                  "addrmap":  [ {
+                                                                "enable":     0,
+                                                                "srcaddr":    0xF000,
+                                                                "size":       0x1000,
+                                                                "dstaddr":    0xF000
+                                                                }
+                                                              ],
+                                                  "iomap":    [ {
+                                                                "enable":     0,
+                                                                "srcaddr":    0xF6,
+                                                                "16bit":      0,
+                                                                "size":       0x1,
+                                                                "dstaddr":    0xE6
+                                                                }
+                                                              ],
+                                                  "param":    [ {
+                                                                "file":       "qd/BASIC_5Z008A_RFS.qd",
+                                                                "enable":     1
+                                                                },
+                                                                {
+                                                                "file":       "qd/BASIC_5Z008B.qd",
+                                                                "enable":     1
+                                                                }
+                                                              ]
+                                                  }, 
+                                                  /* MZ-1R12 S-RAM Board. 
+                                                     First board defaults to 0xF8-0xFA with system rom enabled.
+                                                     Further boards should map 0xF8-0xFA to an unused address and have no rom.
+                                                  */
+                                                  {
+                                                  "name":     "MZ-1R12",
+                                                  "type":     "VIRTUAL",
+                                                  "enable":   0,
+                                                  "rom":      [ {
+                                                                "file":       "roms/MZ-1R12.bin",
+                                                                "enable":     0,
+                                                                "loadaddr":   [ {
+                                                                                "enable":   1,
+                                                                                "position": 0x0,
+                                                                                "addr":     0xE800,
+                                                                                "bank":     0,
+                                                                                "size":     0x800,
+                                                                                "tcycwait": 1,
+                                                                                "tcycsync": 1
+                                                                                }
+                                                                              ]
+                                                                }
+                                                              ],
+                                                  "param":    [ {
+                                                                "file":       "ram/RAMBOARD1.ram",
+                                                                "enable":     1
+                                                                }
+                                                              ]                                                  },
+                                                  {
+                                                  "name":     "MZ-1R12",
+                                                  "type":     "VIRTUAL",
+                                                  "enable":   0,
+                                                  "iomap":    [ {
+                                                                "enable":     1,
+                                                                "srcaddr":    0xF8,
+                                                                "16bit":      0,
+                                                                "size":       0x3,
+                                                                "dstaddr":    0x00
+                                                                }
+                                                              ],
+                                                  "param":    [ {
+                                                                "file":       "ram/RAMBOARD2.ram",
+                                                                "enable":     1
+                                                                }
+                                                              ]                                                     },
+                                                  /* MZ-1R18 Ram File Board.
+                                                     One board allowed, creates a 64K RAM board accessed at 0xEA/0xEB.
+                                                  */
+                                                  {
+                                                  "name":     "MZ-1R18",
+                                                  "type":     "VIRTUAL",
+                                                  "enable":   0
+                                                  }
+                                                ]
+                                  }
+                              ]
+                    }
+                   ]
+          }
+}

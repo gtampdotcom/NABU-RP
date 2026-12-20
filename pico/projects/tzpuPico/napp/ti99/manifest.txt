@@ -1,0 +1,4 @@
+# What the TI-99/4A opens when it is in the menu's plugins/ folder (see NabuApp.h): what the menu takes to be a
+# TI cartridge (.ctg; in a ti-99 folder .zip .bin .c .d .g).
+version=0.5
+kind=ti99

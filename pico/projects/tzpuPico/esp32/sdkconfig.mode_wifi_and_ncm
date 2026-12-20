@@ -1,0 +1,16 @@
+#
+# Network Mode: WiFi + USB NCM
+# Both interfaces active. Console via TinyUSB CDC-ACM.
+# WiFi requires FCC/RED certification.
+#
+# Overlay applied by make_variants.sh on top of the working sdkconfig: only the
+# keys that select the network mode live here, everything else follows sdkconfig.
+#
+CONFIG_IF_WIFI_ENABLED=y
+CONFIG_IF_USB_NCM_ENABLED=y
+CONFIG_TINYUSB_NET_MODE_NCM=y
+# CONFIG_TINYUSB_NET_MODE_NONE is not set
+CONFIG_TINYUSB_CDC_ENABLED=y
+CONFIG_ESP_CONSOLE_NONE=y
+# CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG is not set
+# CONFIG_USJ_ENABLE_USB_SERIAL_JTAG is not set

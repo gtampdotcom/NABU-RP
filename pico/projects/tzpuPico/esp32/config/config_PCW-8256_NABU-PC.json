@@ -1,0 +1,131 @@
+/* picoZ80 JSON Configuration
+   Partition 1: Amstrad PCW-8256/8512
+   Partition 2: NABU PC
+
+   Initialisation Order:
+   1.  Default: All Physical
+   2.  Apply Core Configuration.
+   3.  Apply Driver Configuration.
+   4.  Apply Memory Configuration.
+   5.  Apply IO Configuration.
+*/
+
+{
+  "rp2350": {
+            "core": {
+                    "voltage":   1.15,
+                    "cpufreq":   240000000,
+                    "psramfreq": 133000000
+                    },
+            "z80": [
+                    /* Bootloader Configuration (not used) */
+                    {
+                    },
+
+                    /* RP2350 Partition 1: Amstrad PCW-8256/8512 */
+                    {
+                    "core":   {
+                              "voltage":    1.20,
+                              "cpufreq":    330000000,
+                              "psramfreq":  133000000
+                              },
+                    "memory": [   {
+                                  "enable":     0,
+                                  "addr":       0x0000,
+                                  "size":       0x10000,
+                                  "type":       "PHYSICAL",
+                                  "func":       "",
+                                  "tcycwait":   0,
+                                  "tcycsync":   0,
+                                  "bank":       0,
+                                  "task":       "",
+                                  "file":       "",
+                                  "fileofs":    0
+                                  }
+                              ],
+                    "io":     [   {
+                                  "enable":     0,
+                                  "addr":       0x0000,
+                                  "size":       0x10000,
+                                  "type":       "PHYSICAL",
+                                  "func":       ""
+                                  }
+                              ],
+                    "drivers":[   {
+                                  "name":       "PCW8256",
+                                  "enable":     1,
+                                  "type":       "VIRTUAL",
+                                  "if":         [
+                                                  {
+                                                  "name":     "FDC",
+                                                  "type":     "VIRTUAL",
+                                                  "enable":   1,
+                                                  "rom":      [ ],
+                                                  "param":    [ {
+                                                                "file":       "dsk/Disk1_A_LOCOSCRIPT.dsk",
+                                                                "enable":     1
+                                                                }
+                                                              ]
+                                                  }
+                                                ]
+                                  }
+                              ]
+                    }
+,
+
+                    /* RP2350 Partition 2: NABU PC */
+                    {
+                    "core":   {
+                              "voltage":    1.20,
+                              "cpufreq":    320000000,
+                              "psramfreq":  133000000
+                              },
+                    "memory": [   {
+                                  "enable":     0,
+                                  "addr":       0x0000,
+                                  "size":       0x10000,
+                                  "type":       "PHYSICAL",
+                                  "func":       "",
+                                  "tcycwait":   0,
+                                  "tcycsync":   0,
+                                  "bank":       0,
+                                  "task":       "",
+                                  "file":       "",
+                                  "fileofs":    0
+                                  }
+                              ],
+                    "io":     [   {
+                                  "enable":     0,
+                                  "addr":       0x0000,
+                                  "size":       0x10000,
+                                  "type":       "PHYSICAL",
+                                  "func":       ""
+                                  }
+                              ],
+                    "drivers":[   {
+                                  "name":       "NabuPC",
+                                  "enable":     1,
+                                  "type":       "VIRTUAL",
+                                  "rom":        [ {
+                                                  "file":     "roms/nabu/nabupc-u53-90020060-reva-2732.bin",
+                                                  "enable":   0
+                                                  }
+                                                ],
+                                  "if":         [
+                                                  {
+                                                  "name":     "NabuHCCA",
+                                                  "type":     "VIRTUAL",
+                                                  "enable":   1,
+                                                  "param":    [ {
+                                                                "file":       "nabu",
+                                                                "enable":     1
+                                                                }
+                                                              ]
+                                                  }
+                                                ]
+                                  }
+                              ]
+                    }
+                   ]
+          }
+}

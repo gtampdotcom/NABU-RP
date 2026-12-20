@@ -1,0 +1,4 @@
+# What the video player opens when it is in the menu's plugins/ folder (see NabuApp.h): what the menu takes to
+# be a video (.mpg .nvid).
+version=0.4
+kind=video

@@ -1,0 +1,655 @@
+;/////////////////////////////////////////////////////////////////////////////////////////////////////////
+;//
+;// Name:            M6502.pio
+;// Created:         Sep 2024
+;// Author(s):       Philip Smart
+;// Description:     Low level MOS-6502 signal control
+;//                  This file contains the logic to cycle emulate a MOS 6502 processor.
+;// Credits:         
+;// Copyright:       (c) 2019-2025 Philip Smart <philip.smart@net2net.org>
+;//
+;// History:         July 2025 v1.0 - Initial write of the basic 6502 pio module.
+;//
+;// Notes:           See Makefile to enable/disable conditional components
+;//
+;/////////////////////////////////////////////////////////////////////////////////////////////////////////
+;// This source file is free software: you can redistribute it and/or modify
+;// it under the terms of the GNU General Public License as published
+;// by the Free Software Foundation, either version 3 of the License, or
+;// (at your option) any later version.
+;//
+;// This source file is distributed in the hope that it will be useful,
+;// but WITHOUT ANY WARRANTY; without even the implied warranty of
+;// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+;// GNU General Public License for more details.
+;//
+;// You should have received a copy of the GNU General Public License
+;// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+;/////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+.pio_version 1                             ; Module for use with RP2350
+
+.define PUBLIC GPIO_UPPER_START            24
+.define PUBLIC M6502_ADDR_PIN_BASE         0
+.define PUBLIC M6502_DATA_PIN_BASE         16
+.define PUBLIC PIO_0                       0
+.define PUBLIC PIO_1                       1
+.define PUBLIC PIO_2                       2
+.define PUBLIC PIO_SM_0                    0
+.define PUBLIC PIO_SM_1                    1
+.define PUBLIC PIO_SM_2                    2
+.define PUBLIC PIO_SM_3                    3
+.define PUBLIC M6502_ADDR_PIN_0            M6502_ADDR_PIN_BASE + 0
+.define PUBLIC M6502_ADDR_PIN_1            M6502_ADDR_PIN_BASE + 1
+.define PUBLIC M6502_ADDR_PIN_2            M6502_ADDR_PIN_BASE + 2
+.define PUBLIC M6502_ADDR_PIN_3            M6502_ADDR_PIN_BASE + 3
+.define PUBLIC M6502_ADDR_PIN_4            M6502_ADDR_PIN_BASE + 4
+.define PUBLIC M6502_ADDR_PIN_5            M6502_ADDR_PIN_BASE + 5
+.define PUBLIC M6502_ADDR_PIN_6            M6502_ADDR_PIN_BASE + 6
+.define PUBLIC M6502_ADDR_PIN_7            M6502_ADDR_PIN_BASE + 7
+.define PUBLIC M6502_ADDR_PIN_8            M6502_ADDR_PIN_BASE + 8
+.define PUBLIC M6502_ADDR_PIN_9            M6502_ADDR_PIN_BASE + 9
+.define PUBLIC M6502_ADDR_PIN_10           M6502_ADDR_PIN_BASE +10
+.define PUBLIC M6502_ADDR_PIN_11           M6502_ADDR_PIN_BASE +11
+.define PUBLIC M6502_ADDR_PIN_12           M6502_ADDR_PIN_BASE +12
+.define PUBLIC M6502_ADDR_PIN_13           M6502_ADDR_PIN_BASE +13
+.define PUBLIC M6502_ADDR_PIN_14           M6502_ADDR_PIN_BASE +14
+.define PUBLIC M6502_ADDR_PIN_15           M6502_ADDR_PIN_BASE +15
+.define PUBLIC M6502_DATA_PIN_0            M6502_DATA_PIN_BASE + 0
+.define PUBLIC M6502_DATA_PIN_1            M6502_DATA_PIN_BASE + 1
+.define PUBLIC M6502_DATA_PIN_2            M6502_DATA_PIN_BASE + 2
+.define PUBLIC M6502_DATA_PIN_3            M6502_DATA_PIN_BASE + 3
+.define PUBLIC M6502_DATA_PIN_4            M6502_DATA_PIN_BASE + 4
+.define PUBLIC M6502_DATA_PIN_5            M6502_DATA_PIN_BASE + 5
+.define PUBLIC M6502_DATA_PIN_6            M6502_DATA_PIN_BASE + 6
+.define PUBLIC M6502_DATA_PIN_7            M6502_DATA_PIN_BASE + 7
+.define PUBLIC M6502_PIN_RNW               24
+.define PUBLIC M6502_PIN_SYNC              25
+.define PUBLIC M6502_PIN_nSO               30
+.define PUBLIC M6502_PIN_CLK1              31
+.define PUBLIC M6502_PIN_CLK2              32
+.define PUBLIC M6502_PIN_nIRQ              33
+.define PUBLIC M6502_PIN_RDY               34
+.define PUBLIC M6502_PIN_CLK0              35
+.define PUBLIC M6502_PIN_nNMI              36
+.define PUBLIC M6502_PIN_nRES              38
+; --- PICO6502 v2.3 buffered interface -------------------------------------------------------
+; The board no longer wires the socket straight to the MCU: 74AHCT244s drive address/control out,
+; a 74AHCT245 carries the data bus, and the two clock phases have separate outward and return
+; paths. CLK1/CLK2 (31/32) are output-only, feeding the buffer; CLK1_IN/CLK2_IN (26/29) come back
+; from the socket pins through 0R links. Bus timing syncs on CLK2_IN alone - PHI2 defines the cycle
+; - so CLK1_IN is there for completeness rather than because anything reads it.
+;
+; The DBE override is NOT on the RP2350: it is a per-persona setting, so it lives on ESP32 GPIO38
+; and is set from the configuration at ESP32 startup, leaving this scarcer GPIO for PHI1.
+;
+; Every bus-timing state machine therefore synchronises on CLK2_IN rather than CLK2, because that
+; is the phase actually present at the socket in BOTH modes — the one we generate in 6502 mode and
+; the one the host supplies in 6512 mode. One program, no mode-dependent PIO.
+; Buffer tri-state control is the socket's own DBE pin (6512 pin 36), gated on the board by
+; U13A: ~EN = NOR(DBE, DBE_OVR). DBE low with the override off releases every buffered output,
+; which is how a 6512 host takes the bus - the same role /BUSACK plays on picoZ80. The RP2350
+; does not tri-state the buffers of its own accord; it only overrides.
+.define PUBLIC M6502_PIN_CLK1_IN           26    ; PHI1 as seen at the socket (informational; nothing syncs on it).
+.define PUBLIC M6502_PIN_OE_CLK            27    ; PHI1/PHI2 output-buffer enable, active low. 6502 mode only.
+.define PUBLIC M6502_PIN_DBE               28    ; DBE as seen at the socket, so we know when the bus is ours.
+.define PUBLIC M6502_PIN_CLK2_IN           29    ; PHI2 as seen at the socket.
+; --- PICO6510 board (cputype "6510", the Commodore 64) ---------------------------------------
+; Same RP2350 pin-out for A0-A15, D0-D7, R/W, ~OE_CLK, IRQ, RDY, PHI0, NMI and RES. GPIO29 is the
+; PHI2 OUTPUT here (m6502_clock_6510 drives it; the bus SMs wait on it as CLK2_IN, so no program
+; changes), and the six lines a 6502 board uses for SYNC/CLK1_IN/DBE/~SO/CLK1/CLK2 carry the 6510's
+; on-chip I/O port, driven by Core 1 from $0000 (DDR) / $0001 (data). Selected at runtime by the
+; cputype - the numbers below are the only board difference.
+.define PUBLIC M6502_PIN_P0                25    ; LORAM   (6502 board: SYNC)
+.define PUBLIC M6502_PIN_P1                26    ; HIRAM   (6502 board: CLK1_IN)
+.define PUBLIC M6502_PIN_P2                28    ; CHAREN  (6502 board: DBE)
+.define PUBLIC M6502_PIN_P3                32    ; cassette write  (6502 board: CLK2)
+.define PUBLIC M6502_PIN_P4                30    ; cassette sense  (6502 board: ~SO)
+.define PUBLIC M6502_PIN_P5                31    ; cassette motor  (6502 board: CLK1)
+.define PUBLIC M6502_RNW_OFS               M6502_PIN_RNW - GPIO_UPPER_START
+.define PUBLIC M6502_SYNC_OFS              M6502_PIN_SYNC - GPIO_UPPER_START
+.define PUBLIC M6502_nSO_OFS               M6502_PIN_nSO - GPIO_UPPER_START
+.define PUBLIC M6502_CLK1_OFS              M6502_PIN_CLK1 - GPIO_UPPER_START
+.define PUBLIC M6502_CLK2_OFS              M6502_PIN_CLK2 - GPIO_UPPER_START
+.define PUBLIC M6502_nIRQ_OFS              M6502_PIN_nIRQ - GPIO_UPPER_START
+.define PUBLIC M6502_RDY_OFS               M6502_PIN_RDY - GPIO_UPPER_START
+.define PUBLIC M6502_CLK0_OFS              M6502_PIN_CLK0  - GPIO_UPPER_START
+.define PUBLIC M6502_nNMI_OFS              M6502_PIN_nNMI - GPIO_UPPER_START
+.define PUBLIC M6502_nRES_OFS              M6502_PIN_nRES - GPIO_UPPER_START
+.define PUBLIC M6502_PHI1_DELAY            4
+
+;  IRQ Usage
+;  ---------
+;
+;  PIO 0
+;  0 - PIO Set    -->     Func       = PIO indicates at beginning of cycle, clear to commence new address cycle.
+;    - PIO        <--     Func Clear = Start new cycle. Push 16 bit direction, 16 bit address before clear.
+;  1 - PIO Set    -->     Func       = PIO indicates at beginning of cycle, clear to commence new data write cycle.
+;    - PIO        <--     Func Clear = Start new cycle. Push 8 bit direction, 8 bit data.
+;                                      Wait for IRQ 0 to clear, push 8 bit direction. ie. Write 24bits to FIFO prior to clearing IRQ 1.
+;  2 - PIO Set    -->     Func       = PIO data sm indicates waiting for RDY clear.
+;    - PIO        <--     Func Clear = RDY loop cleared.
+;  3 -
+;  4 -
+;  5 -
+;  6 -
+;  7 -
+; 
+;  PIO 1
+;  0 - PIO Set    -->     Func       = PIO indicates at start of sequence just after PHI2 going low.
+;    - PIO        <--     Func Clear = Start new cycle.
+;  1 -
+;  2 - 
+;  3 -
+;  4 - PIO Clear  -->     Func       = PIO indicates no NMI interrupt or interrupt now cleared.
+;    - PIO Set    -->     Func       = PIO indicates NMI interrupt occurred.
+;  5 - PIO Clear  -->     Func       = PIO indicates no IRQ interrupt or interrupt now cleared.
+;    - PIO Set    -->     Func       = PIO indicates IRQ interrupt occurred.
+;  6 - PIO Clear  -->     Func       = PIO indicates S.O. (Set Overflow) is cleared.
+;    - PIO Set    -->     Func       = PIO indicates S.O. set.
+;  7 - PIO Set    -->     Func       = Indicate exit from exec loop.
+;
+; PIO 2
+;  0 - 
+;  1 -
+;  2 - 
+;  3 -
+;  4 - 
+;  5 - 
+;  6 - 
+;  7 - 
+
+; State machine to generate CLK1 (PHI1) and CLK2 (PHI2) based on input CLK0 (PHI0).
+; Run under PIO 2
+;.program m6502_clock
+;public start_clock:
+;                                  ; set pins, 0b <clk2> <clk1>
+;    out y, 32                     ; Retrieve PHI1 Delay.
+;    set pins, 0b10                ; CLK2 high, CLK1 low (PHI1 low, PHI2 high)
+;.wrap_target
+;wait_phi0_is_high:
+;    jmp pin, wait_phi0_is_high    ; Wait whilst CLK0 is high (PHI0 high).
+;    set pins, 0b00                ; CLK2 low, CLK1 low (PHI1 low, PHI2 low)
+;    mov x, y
+;clock_delay_1:
+;    jmp x-- clock_delay_1
+;    set pins, 0b01                ; CLK2 low, CLK1 high, (PHI1 high, PHI2 low)
+;wait_phi0_is_low:
+;    jmp pin, wait_set_phi         ; Wait whilst CLK0 is low (PHI0 low).
+;    jmp wait_phi0_is_low
+;wait_set_phi:
+;    mov x, y
+;clock_delay_2:
+;    jmp x-- clock_delay_2
+;    set pins, 0b10                ; CLK1 high, CLK2 low (PHI1 high, PHI2 low)
+;.wrap
+
+; State machine to generate CLK1 (PHI1) and CLK2 (PHI2) based on input CLK0 (PHI0).
+; Run under PIO 2
+;
+.program m6502_clock_6502
+public start_clock_6502:
+                                  ; set pins, 0b <clk2> <clk1>
+    set pins, 0b10                ; CLK2 high, CLK1 low (PHI1 low, PHI2 high)
+.wrap_target
+clock_6502_wait_phi0_hi:
+    jmp pin, clock_6502_wait_phi0_hi ; Wait whilst CLK0 is high (PHI0 high).
+    set pins, 0b00 [1]            ; CLK2 low, CLK1 low (PHI1 low, PHI2 low)
+    set pins, 0b01                ; CLK2 low, CLK1 high, (PHI1 high, PHI2 low)
+clock_6502_wait_phi0_lo:
+    jmp pin, clock_6502_set_phi   ; Wait whilst CLK0 is low (PHI0 low).
+    jmp clock_6502_wait_phi0_lo
+clock_6502_set_phi:
+    mov x,x [0]                   ; Delay instruction.
+    set pins, 0b00 [0]            ; CLK1 low
+    set pins, 0b10                ; CLK1 low, CLK2 high (PHI1 low, PHI2 high)
+.wrap
+
+; State machine for a MOS 6510 host (the Commodore 64, PICO6510 board). Run under PIO 2.
+;
+; The 6510 is a 6502 with the on-chip I/O port in place of PHI1, SYNC, S.O. and the spare pins: it
+; takes PHI0 in on pin 37 like a 6502 and puts out PHI2 only - there is no PHI1 output. On the
+; PICO6510 board PHI2 leaves on GPIO29 (the line a 6502 board uses as its PHI2 return, CLK2_IN), so
+; every bus state machine on PIO0/1 synchronises on the phase we generate exactly as it does on the
+; 6502 board, and none of them needs a variant. This is the PHI2 half of m6502_clock_6502 with the
+; same edge placement: PHI2 falls 1 cycle after PHI0's fall is seen and rises 3 cycles after PHI0's
+; rise is seen (the 6502 program spends those cycles on its PHI1 non-overlap; here they are delay).
+; GPIO31/32 (the 6502 board's CLK1/CLK2 outputs) are the 6510 port's P5/P3 and are never touched.
+.program m6502_clock_6510
+public start_clock_6510:
+    set pins, 1                   ; PHI2 high.
+.wrap_target
+clock_6510_wait_phi0_hi:
+    jmp pin, clock_6510_wait_phi0_hi ; Wait whilst CLK0 is high (PHI0 high).
+    set pins, 0 [2]               ; PHI2 low; [2] = the 6502 program's PHI1-high slot.
+clock_6510_wait_phi0_lo:
+    jmp pin, clock_6510_set_phi   ; Wait whilst CLK0 is low (PHI0 low).
+    jmp clock_6510_wait_phi0_lo
+clock_6510_set_phi:
+    mov x, x [1]                  ; The 6502 program's delay + PHI1-low slot (non-overlap).
+    set pins, 1                   ; PHI2 high.
+.wrap
+
+; State machine for a 6512-type host (6512/6513/6514/6515, the Master 128's 65SC12), which has no
+; on-chip clock generator. Run under PIO 2.
+;
+; On these parts the HOST supplies both phases: PHI2 comes IN on socket pin 37 (the pin a 6502 takes
+; PHI0 on = CLK0, GPIO35), PHI1 comes in on pin 3, and pin 39 is unconnected. The bus-timing SMs on
+; PIO0/PIO1 synchronise on CLK2_IN (GPIO29, the pin-39 return) and cannot see GPIO35 at all (their
+; GPIO window is 0-31), so this SM repeats the host's PHI2 from CLK0 onto CLK2_IN: it follows the
+; level with a jmp-pin poll, two PIO cycles per edge (~6ns at 330MHz). Driving the return line is
+; safe here and only here - U7's clock half stays tri-stated and the host leaves pin 39 open, so
+; nothing else drives that node. The 6502 program never runs alongside it.
+;
+; Everything above the pins is unchanged: the 6512 is instruction-set, register and cycle-timing
+; identical to the 6502, so M6502.c needs no variant handling at all.
+.program m6502_clock_6512
+public start_clock_6512:
+.wrap_target
+clock_6512_lo:
+    jmp pin, clock_6512_rise      ; CLK0 (host PHI2) high: rise.
+    jmp clock_6512_lo
+clock_6512_rise:
+    set pins, 1                   ; CLK2_IN high.
+clock_6512_hi:
+    jmp pin, clock_6512_hi        ; Wait while CLK0 is high.
+    set pins, 0                   ; CLK2_IN low.
+.wrap
+
+; EARLY-RISE copy for a 6512-type host (the Master 128), the no-wire alternative to the jumper below.
+; The copy's FALL follows the host's fall by level (jmp-pin spin, ~12ns behind - stretch-proof: the
+; Master stretches PHI2 for 1MHz-bus devices and a counted fall would land mid-cycle there). The
+; copy's RISE is placed by count N1 after that fall, EARLY in the host's low. The '245 data buffer
+; opens with the copy, so write data reaches the bus during PHI1 - where a CMOS 65C02/65SC12 puts it
+; (tMDS from the previous fall) and where the Master's SHEILA write path captures it: a copy that
+; rose with the host's rise latched $FF for every ROMSEL write (Oct 2026). Every bus SM waits on the
+; copy's edges, and the read sample / address drive hang off its fall, so they keep real-fall timing.
+; N1 is pulled once at start (host period and sysclk aware, M6502CPU.c). Run under PIO 2 (sees CLK0).
+.program m6502_clock_6512_early
+public start_clock_6512_early:
+    pull block                    ; N1: detected fall -> copy's rise.
+    out y, 32
+early_lo:
+    jmp pin, early_hi             ; host PHI2 high: now watch for its fall.
+    jmp early_lo
+.wrap_target
+early_hi:
+    jmp pin, early_hi             ; spin while high - falls through 1-2 cycles after the real fall.
+    set pins, 0                   ; copy falls, following the host.
+    mov x, y
+early_d1:
+    jmp x--, early_d1             ; N1+1 cycles.
+    set pins, 1                   ; copy rises - early in the host's low.
+    ; Edge lockout (dbgsh `clklock`): pin 37 carries glitches 30-230ns wide whenever the emulation drives
+    ; the bus (clkcap, Master 128, Oct 12 2026 - ground bounce from the '245 drivers; a real 65SC12 never
+    ; reads this line). The host's shortest half is ~242ns and a stretch only lengthens it, so after a
+    ; fall the pin is ignored for ~200ns before the rise is looked for, and again after the rise before
+    ; the fall is looked for. Both counts are patched by the loader (set x, N -> (N+1)*4 cycles).
+    set x, 13                     ; LOCK1 (slot 9, patched)
+early_l1:
+    jmp x--, early_l1 [3]
+early_rise:
+    jmp pin, early_up             ; host rose.
+    jmp early_rise
+early_up:
+    set x, 15                     ; LOCK2 (slot 13, patched)
+early_l2:
+    jmp x--, early_l2 [3]
+.wrap                             ; -> early_hi: spin while high, act on the fall.
+
+; The same host with PHI2 WIRED to the pin-39 return (a jumper from socket pin 37 to pin 39, safe only
+; on a 6512-type host where pin 39 is open): CLK2_IN then carries the host's PHI2 directly, with the
+; Model B's timing and no repeater lag, so this SM must NOT drive it. It parks.
+.program m6502_clock_6512_park
+public start_clock_6512_park:
+.wrap_target
+    nop
+.wrap
+
+; Address engine v3: LADDER + GATED + BURST unified (Phase 5). Every FIFO word is
+; {count-1:16 | ~addr:16} (right-shift OSR: ~addr outs first into X, count-1 into Y).
+; - LADDER: free-running fresh-fall + tADS polls (window ~200ns; drives stay inside the real
+;   6502's 110-225ns address-change envelope).
+; - BURST: the engine drives count CONSECUTIVE addresses, one per PHI2 cycle on the fall+tADS
+;   grid, strobing the latch each time - instruction bytes stream at ONE CYCLE PER BYTE with
+;   zero C in the loop. PIO has no adder: X holds ~addr, `mov pins, !x` drives addr, and
+;   `jmp x--` ascends the address (16-bit wrap free of charge).
+; - GATED: the classic irq0 handshake shrinks to 3 instructions - parking only controls WHEN
+;   the word becomes visible; the drive is the ladder's own fresh-fall + tADS (identical
+;   timing to the proven serialized discipline). Writes/IO/serialized use it.
+; The pindirs word is gone: address pindirs are set once at init (bus tri-state is the host's
+; DBE domain, not ours).
+; Run under PIO 0
+.program m6502_addr
+.wrap_target
+public start_addr:
+    wait 1 gpio M6502_PIN_CLK2_IN ; fresh pair: a genuine PHI2 fall only
+    wait 0 gpio M6502_PIN_CLK2_IN [15] ; the fall + tADS (real chip changes addresses 110-225ns in)
+    set pins, 0b01                ; R/W HIGH (SYNC low) - THE DEFAULT every fall; wdrive lowers it
+                                  ; for a write's one cycle, this restores it at the next fall.
+    jmp !osre, dispatch [12]      ; polls at ~cycles 17/30/43/68; asymmetric shape keeps the worst
+    jmp !osre, dispatch [12]      ;   drive ~206-215ns (window-close = last poll; safety binds drive)
+    jmp !osre, dispatch [24]      ;   [delays zeroed at load below 250MHz = fresh-fall mode]
+    jmp !osre, dispatch
+    jmp start_addr                ; no work: idle to the next fall
+public addr_gated:                ; classic handshake (I/O reads/serialised): C execs a JMP here,
+    irq set 0                     ; we park, C pushes the word and releases - the ladder drives it
+    wait 0 irq 0                  ; at the next genuine fall + tADS, exactly the serialised timing.
+    jmp start_addr
+bcont:
+    wait 1 gpio M6502_PIN_CLK2_IN ; burst continuation (multi-byte READ): next cycle's fresh fall...
+    wait 0 gpio M6502_PIN_CLK2_IN [15]
+    jmp read_next
+public dispatch:
+; WORD {instr:16 | ~addr:16}: 'out exec' RUNS the top halfword. READ word carries 'set y,count-1'
+; (falls through to read_next below). WRITE word carries 'jmp wdrive' (skips read_next entirely -
+; NO irq4, so the read latch never captures a write = no capture, no debt, NO COALESCING; the
+; single-latch/irq4 scheme that hung the first R2 is bypassed for writes).
+    out x, 16                     ; ~addr (drive via inverted decrement)
+    out exec, 16                  ; read: set y,count-1  |  write: jmp wdrive
+public read_next:                 ; READS only reach here
+    mov pins, !x                  ; drive the address
+    irq set 4                     ; ADDRESS-VALID: the free-running latch captures this READ byte
+    jmp x--, read_step
+read_step:
+    jmp y--, bcont                ; more bytes -> next fall...
+    jmp start_addr                ; ...exhausted: wrap (wdrive follows, must not fall through)
+public wdrive:                    ; WRITE: drive addr + R/W low, NO irq4, NO capture
+    set pins, 0b00                ; R/W LOW (SYNC low) - the data SM (slaved to R/W) drives now;
+                                  ; strobe = this cycle's high; start_addr restores R/W high at
+                                  ; the next fall (+~45ns hold). ONE cycle, ONE strobe.
+    mov pins, !x                  ; drive the write address
+    jmp start_addr
+public rdrive:                    ; R8 NO-CAPTURE READ (shadow-serve): drive the address, R/W
+    mov pins, !x                  ; stays high, NO irq4 - the latch never wakes, no capture, no
+    jmp start_addr                ; debt. The bus runs the read identically to a real 6502; C
+                                  ; already holds the byte (shadow) and the old capture was
+                                  ; popped-and-discarded anyway. Mirrors wdrive exactly.
+.wrap
+
+; State machine to output an 8bit byte onto the 6502 Data Bus.
+; Run under PIO 0
+.program m6502_data
+.wrap_target
+public start_data:
+    ; R2v3: NO arm/release handshake. The old irq1 gate assumed one serialized write at a time -
+    ; with QUEUED ladder writes C's release could land while this SM was still mid-envelope (flag
+    ; already clear = release lost), stalling it one whole write: data words then lagged their
+    ; addresses by the queue depth (PT3: $C3 meant for $2100 landing in $2102, dTX=3-4). R/W is
+    ; now driven ONLY by the addr SM's wdrive, and C queues the data word BEFORE the write word,
+    ; so pure R/W-slaving pairs one data word per write envelope BY CONSTRUCTION (FIFO order).
+    wait 0 gpio M6502_PIN_RNW     ; SLAVE the write-data envelope to R/W, not to counted PHI2 edges. The
+                                  ; cycle SM asserts R/W low at a genuine PHI2 fall (its own fresh-edge
+                                  ; sync) and raises it after the final strobe fall, so bracketing R/W
+                                  ; gives data that is valid across EVERY strobe high of the write with
+                                  ; no cross-SM race: previously this SM counted 2 PHI2 highs from its
+                                  ; own (independently chosen) sync fall, and when the release of the two
+                                  ; SMs straddled a PHI2 edge they counted from DIFFERENT falls - the LA's
+                                  ; ~8% of writes with 1 or 3 enclosed strobes instead of 2.
+    out pindirs, 8                ; Set direction to output (or input during read).
+    out pins, 8                   ; Output DATA (M6502_DATA_PIN_0-7) - driven within ~2 PIO cycles of the
+                                  ; R/W fall, which lands in PHI2-low ('245 CE gated off), well before the
+                                  ; first strobe high.
+    wait 1 gpio M6502_PIN_RNW     ; R/W returns high after the final strobe fall (PHI2 low again) - release
+                                  ; the bus here. The '245 DIR = NOT(R/W) flips as R/W rises and its CE is
+                                  ; PHI2-gated, so the brief ns-scale overlap is against a disabled buffer.
+                                  ; (Do NOT hold past this point: a [31] post-fall hold experiment fought
+                                  ; the DIR/CE flip and corrupted writes - reverted.)
+    out pindirs, 8                ; Set final direction, normally input mode.
+.wrap
+
+; Transparent input latch for READS, v4: FREE-RUNNING, SINGLE-PUSH. Slaved purely to the
+; address-valid strobe (irq4); EVERY drive produces exactly ONE capture word: the transparent
+; fall sample (capture through the high, push at the fall - zero-hold, stretch-correct). The v3
+; early-sample word was removed: PHI2@sample forensics proved the BBC's read-after-write cycles
+; deliver data only between rise+227 and the fall, so the fall is THE correct sample point and
+; the extra word only cost every fast op a wait+pop. Consumers: fast ops pop their own word
+; (debt 0); writes/park leave one word (g_latchDebt=1) drained by the successor; gated reads pop
+; their own word as data.
+.program m6502_latch
+.wrap_target
+public start_latch:
+    wait 1 irq 4                  ; the address SM HAS DRIVEN (auto-clears; drives are low-phase).
+    wait 0 gpio M6502_PIN_CLK2_IN ; belt: settle to the drive's own low.
+    wait 1 gpio M6502_PIN_CLK2_IN ; the rise of the sample high.
+latch_loop:
+    jmp pin, latch_loop           ; spin while PHI2 (jmp pin) is high - detect the fall.
+    mov isr, pins                 ; sample AFTER the detected fall: pin-synchroniser delay (~2
+                                  ; cyc) + 1 cyc puts this at true-fall +9..12ns, deterministic.
+                                  ; The old sample-then-test order kept a capture from up to one
+                                  ; loop iteration BEFORE the fall, so data settling right AT the
+                                  ; fall (slow sideways-socket silicon) read with bits still LOW -
+                                  ; the bits-only-drop ~10ppm read corruption the B2a shadow
+                                  ; verifier caught in Galaxians. Data hold + pico-side pin
+                                  ; capacitance (245 disables at ~fall+6ns, pins then hold their
+                                  ; charge) keep the value valid at this later point.
+    push block                    ; the value at/just after the fall.
+.wrap
+
+; READ LATCH for a 6512-type host (the Master 128): the PRE-FALL sample. Loaded in place of m6502_latch
+; by M6502CPU_applyCpuModel (same 6 slots, same SM config, no engine change). A CMOS 65C02/65SC12
+; samples its data ~40ns BEFORE the PHI2 fall; the Master's 1MHz-bus buffer (VIAs, CMOS/RTC, the
+; keyboard behind them) closes at the stretched fall, so m6502_latch's fall+9ns sample read the byte
+; the bus still held (Oct 12 2026: IFR reads returning the previous IER byte, random CMOS config).
+; Shape: after the arm, sample every (d+3) cycles into X, carrying the previous X into the ISR; when
+; the copy falls the ISR holds the sample one pass back = 2d+4 cycles before the fall was seen
+; (d=8 @330MHz: ~61ns before the copy fall, ~45ns before the real fall), and that is pushed. The loop
+; runs until the fall actually comes, so stretched cycles need no prediction. No settle-to-low belt:
+; the copy rises early in the low (phi2rise) and `wait 1 gpio` passes whether it has risen or not.
+; d is the dbgsh `latchage` knob (slot 3's delay field).
+.program m6502_latch_6512
+.wrap_target
+public start_latch_6512:
+    wait 1 irq 4                  ; the address SM has driven (auto-clears).
+    wait 1 gpio M6502_PIN_CLK2_IN ; the copy's rise (already high = pass).
+latch6512_loop:
+    mov isr, x                    ; one pass back.
+    mov x, pins [8]               ; fresh sample; the delay sets the pass period (latchage).
+    jmp pin, latch6512_loop       ; while the copy is high.
+    push block                    ; the one-back sample: before the real fall.
+.wrap
+
+; 6512 FLYWHEEL copy (the default 6512 clock, Oct 12 2026). The host's PHI2 on pin 37 is corrupted by
+; the pico's own QSPI traffic (flash/PSRAM bursts chatter the input for 70-230ns, ~5-30% of cycles
+; under load - clkcap psram/flash), so a follower that acts on every edge fires on glitches. This one
+; PREDICTS: after a fall it drives the copy low for LOW cycles, high for the rest of the 500ns period,
+; and only consults the pin in a short WINDOW around the predicted next fall - a glitch can move the
+; copy's fall by at most half the window, never add or lose a cycle. With no fall seen in the window
+; it free-runs (treats the window's close as the fall) and re-acquires next time. The copy is a real
+; 250/250 PHI2: the Master makes the CPU's DBE from pin 39 (R43 1K to pin 36), and the board's '245
+; enable is this line too, so write data appears in PHI2 like a real part's. Slots 4, 7 and 9 (the
+; three `set x`) and the fall-delay nop are patched by the loader: FALL DELAY, LOW, GAP, WINDOW.
+.program m6502_clock_6512_fly
+public start_clock_6512_fly:
+fly_acq_lo:
+    jmp pin, fly_acq_hi           ; acquire: wait for the host high...
+    jmp fly_acq_lo
+fly_acq_hi:
+    jmp pin, fly_acq_hi           ; ...then its fall (unfiltered - first time only).
+.wrap_target
+fly_fall:
+    nop [11]                      ; FALL DELAY (slot 3, patched): the copy trails the host's fall as a
+                                  ; 65SC12's PHI2 OUT trails PHI2 IN (tD02 <= 35ns) - write data then holds
+                                  ; past the fall as the real part's does (DBE from PHI2 OUT + tDHW 30ns).
+    set pins, 0                   ; copy falls.
+    set x, 19                     ; LOW  (slot 5, patched): low lasts 2 + (x+1)*4 cycles.
+fly_l1:
+    jmp x--, fly_l1 [3]
+    set pins, 1                   ; copy rises.
+    set x, 17                     ; GAP  (slot 8, patched): (x+1)*4 cycles to the window.
+fly_l2:
+    jmp x--, fly_l2 [3]
+    set x, 9                      ; WINDOW (slot 10, patched): (x+1) polls of 2 cycles.
+fly_win:
+    jmp pin, fly_win_hi           ; still high: keep polling.
+    jmp fly_fall                  ; low: the fall.
+fly_win_hi:
+    jmp x--, fly_win
+.wrap                             ; window closed, no fall seen: free-run from here.
+
+; 6512 RDY-GATED CLOCK (Oct 12 2026). The Master synchronises its 1MHz bus with RDY, not by stretching
+; the clock: a cycle whose RDY is low at the PHI2 fall is repeated - address, R/W and write data held -
+; until a cycle in which RDY is high. This SM (PIO 1, which can see RDY) turns the PHI2 copy into a
+; clock that only has edges for ACCEPTED cycles: it samples RDY ~100ns after the copy's rise (the ULA
+; changes RDY ~40ns after the host's rise) and, if high, raises the gated clock and drops it at the
+; copy's fall; if low it stays low through that fall. The address SM and the read latch synchronise to
+; this line instead of the copy, so a held cycle simply has no edge: nothing dispatches, nothing is
+; captured, R/W and data stay put, and the cycle completes at the first accepted fall - for every
+; address, with no knowledge of where the I/O is and no Core-1 involvement, exactly as a real 65SC12
+; behaves. Output = CLK1_IN (GPIO26, the pin-3 return: pin 3 is N/C on a 65SC12 host). On a 6502 host
+; nothing of this is loaded.
+.program m6502_rdyclk
+.wrap_target
+rdyclk_top:
+    wait 1 gpio M6502_PIN_CLK2_IN [31] ; the copy's rise, then ~100ns: RDY for this cycle is settled
+    jmp pin, rdyclk_ok            ; RDY high: an accepted cycle
+    jmp y--, rdyclk_done          ; RDY low: hold - but only up to the budget (y), then accept anyway.
+                                  ; A real part halts for as long as RDY is low; the Master never holds
+                                  ; more than one cycle, so a longer run is a stuck or misread RDY and
+                                  ; honouring it would hang the bus SMs (BREAK could not clear it).
+rdyclk_ok:
+    set y, 3                      ; held-cycle budget for the next access
+    set pins, 1 [31]              ; gated clock high...
+    nop [2]                       ; FALL DELAY (slot 5, patched): the fall is COUNTED from the copy's
+                                  ; rise so it lands just after the HOST's fall, not after the delayed
+                                  ; copy's - the address then goes out early while write data (gated by
+                                  ; the copy) still holds late.
+    set pins, 0                   ; the accepted fall
+rdyclk_done:
+    wait 0 gpio M6502_PIN_CLK2_IN ; let the copy fall before re-arming
+.wrap
+
+; Diagnostic 1-bit sampler (dbgsh `clkcap`): streams the host clock on CLK0 (pin 37) into the RX FIFO,
+; 32 samples per word, at the SM clock (clkdiv 2 = 165MHz, 6.06ns/sample). Loaded on PIO 2's spare SM
+; only for the capture and removed afterwards. Used to see how a 6512 host stretches PHI2 for its
+; 1MHz bus (which phase, by how much, how often) instead of inferring it from bus symptoms.
+.program m6502_clkcap
+.wrap_target
+    in pins, 1
+.wrap
+
+; PIO SM to detect IRQ status and set/clear an IRQ in synchronisity.
+.program m6502_irq
+.wrap_target
+public start_irq:
+    irq clear 5                   ; Clear flag, no interrupt.
+irqhigh:
+    jmp pin, irqhigh              ; Loop while no interrupt (pin high).
+    irq set 5
+irqlow:
+    jmp pin, start_irq            ; Exit once interrupt is cleared (pin high).
+    jmp irqlow
+.wrap
+
+; PIO SM to detect NMI status and set/clear an IRQ in synchronisity.
+.program m6502_nmi
+.wrap_target
+public start_nmi:
+    irq clear 4                   ; Clear flag, no interrupt.
+nmihigh:
+    jmp pin, nmihigh              ; Loop while no interrupt (pin high).
+    irq set 4
+nmilow:
+    jmp pin, start_nmi            ; Exit once interrupt is cleared (pin high).
+    jmp nmilow
+.wrap
+
+; PIO SM to detect SO status and set/clear an IRQ in synchronisity.
+.program m6502_so
+.wrap_target
+public start_so:
+    irq clear 6                   ; Clear flag, no set overflow.
+sohigh:
+    jmp pin, sohigh               ; Loop while no set overflow (pin high).
+    irq set 6
+solow:
+    jmp pin, start_so             ; Exit once cleared (pin high).
+    jmp solow
+.wrap
+
+; State machine to run a 6502 Cycle such as fetch, read, write.
+.program m6502_cycle
+.side_set 2 opt
+.wrap_target
+public start_cycle:
+    wait 0 gpio M6502_PIN_CLK2_IN    ; Sync to CLK2 low (start of PHI2 phase).
+    irq set 0
+    wait 0 irq 0                  ; Wait till control starts the sequence.
+   ;wait 1 gpio M6502_PIN_CLK1    ; Sync to CLK2 low (start of PHI2 phase).
+cycle_exec:
+    out exec, 32
+    jmp cycle_exec
+cycle_end:
+    irq set 7                     ; Flag out of exec loop.
+cycle_exec2:
+    out exec, 32
+    jmp cycle_exec2               ; Loop until jmp start executed.
+.wrap
+
+;-----------------------------------------------------------------------------------------------------------------
+; These are the basic pio programs for 6502 cycle recreation. They have been embedded within the C code of the
+; M6502CPU.c module. This is primarily due to limited PIO program space.
+;-----------------------------------------------------------------------------------------------------------------
+
+; Program for 6502 instruction fetch cycle.
+.program m6502_fetch
+;.side_set 2 opt
+public start_fetch:
+                                  ; set pins, 0b <SYNC> <RNW>
+.wrap_target
+    irq set 0
+    wait 0 irq 0                  ; Wait to output PC (M6502_ADDR_PIN_0-15)
+    set pins, 0b11                ; SYNC high, R/~W high (read)
+fetch_wait_rdy:
+    wait 1 gpio M6502_PIN_CLK2_IN    ; CLK0 high (PHI2 high)
+    jmp pin, fetch_nowait_read    ; Check RDY pin, proceed if high
+    jmp fetch_wait_rdy            ; Wait if RDY low
+fetch_nowait_read:
+    wait 0 gpio M6502_PIN_CLK2_IN    ; Wait for CLK2 to go low to complete transaction.
+    in pins, 8                    ; Read opcode (M6502_DATA_PIN_0-7)
+    set pins, 0b01                ; SYNC low, R/~W high
+    jmp start_fetch               ; Dummy instruction removed when embedding into C code.
+.wrap
+
+; Program for 6502 memory read cycle.
+.program m6502_read
+;.side_set 2 opt
+public start_read:
+                                  ; set pins, 0b <SYNC> <RNW>
+.wrap_target
+    irq set 0
+    wait 0 irq 0                  ; Wait to output PC (M6502_ADDR_PIN_0-15)
+    set pins, 0b01                ; SYNC low, R/~W high (read)
+read_wait_rdy:
+    wait 1 gpio M6502_PIN_CLK2_IN    ; CLK0 high (PHI2 high)
+    jmp pin, read_nowait_read     ; Check RDY pin, proceed if high
+    jmp read_wait_rdy             ; Wait if RDY low
+read_nowait_read:
+    wait 0 gpio M6502_PIN_CLK2_IN    ; Wait for CLK2 to go low to complete transaction.
+    in pins, 8                    ; Read opcode (M6502_DATA_PIN_0-7)
+   ;set pins, 0b01                ; SYNC low, R/~W high
+    jmp start_read                ; Dummy instruction removed when embedding into C code.
+.wrap
+
+; Program for 6502 memory write cycle. The data output is performed by the m6502_data SM which is triggered
+; by the main RP2350 program just after the PHI2 high pulse.
+.program m6502_write
+;.side_set 2 opt
+public start_write:
+                                  ; set pins, 0b <SYNC> <RNW>
+.wrap_target
+    irq set 0
+    wait 0 irq 0                  ; Wait to output address (M6502_ADDR_PIN_0-15)
+    set pins, 0b00                ; SYNC low, R/~W low (write)
+                                  ; Synchronise on CLK2 (PHI2), not CLK0 (PHI0). PHI2 is what the
+                                  ; memory system actually strobes against, and it is the only one
+                                  ; of the two that exists on a 6512 — there PHI1/PHI2 are supplied
+                                  ; by the host and PHI0 is absent. The fetch/read/cycle/data SMs
+                                  ; already sync on CLK2; this makes the write cycle consistent
+                                  ; with them and correct for both parts.
+    wait 1 gpio M6502_PIN_CLK2_IN    ; CLK2 high (PHI2 high)
+                                  ; Data load is triggered here by the RP2350 program.
+    wait 0 gpio M6502_PIN_CLK2_IN    ; CLK2 low (PHI2 low)
+    set pins, 0b00                ; SYNC low, R/~W high (end write)
+    jmp start_write               ; Dummy instruction removed when embedding into C code.
+.wrap

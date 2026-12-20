@@ -1,0 +1,5 @@
+# What the Intellivision opens when it is in the menu's plugins/ folder (see NabuApp.h).
+version=1.0
+ext=.int .itv
+folder=intellivision intv inty
+folderext=.bin .rom .int .itv .zip

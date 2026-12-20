@@ -1,0 +1,310 @@
+*.o.cmd
+*.bin
+**/build/**
+c5_pin_model_dump.txt
+_config.yml
+.dm
+*.dmp
+docs
+*.done
+*.elf
+.gradle
+*.jdi
+*.log
+*.lss
+Manuals/
+*.map
+.metadata
+/.nb-gradle/
+nohup.out
+*.o
+**/old/**
+*/*/old/
+*/old/
+old/
+old/**
+**/output/**
+*.out.sdc
+*.pin
+*.pold/*
+../RC6502-Apple-1-Replica/
+../RP2040USB2Serial/
+../build_examples.sh
+../build_p6502.sh.old
+../build_pZ80.sh.old
+../build_projects.sh
+../build_zxspectrum.sh
+../c
+../cmake/
+../cronrun.sh
+../external/
+../hello_uart.c
+../memviewer/
+../pico-examples/
+../pico-extras/
+../pico-sdk.983960/
+../pico-sdk/
+../pico_setup_on_rpi_linux.sh
+Hunter-Adams-RP2040-Demos/
+arduino-esp32.old/
+circle/
+hello_world/
+old.tzpuPico/
+p6502.old/
+pico-emu-utils/
+pico_extras_import_optional.cmake
+pico_sdk_import.cmake
+projects_auto_set_url.cmake
+tusb_config.h
+tzpuPico.claude1_fspi/
+tzpuPico/.clang-format
+tzpuPico/BASIC_2Z009.dsk
+tzpuPico/BASIC_5Z008A.qd
+tzpuPico/BASIC_5Z008A_RFS.qd
+tzpuPico/MZ-2Z009-RFS.dsk
+tzpuPico/MZ-2Z009.dsk
+tzpuPico/MZ-2Z009E.dsk
+tzpuPico/arduino-esp32/
+tzpuPico/config.json
+tzpuPico/esp32.ba/
+tzpuPico/esp32/archive/
+tzpuPico/esp32/filepack_3.23.tar.gz
+tzpuPico/esp32/idf/
+tzpuPico/esp32/idfcomponents/
+tzpuPico/esp32/managed_components/
+tzpuPico/esp32/release/
+tzpuPico/esp32/versions/
+tzpuPico/esp32/webfs/
+tzpuPico/esp_littlefs/
+tzpuPico/fw/
+tzpuPico/gdb.txt
+tzpuPico/memviewer/
+tzpuPico/openocd_gdb_init.gdb
+tzpuPico/src.bak/
+tzpuPico/src/drivers/Sharp/QD.txt
+tzpuPico/src/model/ESP-Bridge/
+tzpuPico/src/model/SharpMZ/
+tzpuPico/uf2/
+versions/
+zxspectrum.bad/
+zxspectrum/
+../tinyusb.orig/
+../tinyusb/
+.gitignore.swp
+RC6502-Apple-1-Replica/
+RP2040USB2Serial/
+build_examples.sh
+build_p6502.sh.old
+build_pZ80.sh.old
+build_projects.sh
+build_zxspectrum.sh
+c
+cmake/
+cronrun.sh
+external/
+hello_uart.c
+memviewer/
+pico-examples/
+pico-extras/
+pico-sdk.983960/
+pico-sdk/
+pico_setup_on_rpi_linux.sh
+projects/CMakeLists.txt
+projects/tzpuPico/.clang-format
+projects/tzpuPico/.gdb.txt.swo
+projects/tzpuPico/BASIC_2Z009.dsk
+projects/tzpuPico/BASIC_5Z008A.qd
+projects/tzpuPico/BASIC_5Z008A_RFS.qd
+projects/tzpuPico/MZ-2Z009-RFS.dsk
+projects/tzpuPico/MZ-2Z009.dsk
+projects/tzpuPico/MZ-2Z009E.dsk
+projects/tzpuPico/arduino-esp32/
+projects/tzpuPico/config.json
+projects/tzpuPico/esp32.ba/
+projects/tzpuPico/esp32/archive/
+projects/tzpuPico/esp32/filepack_3.23.tar.gz
+projects/tzpuPico/esp32/idf/
+projects/tzpuPico/esp32/idfcomponents/
+projects/tzpuPico/esp32/managed_components/
+projects/tzpuPico/esp32/release/
+projects/tzpuPico/esp32/build_variants/
+projects/tzpuPico/esp32/webfs/
+projects/tzpuPico/esp_littlefs/
+projects/tzpuPico/fw/
+projects/tzpuPico/gdb.txt
+projects/tzpuPico/memviewer/
+projects/tzpuPico/openocd_gdb_init.gdb
+projects/tzpuPico/pico_extras_import.cmake
+projects/tzpuPico/src.bak/
+projects/tzpuPico/src/drivers/Sharp/QD.txt
+projects/tzpuPico/src/model/ESP-Bridge/
+projects/tzpuPico/src/model/SharpMZ/
+projects/tzpuPico/uf2/
+tinyusb.orig/
+tinyusb/
+projects/tzpuPico/esp32/main/include/assert.h
+projects/tzpuPico/esp32/main/include/flash_ram.h
+projects/tzpuPico/esp32/version.txt
+.claude/
+projects/tzpuPico/kicad/PICOZ80.old/
+
+# Large disk images — distributed as release assets, not in git
+*.img
+
+# Working files
+holdfdx/
+projects.bak/
+projects.bak2/
+projects/Z80.backup/
+projects/Z80.bak/
+projects/Z80/API/Z80.h.new
+projects/Z80/API/Z80.h.working
+projects/Z80/CMakeLists.txt.new
+projects/Z80/CMakeLists.txt.working
+projects/Z80/sources/Z80.c.new
+projects/Z80/sources/Z80.c.working
+projects/Zeta.backup/
+projects/tzpuPico.bak.07062026/
+projects/tzpuPico.bak/
+projects/tzpuPico/1500/
+projects/tzpuPico/CPM_9512.dsk
+projects/tzpuPico/CPM_9512.raw
+projects/tzpuPico/MarioBrosSP.d88
+projects/tzpuPico/esp32/filepack_2.89.tar.gz
+projects/tzpuPico/esp32/sdkconfig.bak1
+projects/tzpuPico/esp32/sdkconfig.defaults
+projects/tzpuPico/esp32/sdkconfig.defaults.esp32s3
+projects/tzpuPico/src.822/
+projects/tzpuPico/src.bak2/
+projects/tzpuPico/src.bak3/
+projects/tzpuPico/src.bak4/
+projects/tzpuPico/src.bak5/
+projects/tzpuPico/src.opti/
+projects/tzpuPico/src/.FaultHandlers.c.swp
+projects/tzpuPico/src/ZZZ
+projects/tzpuPico/src/include/Z80CPU.inl.dma
+projects/tzpuPico/src/include/Z80CPU.inl.sav
+pico-sdk.925589/
+projects/tzpuPico/esp32/filepack_3.03.tar.gz
+projects/tzpuPico/src/drivers/Sharp/WD1773.c.bak.20260704
+projects/tzpuPico/tools/MZQD/5z-009a.mzf
+projects/tzpuPico/tools/MZQD/5z-009b.mzf
+
+# SD card deployment images - local content, never tracked (1.6GB-class media libraries).
+projects/tzpuPico/SD/default.old
+# Timing/debug captures - large local artifacts, keep out of history (129MB purged Aug 2026).
+projects/tzpuPico/timing/
+
+# ---------------------------------------------------------------------------
+# Local backup copies taken before large edits — deliberately not versioned.
+# ---------------------------------------------------------------------------
+*.preclaude
+*.preclaude.*
+
+# ---------------------------------------------------------------------------
+# Host-side test binaries (src/test/*) — built on demand, never committed.
+# ---------------------------------------------------------------------------
+projects/tzpuPico/src/test/M6502/m6502_test
+
+# ---------------------------------------------------------------------------
+# KiCad working/cache files. These are regenerated by KiCad on open and are
+# large (the auto-backup sets alone run to tens of MB). Only the design sources
+# and fabrication outputs are versioned, which is what kicad/PICOZ80 tracks.
+# ---------------------------------------------------------------------------
+*-backups/
+fp-info-cache
+_autosave-*
+*.kicad_pcb.sav
+*.kicad_pcb.old
+*.kicad_pcb.routed1
+*.kicad_pcb.refresh
+*.kicad_prl.lck
+freerouting.dsn
+temp-freerouting.dsn
+
+# Nightly pico-sdk fetches, each one backing up the SDK the previous build used.  Kept deliberately so a
+# build broken by an SDK update can be wound back to a known-working version; deleted by hand now and then.
+pico-sdk.*/
+
+# ---------------------------------------------------------------------------
+# pico6502 / simulator additions (Aug 2026)
+# ---------------------------------------------------------------------------
+# The reference card downloaded from a working picoZ80 board. 1.7 GB of ROM/disk
+# media that make_sdcard.sh symlinks against - local content, never tracked.
+projects/tzpuPico/sim/sdcard.current/
+
+# Simulator work dirs created outside the standard run/ via PZ80SIM_RUN.
+projects/tzpuPico/sim/run-*/
+
+# In-tree CMake products. The normal build is out-of-tree; these appear when cmake
+# is pointed at src/ directly and are pure build output.
+projects/tzpuPico/src/bin/
+projects/tzpuPico/src/pico_extras/
+projects/tzpuPico/src/pioasm/
+projects/tzpuPico/src/pioasm-install/
+projects/tzpuPico/src/_deps/
+projects/tzpuPico/src/CMakeFiles/
+projects/tzpuPico/src/generated/
+projects/tzpuPico/src/CMakeCache.txt
+projects/tzpuPico/src/Makefile
+**/cmake_install.cmake
+
+# Pre-edit backups. The existing "*.preclaude" / "*.preclaude.*" rules miss the
+# "-suffix" form (.preclaude-reboot, .preclaude-bindguard, .preclaude2).
+*.preclaude*
+
+# Generated file packs - built by make_filepack.sh, released as assets.
+projects/tzpuPico/esp32/filepack_*.tar.gz
+
+# Root-owned webfs tree left behind by a docker ESP-IDF build and renamed aside.
+projects/tzpuPico/esp32/webfs.rootowned-*/
+
+# Host-side disassembler test binary (source is committed, binary is not).
+projects/tzpuPico/src/test/M6502/m6502dis_test
+
+# Editor swap files.
+*.swp
+
+# CMake scratch directories anywhere in the tree.
+**/CMakeFiles/
+projects/tzpuPico/src/Z80/Makefile
+projects/tzpuPico/src/Zeta/Makefile
+projects/tzpuPico/src/Z80/libZ80.a
+
+# Compiled host-side test binaries (their sources ARE tracked).
+projects/tzpuPico/test/serial/test_serial
+projects/tzpuPico/test/z80dma/test_z80dma
+
+# Assembler outputs from the Z80 test suite.
+projects/tzpuPico/test/z80/*.sym
+projects/tzpuPico/test/z80/runaddr.inc
+
+# Local X1 cassette captures made by dskimage/X1CMT.
+projects/tzpuPico/x1record_*.tap
+**/build-claude/**
+
+# Simulator / alternate build trees and scratch card copies.
+build-gui/
+build-coord/
+build-6809/
+__pycache__/
+sdcard.curhold/
+sdcard.hold/
+
+# Local reference documents and generated output.
+/bbc master circuit diagram APR2024.pdf
+/cmd_g65scxxx_mpu_family.pdf
+/projects/tzpuPico/formatlog.txt
+/projects/tzpuPico/print0010.prn
+/projects/tzpuPico/src/test/M6809/m6809_test
+/projects/tzpuPico/src/test/M6809/m6809dis_test
+/projects/tzpuPico/SD/default/tmp/ESP-Bridge.uf2
+
+# In the repository though a line above names them (on Windows "c" is C too, "cmake/" is CMake/).
+!/projects/Zeta/API/Z/inspection/C/
+!/projects/Z80/CMake/
+!/projects/Zeta/CMake/
+!/projects/tzpuPico/docs/
+!/projects/tzpuPico/esp32/main/include/flash_ram.h
+!/projects/tzpuPico/esp32/version.txt
+!tusb_config.h

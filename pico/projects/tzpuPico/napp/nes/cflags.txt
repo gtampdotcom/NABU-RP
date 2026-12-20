@@ -1,0 +1,2 @@
+# A firmware driver: its build (the firmware: -O3, the FPU, softfp calls).
+-march=armv8-m.main+fp+dsp -mfloat-abi=softfp -O3 -fno-math-errno

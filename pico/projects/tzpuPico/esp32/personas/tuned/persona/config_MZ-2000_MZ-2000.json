@@ -1,0 +1,133 @@
+/* picoZ80 JSON Configuration
+   Target: Sharp MZ-2000
+
+   Sharp MZ-2000 Architecture:
+     Z80A at 4MHz.
+     Business-class with 80-column display, separate VRAM.
+
+   Virtual Mode:
+     FDC virtualised via MZ-8BFI floppy interface emulation reading DSK images from SD card.
+     All other I/O passes through to physical hardware.
+
+   Initialisation Order:
+   1.  Default: All Physical
+   2.  Apply Core Configuration.
+   3.  Apply Driver Configuration.
+   4.  Apply Memory Configuration.
+   5.  Apply IO Configuration.
+*/
+
+{
+  "rp2350": {
+            "core": {
+                    "voltage":   1.15,
+                    "cpufreq":   240000000,
+                    "psramfreq": 133000000
+                    },
+            "z80": [
+                    /* Bootloader Configuration (not used) */
+                    {
+                    },
+
+                    /* RP2350 Partition 1: Sharp MZ-2000 (Virtual driver, Virtual FDC) */
+                    {
+                    "core":   {
+                              "voltage":    1.15,
+                              "cpufreq":    320000000,
+                              "psramfreq":  133000000
+                              },
+                    "memory": [   {
+                                  "enable":     0,
+                                  "addr":       0x0000,
+                                  "size":       0x10000,
+                                  "type":       "PHYSICAL",
+                                  "func":       "",
+                                  "tcycwait":   0,
+                                  "tcycsync":   0,
+                                  "bank":       0,
+                                  "task":       "",
+                                  "file":       "",
+                                  "fileofs":    0
+                                  }
+                              ],
+                    "io":     [   {
+                                  "enable":     0,
+                                  "addr":       0x0000,
+                                  "size":       0x10000,
+                                  "type":       "PHYSICAL",
+                                  "func":       ""
+                                  }
+                              ],
+                    "drivers":[   {
+                                  "name":       "MZ2000",
+                                  "enable":     1,
+                                  "type":       "VIRTUAL",
+                                  "if":         [
+                                                  {
+                                                  "name":     "MZ-8BFI",
+                                                  "type":     "VIRTUAL",
+                                                  "enable":   1,
+                                                  "rom":      [ ],
+                                                  "param":    [ {
+                                                                "file":       "",
+                                                                "enable":     1
+                                                                },
+                                                                {
+                                                                "file":       "",
+                                                                "enable":     1
+                                                                }
+                                                              ]
+                                                  }
+                                                ]
+                                  }
+                              ]
+                    },
+
+                    /* RP2350 Partition 2: Sharp MZ-2000 (Virtual driver, Physical FDC) */
+                    {
+                    "core":   {
+                              "voltage":    1.15,
+                              "cpufreq":    320000000,
+                              "psramfreq":  133000000
+                              },
+                    "memory": [   {
+                                  "enable":     0,
+                                  "addr":       0x0000,
+                                  "size":       0x10000,
+                                  "type":       "PHYSICAL",
+                                  "func":       "",
+                                  "tcycwait":   0,
+                                  "tcycsync":   0,
+                                  "bank":       0,
+                                  "task":       "",
+                                  "file":       "",
+                                  "fileofs":    0
+                                  }
+                              ],
+                    "io":     [   {
+                                  "enable":     0,
+                                  "addr":       0x0000,
+                                  "size":       0x10000,
+                                  "type":       "PHYSICAL",
+                                  "func":       ""
+                                  }
+                              ],
+                    "drivers":[   {
+                                  "name":       "MZ2000",
+                                  "enable":     1,
+                                  "type":       "VIRTUAL",
+                                  "if":         [
+                                                  {
+                                                  "name":     "MZ-8BFI",
+                                                  "type":     "PHYSICAL",
+                                                  "enable":   1,
+                                                  "rom":      [ ],
+                                                  "param":    [ ]
+                                                  }
+                                                ]
+                                  }
+                              ]
+                    }
+                   ]
+          }
+}

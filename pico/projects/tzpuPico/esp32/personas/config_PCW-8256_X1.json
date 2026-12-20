@@ -1,0 +1,153 @@
+/* picoZ80 JSON Configuration
+   Partition 1: Amstrad PCW-8256/8512
+   Partition 2: Sharp X1 / X1 Turbo II
+
+   Initialisation Order:
+   1.  Default: All Physical
+   2.  Apply Core Configuration.
+   3.  Apply Driver Configuration.
+   4.  Apply Memory Configuration.
+   5.  Apply IO Configuration.
+*/
+
+{
+  "rp2350": {
+            "core": {
+                    "voltage":   1.15,
+                    "cpufreq":   240000000,
+                    "psramfreq": 133000000
+                    },
+            "z80": [
+                    /* Bootloader Configuration (not used) */
+                    {
+                    },
+
+                    /* RP2350 Partition 1: Amstrad PCW-8256/8512 */
+                    {
+                    "core":   {
+                              "voltage":    1.20,
+                              "cpufreq":    330000000,
+                              "psramfreq":  133000000
+                              },
+                    "memory": [   {
+                                  "enable":     0,
+                                  "addr":       0x0000,
+                                  "size":       0x10000,
+                                  "type":       "PHYSICAL",
+                                  "func":       "",
+                                  "tcycwait":   0,
+                                  "tcycsync":   0,
+                                  "bank":       0,
+                                  "task":       "",
+                                  "file":       "",
+                                  "fileofs":    0
+                                  }
+                              ],
+                    "io":     [   {
+                                  "enable":     0,
+                                  "addr":       0x0000,
+                                  "size":       0x10000,
+                                  "type":       "PHYSICAL",
+                                  "func":       ""
+                                  }
+                              ],
+                    "drivers":[   {
+                                  "name":       "PCW8256",
+                                  "enable":     1,
+                                  "type":       "VIRTUAL",
+                                  "if":         [
+                                                  {
+                                                  "name":     "FDC",
+                                                  "type":     "VIRTUAL",
+                                                  "enable":   1,
+                                                  "rom":      [ ],
+                                                  "param":    [ {
+                                                                "file":       "dsk/Disk1_A_LOCOSCRIPT.dsk",
+                                                                "enable":     1
+                                                                }
+                                                              ]
+                                                  }
+                                                ]
+                                  }
+                              ]
+                    }
+,
+
+                    /* RP2350 Partition 2: Sharp X1 / X1 Turbo II */
+                    {
+                    "core":   {
+                              "voltage":    1.20,
+                              "cpufreq":    320000000,
+                              "psramfreq":  133000000
+                              },
+                    "memory": [   {
+                                  "enable":     0,
+                                  "addr":       0x0000,
+                                  "size":       0x10000,
+                                  "type":       "PHYSICAL",
+                                  "func":       "",
+                                  "tcycwait":   0,
+                                  "tcycsync":   0,
+                                  "bank":       0,
+                                  "task":       "",
+                                  "file":       "",
+                                  "fileofs":    0
+                                  }
+                              ],
+                    "io":     [   {
+                                  "enable":     0,
+                                  "addr":       0x0000,
+                                  "size":       0x10000,
+                                  "type":       "PHYSICAL",
+                                  "func":       ""
+                                  }
+                              ],
+                    /* The turbo's floppy DMA (Z8410 at 1F80-1F8F) is NOT listed here.  It is part of the
+                       machine rather than an optional card - the IPL programs it for every 2HD sector and
+                       a 1M disk cannot boot without it - so the X1FDC driver declares it as a built-in and
+                       wires its RDY input to the FDC's DRQ itself.  Add a "device" entry with the same id
+                       or address only if you want to override that; a configured entry always wins. */
+                    "device": [],
+                    "interlink": [],
+                    "drivers":[   {
+                                  "name":       "X1",
+                                  "enable":     1,
+                                  "type":       "PHYSICAL",
+                                  "if":         [
+                                                  {
+                                                  "name":     "X1FDC",
+                                                  "type":     "VIRTUAL",
+                                                  "enable":   1,
+                                                  "rom":      [ ],
+                                                  "param":    [ {
+                                                                "file":       "dsk/X1/drive0.2d",
+                                                                "enable":     1
+                                                                },
+                                                                {
+                                                                "file":       "dsk/X1/drive1.2d",
+                                                                "enable":     1
+                                                                }
+                                                              ]
+                                                  },
+                                                  {
+                                                  "name":     "CMT",
+                                                  "type":     "VIRTUAL",
+                                                  "enable":   1,
+                                                  "rom":      [ ],
+                                                  "param":    [ {
+                                                                "file":       "CMT/X1/tape0.tap",
+                                                                "enable":     1
+                                                                },
+                                                                {
+                                                                "file":       "CMT/X1/tape1.tap",
+                                                                "enable":     0
+                                                                }
+                                                              ]
+                                                  }
+                                                ]
+                                  }
+                              ]
+                    }
+                   ]
+          }
+}

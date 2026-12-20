@@ -1,0 +1,5 @@
+/* unknown device type - device stylesheet.
+ * The shared layout and theme live in common-ui.css so the device files cannot drift apart
+ * again. Add unknown device type-specific rules below the import.
+ */
+@import url("common-ui.css");

@@ -1,0 +1,4 @@
+# What the text viewer opens when it is in the menu's plugins/ folder (see NabuApp.h): what the menu takes to be
+# text (.txt .asc .nfo .diz .me .md .log .1st .doc).
+version=0.4
+kind=text

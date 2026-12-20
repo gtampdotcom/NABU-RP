@@ -1,0 +1,1 @@
+-march=armv8-m.main+fp+dsp -mfloat-abi=softfp -O3 -fno-math-errno

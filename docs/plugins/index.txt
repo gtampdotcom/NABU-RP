@@ -1,0 +1,20 @@
+a26.nap	83404	2	874E2826	0.4	Atari 2600
+agi.nap	75252	2	ADE8498D	0.4	AGI
+apple2e.nap	39088	3	620867F4	0.5	Apple IIe
+awe.nap	64184	2	E3B781E3	0.4	Another World
+c64.nap	90168	3	515598D4	0.5	C64
+doom.nap	426660	3	9CCD4631	0.4	Doom
+galaga.nap	165720	3	2CBF32FA	0.4	Galaga
+gauntlet.nap	463444	3	7A335FD5	0.4	Gauntlet
+gb.nap	68808	2	7F8F231F	0.4	Game Boy
+intv.nap	56448	2	59B6D887	1.0	Intellivision
+nes.nap	94084	2	33DA83F5	0.4	NES
+pc.nap	165188	2	DB0A23EB	0.9	PC
+pce.nap	60508	2	3DA2BE9F	0.4	PC Engine
+sci.nap	188372	3	98EE3FBA	0.4	SCI
+snes.nap	111212	2	C68B6A53	0.4	SNES
+text.nap	14128	2	E2CC3F74	0.4	Text
+ti99.nap	42504	2	C2E8BE9F	0.5	TI-99/4A
+vectrex.nap	57268	2	2D991602	0.5	Vectrex
+video.nap	73780	3	290405DA	0.4	Video
+web.nap	259552	3	9E22278B	0.6	Web

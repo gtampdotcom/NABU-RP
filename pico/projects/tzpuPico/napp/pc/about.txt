@@ -1,0 +1,20 @@
+name: PC
+type: Computers
+short: An IBM compatible PC that starts DOS from a disk image.
+needs: An F18A or a PICO9918
+roms: None: the BIOS is its own. Your own DOS disk
+opens: .ima .vfd anywhere; .img in a folder named pc or dos
+more: An XT, or a 386 from its menu (real mode only, no DOS extenders), with CGA or VGA, AdLib and Sound Blaster. A folder named share next to the disk image is a drive in DOS.
+icon:
+............
+..########..
+..#......#..
+..#.##...#..
+..#......#..
+..########..
+............
+.##########.
+.#.....##.#.
+.##########.
+............
+............

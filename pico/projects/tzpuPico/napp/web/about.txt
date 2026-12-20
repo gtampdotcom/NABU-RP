@@ -1,0 +1,20 @@
+name: Web browser
+type: Tools
+short: Web pages, with their pictures.
+needs: Any NABU; the picture is better with an F18A or a PICO9918
+roms: None. Pages from the internet come by the picoZ80's WiFi, or a NABU network adapter
+opens: .htm .html .url
+more: Pages from the internet, HTTPS too, or from the SD card. An address bar, with letters on the screen for a joystick. Links, tables, JPEG, PNG and GIF pictures, and downloads to the card.
+icon:
+............
+....####....
+..##.##.##..
+..#..##..#..
+.#...##...#.
+.##########.
+.#...##...#.
+.##########.
+.#...##...#.
+..#..##..#..
+..########..
+............

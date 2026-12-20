@@ -1,0 +1,156 @@
+/* picoZ80 JSON Configuration
+   Target: Sharp MZ-80K / MZ-80C / MZ-1200
+
+   Sharp MZ-80K Architecture:
+     Z80 at 2MHz.
+     SP-1002 monitor ROM at 0x0000-0x0FFF, RAM to 0xCFFF, text VRAM at 0xD000,
+     8255 PPI / 8253 PIT / LS367 at 0xE000-0xE00B.
+     Optional MZ-80FD floppy disk unit via the MZ-80FIO interface (Toshiba T3444M FDC),
+     driver ROM (FDIF.ROM) at 0xF000-0xF3FF and FDC ports at 0xF8-0xFB.
+
+   Virtual Mode (Partition 1):
+     FDC virtualised via the MZ-80FIO / T3444M emulation reading .DSK images from the SD card.
+     The FDIF.ROM driver ROM is loaded from the SD card (roms/FDIF.ROM).
+     All other I/O passes through to the physical MZ-80K hardware.
+
+   Physical Mode (Partition 2):
+     A real MZ-80FIO card on the bus handles the FDC; the persona keeps F000-F3FF and F8-FB physical.
+
+   Initialisation Order:
+   1.  Default: All Physical
+   2.  Apply Core Configuration.
+   3.  Apply Driver Configuration.
+   4.  Apply Memory Configuration.
+   5.  Apply IO Configuration.
+*/
+
+{
+  "rp2350": {
+            "core": {
+                    "voltage":   1.15,
+                    "cpufreq":   240000000,
+                    "psramfreq": 133000000
+                    },
+            "z80": [
+                    /* Bootloader Configuration (not used) */
+                    {
+                    },
+
+                    /* RP2350 Partition 1: Sharp MZ-80K (Virtual driver, Virtual FDC) */
+                    {
+                    "core":   {
+                              "voltage":    1.15,
+                              "cpufreq":    300000000,
+                              "psramfreq":  133000000
+                              },
+                    "memory": [   {
+                                  "enable":     0,
+                                  "addr":       0x0000,
+                                  "size":       0x10000,
+                                  "type":       "PHYSICAL",
+                                  "func":       "",
+                                  "tcycwait":   0,
+                                  "tcycsync":   0,
+                                  "bank":       0,
+                                  "task":       "",
+                                  "file":       "",
+                                  "fileofs":    0
+                                  }
+                              ],
+                    "io":     [   {
+                                  "enable":     0,
+                                  "addr":       0x0000,
+                                  "size":       0x10000,
+                                  "type":       "PHYSICAL",
+                                  "func":       ""
+                                  }
+                              ],
+                    "drivers":[   {
+                                  "name":       "MZ80K",
+                                  "enable":     1,
+                                  "type":       "VIRTUAL",
+                                  "vblank":     "IGNORE",
+                                  "if":         [
+                                                  {
+                                                  "name":     "MZ80FIO",
+                                                  "type":     "VIRTUAL",
+                                                  "enable":   1,
+                                                  "rom":      [ {
+                                                                "file":       "roms/FDIF.ROM",
+                                                                "enable":     1,
+                                                                "loadaddr":   [ {
+                                                                                "enable":   1,
+                                                                                "position": 0x0,
+                                                                                "addr":     0xF000,
+                                                                                "bank":     0,
+                                                                                "size":     0x400,
+                                                                                "tcycwait": 0,
+                                                                                "tcycsync": 1
+                                                                                }
+                                                                              ]
+                                                                }
+                                                              ],
+                                                  "param":    [ {
+                                                                "file":       "dsk/antc01.dsk",
+                                                                "enable":     1
+                                                                },
+                                                                {
+                                                                "file":       "",
+                                                                "enable":     1
+                                                                }
+                                                              ]
+                                                  }
+                                                ]
+                                  }
+                              ]
+                    },
+
+                    /* RP2350 Partition 2: Sharp MZ-80K (Virtual driver, Physical FDC) */
+                    {
+                    "core":   {
+                              "voltage":    1.15,
+                              "cpufreq":    300000000,
+                              "psramfreq":  133000000
+                              },
+                    "memory": [   {
+                                  "enable":     0,
+                                  "addr":       0x0000,
+                                  "size":       0x10000,
+                                  "type":       "PHYSICAL",
+                                  "func":       "",
+                                  "tcycwait":   0,
+                                  "tcycsync":   0,
+                                  "bank":       0,
+                                  "task":       "",
+                                  "file":       "",
+                                  "fileofs":    0
+                                  }
+                              ],
+                    "io":     [   {
+                                  "enable":     0,
+                                  "addr":       0x0000,
+                                  "size":       0x10000,
+                                  "type":       "PHYSICAL",
+                                  "func":       ""
+                                  }
+                              ],
+                    "drivers":[   {
+                                  "name":       "MZ80K",
+                                  "enable":     1,
+                                  "type":       "VIRTUAL",
+                                  "vblank":     "IGNORE",
+                                  "if":         [
+                                                  {
+                                                  "name":     "MZ80FIO",
+                                                  "type":     "PHYSICAL",
+                                                  "enable":   1,
+                                                  "rom":      [ ],
+                                                  "param":    [ ]
+                                                  }
+                                                ]
+                                  }
+                              ]
+                    }
+                   ]
+          }
+}

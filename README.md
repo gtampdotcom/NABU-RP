@@ -1,0 +1,161 @@
+# NABU-RP
+
+NABU PC firmware and plugins, for the picoZ80 board. The plugins, with pictures and downloads:
+<https://gtampdotcom.github.io/NABU-RP/>
+
+NABU-RP has a triple meaning: RP2350, roleplay (it pretends to be other systems) and the best one, it makes the word
+(na)BURP!
+
+**A modified derivative of the [picoZ80 project](https://eaw.app) by Philip Smart, engineers@work (eaw.app).** The board,
+its firmware framework, the ESP32 firmware and the web interface are Philip Smart's work. This is not the original project,
+and its author has not endorsed it and is not responsible for it. The original sources: <https://git.eaw.app/eaw/pico>.
+
+The picoZ80 is a board with an RP2350 and an ESP32 that takes the place of a Z80. This version makes it at home in a NABU PC:
+a boot menu, disks and programs from an SD card, and plugins that run other machines' software on the NABU's own screen,
+keyboard, joysticks and sound.
+
+## What was changed
+
+Changed and added in 2026 by GTAMP and the NABU persona contributors:
+
+- **New:** the NABU drivers (`src/drivers/NABU/` and their headers in `src/include/drivers/NABU/`), the firmware image
+  `src/model/NabuZ80/`, and the plugins and programs (`napp/`), all in `pico/projects/tzpuPico/`.
+- **Changed for it:** the Z80, ESP32, flash, USB and debug shell sources in `src/`, the memory maps of `src/model/`, the
+  configuration generators and pages in `esp32/`, and the setup and build scripts.
+- **Left out:** the original's hardware designs, data sheets, simulator, tools and sample disks. Get those from the original
+  project.
+
+## Where things are
+
+| Folder | What it is |
+|---|---|
+| [`pico/projects/tzpuPico/napp/`](pico/projects/tzpuPico/napp) | **The plugins' source**, a folder for each: see the table below |
+| [`pico/projects/tzpuPico/src/drivers/NABU/`](pico/projects/tzpuPico/src/drivers/NABU) | **The NABU firmware's source**: the boot menu, the NABU itself, ColecoVision, SG-1000, Master System, Game Gear, MSX and MSX2 |
+| `pico/projects/tzpuPico/src/` | The rest of the firmware: the Z80, SD card, USB and ESP32 links (Philip Smart's, with changes) |
+| `pico/projects/tzpuPico/esp32/` | The ESP32's firmware and web pages (Philip Smart's, with small changes) |
+| `pico/projects/Z80/`, `Zeta/` | The Z80 library |
+| `docs/` | The website, with the plugins ready to use |
+
+In a plugin's folder:
+
+- `<name>.c` starts it, and includes the rest;
+- `Nabu<...>.c` and `.inl` are the machine or program itself;
+- `manifest.txt` has its version and the files it opens, `about.txt` and `screen.png` what its page on the website shows.
+
+What several plugins share is in `napp/` itself (`napp.h` and `napp_*`) and in `src/drivers/NABU/` (`NabuPic.inl`, the picture;
+`NabuZip.inl`; `m6502.inl`). The folders are where the original project has them, so that its updates can be merged.
+
+## What it does
+
+- **Boot menu** from the SD card, for the keyboard or a one-button joystick. Programs can also come from the network adapter
+  (HCCA) without a card.
+- **NABU:** the network adapter, `.nabu` programs, RetroNET files, floppy and hard disk images, a virtual RomWBW card.
+- **Built in:** ColecoVision, SG-1000, Master System, Game Gear, MSX, MSX2 and a text viewer.
+- **Plugins** (`.nap` files in the card's `nabu/plugins/`), each with its source in `napp/<name>/`:
+
+| Plugin | Runs | Its main source |
+|---|---|---|
+| [`a26`](pico/projects/tzpuPico/napp/a26) | Atari 2600 | `NabuA26.c` |
+| [`agi`](pico/projects/tzpuPico/napp/agi) | Sierra AGI games | `NabuAgi.c`, `NabuAgi.inl` |
+| [`apple2e`](pico/projects/tzpuPico/napp/apple2e) | Apple IIe | `apple2e.c` |
+| [`awe`](pico/projects/tzpuPico/napp/awe) | Another World | `NabuAwe.c` |
+| [`c64`](pico/projects/tzpuPico/napp/c64) | Commodore 64 | `NabuC64.c` |
+| [`doom`](pico/projects/tzpuPico/napp/doom) | Doom | `NabuDoom.c`, `doom/` |
+| [`galaga`](pico/projects/tzpuPico/napp/galaga) | Galaga | `NabuGal.c`, `galaga/` |
+| [`gauntlet`](pico/projects/tzpuPico/napp/gauntlet) | Gauntlet | `NabuGaunt.c`, `m68k.inl`, `tms5220.inl` |
+| [`gb`](pico/projects/tzpuPico/napp/gb) | Game Boy and Game Boy Color | `NabuGb.c` |
+| [`intv`](pico/projects/tzpuPico/napp/intv) | Intellivision | `intv.c`, `sp0256.inl` |
+| [`nes`](pico/projects/tzpuPico/napp/nes) | NES | `NabuNes.c`, `NabuNesMap.inl` |
+| [`pc`](pico/projects/tzpuPico/napp/pc) | PC: XT or 386, VGA, AdLib, Sound Blaster | `NabuXt.c`, `NabuXt*.inl` |
+| [`pce`](pico/projects/tzpuPico/napp/pce) | PC Engine | `NabuPce.c` |
+| [`sci`](pico/projects/tzpuPico/napp/sci) | Sierra SCI games | `NabuSci.c`, `NabuSci*.inl` |
+| [`snes`](pico/projects/tzpuPico/napp/snes) | SNES | `NabuSnes.c` |
+| [`text`](pico/projects/tzpuPico/napp/text) | Text files | `src/drivers/NABU/NabuText.c` (the firmware has it too) |
+| [`ti99`](pico/projects/tzpuPico/napp/ti99) | TI-99/4A | `NabuTi.c` |
+| [`vectrex`](pico/projects/tzpuPico/napp/vectrex) | Vectrex | `NabuVec.c`, `NabuVx.inl`, `Nabu6809.inl` |
+| [`video`](pico/projects/tzpuPico/napp/video) | Video files | `NabuVideo.c` |
+| [`web`](pico/projects/tzpuPico/napp/web) | Web pages | `NabuWeb.c` |
+
+Many of them need an F18A or a PICO9918 in place of the NABU's TMS9918A.
+
+**No games and no system ROMs are included**, except C-BIOS for the MSX, which is free. Use your own: each machine's go in a folder of its own in
+`nabu/plugins/`, such as `nabu/plugins/coleco/coleco.rom`. The website's ROM page (`docs/roms.html`) has the names and hashes. NABU's ROMs are not
+needed either: the firmware starts the network adapter, floppy and hard disks with its own code. The ROM on your NABU's
+motherboard is in the menu too, and another one can be started from the SD card.
+
+## Getting the plugins
+
+With the picoZ80 on your WiFi, put `update.nap` in the card's `nabu` folder and start it from the menu. It gets the plugins
+from a PC on your network (`napp/update/server.py`), from the website, or from the network adapter. "Show the screensavers" in it
+does the same for the screensavers (the card's `nabu/screensavers`; `napp/savers` builds the website's). `docs/` is that website:
+`napp/update/site.py` makes it from the plugins that were built.
+
+By hand: `docs/NABU-RP-sdcard.zip` has update.nap, all the plugins and the screensavers in their folders, and a folder for each
+machine's system ROMs (a `readme.txt` in it says which). Extract it onto the SD card. Or upload single plugins to `nabu/plugins` with the board's File Manager.
+
+**Anyone can write a `.nap`** and run it from the SD card: see
+[the guide](pico/projects/tzpuPico/napp/README.md). Nothing needs to be signed or approved.
+
+## Building
+
+**The firmware**, on Linux or WSL, with CMake, Python 3, the Arm GNU toolchain, the Pico SDK and pico-extras.
+`pico/setup_picoZ80.sh` is the original's way to get them; it fetches the original's sources too. By hand:
+
+    cd pico/projects/tzpuPico
+    cp $PICO_SDK_PATH/external/pico_sdk_import.cmake $PICO_EXTRAS_PATH/external/pico_extras_import.cmake .
+    mkdir -p build && cd build
+    cmake -DCMAKE_BUILD_TYPE=Release -DPICO_PLATFORM=rp2350-arm-s -DPICO_BOARD=picoZ80 ..
+    make NabuZ80_0x10020000
+
+with `PICO_SDK_PATH`, `PICO_EXTRAS_PATH` and `PICO_PATH` (the `pico` folder) set.
+
+After a change to the boot menu (`src/drivers/NABU/menu/nabumenu.asm`) or the boot ROM (`nabuboot.asm`), run `mkmenu.py`
+there; it needs [sjasmplus](https://github.com/z00m128/sjasmplus).
+
+**A plugin**, from `pico/projects/tzpuPico/napp`:
+
+    ARMBIN=/path/to/arm/bin bash build.sh gb "Game Boy" gb/gb.c
+
+The result is `build/gb/gb.nap`. Plugins can be built without the Pico SDK and without building the firmware.
+
+## Installing the firmware
+
+**First, the author's own update.** New picoZ80 boards come with ESP32 firmware that works over USB only, and Windows 11 no
+longer connects to the older versions of it. Follow the
+[ESP32 update package](https://eaw.app/picoz80-usermanual/#esp32-update-package) section of the picoZ80 User Manual (you need
+4.24 or later) until the board's web page opens on your PC at `http://192.168.7.1`. USB is enough for everything below. WiFi is
+optional: it needs the "WiFi + USB" firmware from the same package, and some boards may not have the antenna parts fitted. Read
+the author's [notes on networking](https://eaw.app/picoz80/#networking) first, as the board is not radio certified.
+
+Then keep a copy of your SD card and your `config.json`.
+
+1. On the board's web page, under *Firmware > RP2350*, send `NabuZ80_0x10020000.bin` to partition 1 with all the tick boxes
+   empty. For a later version this is the only step.
+2. The first time, open *Config > Editor* and paste
+   `pico/projects/tzpuPico/esp32/config/config_NABU-Menu_NABU-PC.json` over what is there. If you have changed the network
+   settings, keep your own `"esp32"` part, the last one in the file. Press *Save*; the old file is kept as `config.json;1`.
+3. Choose *Actions > Reload RP2350 Config*: the board does not read the file by itself.
+
+The website has the firmware built, too: `docs/firmware/NabuZ80_0x10020000.bin`.
+
+**The SD card** (FAT32) needs `config.json` and `webfs/` from the board's own card, and `nabu/` for NABU-RP's programs, plugins
+and screensavers. `tmp/` is needed for updates; the board makes it if it is missing. The rest of what came on the card is not
+needed for the NABU: `config/` (for the Persona page), `recovery/` (a spare copy of the web page's files), the version files, and
+`roms/`, `dsk/`, `qd/` and `ram/` (for other computers).
+
+## Licences and credits
+
+Copyright (c) 2019-2026 Philip Smart <https://eaw.app>; changes (c) 2026 GTAMP and the NABU persona contributors.
+The software is under the **GNU GPL v3**; the original's documentation is CC BY-NC-SA 4.0. See
+[NOTICE](pico/projects/tzpuPico/NOTICE), [LICENSE](pico/projects/tzpuPico/LICENSE) and
+[LICENSE-SOFTWARE.txt](pico/projects/tzpuPico/LICENSE-SOFTWARE.txt). picoZ80, engineers@work and eaw.app are Philip Smart's
+trademarks, named here only to say what this is made from and for.
+
+With work by others, each under its own licence, named in the sources:
+the [Z80 library](https://github.com/redcode/Z80) (Manuel Sainz de Baranda y Goñi),
+[doomgeneric](https://github.com/ozkl/doomgeneric) and Chocolate Doom (id Software, Simon Howard and others),
+[MAME](https://github.com/mamedev/mame) (Galaga's and Gauntlet's boards, and how many chips behave), Musashi (Karl Stenerud),
+[ScummVM](https://www.scummvm.org) (what is known of AGI, SCI and Another World), the Parrot Cart plugins,
+[C-BIOS](http://cbios.sourceforge.net/), [BearSSL](https://bearssl.org) (Thomas Pornin),
+[DigiRain](https://github.com/eej/nabudigirain) (Erik E. Johnson, with emutyworks' fonts and a random routine by way of ARTRAG, John Hassink and
+Huey of Trilobyte), [pl_mpeg](https://github.com/phoboslab/pl_mpeg) and the Raspberry Pi Pico SDK.

@@ -1,0 +1,20 @@
+name: Apple IIe
+type: Computers
+short: Apple IIe disks, with 128K and two drives.
+needs: Any NABU; 80 columns need an F18A or a PICO9918
+roms: AppleIIe.rom, apple2e-character.rom and AppleIIe_DiskII.rom in nabu/plugins/apple2e/
+opens: .do .po .nib .hdv .2mg anywhere; .dsk and .zip in a folder named apple2, apple2e, appleii or appleiie
+more: Text in 40 and 80 columns, low, high and double high resolution, and ProDOS hard disks. What a program writes goes back to the disk file.
+icon:
+............
+.##########.
+.#........#.
+.#.######.#.
+.#.#....#.#.
+.#.#.##.#.#.
+.#.######.#.
+.#........#.
+.##########.
+...######...
+.##########.
+............

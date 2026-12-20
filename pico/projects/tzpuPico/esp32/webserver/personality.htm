@@ -1,0 +1,779 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="">
+    <meta name="author" content="">
+
+    <title>Dashboard - Pico %SK_PROCESSOR% Admin</title>
+
+    <!-- Bootstrap core CSS -->
+    <link href="css/bootstrap.min.css" rel="stylesheet">
+
+    <!-- Add custom CSS here -->
+    <link href="css/sb-admin.css" rel="stylesheet">
+    <link href="css/%SK_DEVICE%.css" rel="stylesheet">
+    <link href="font-awesome/css/font-awesome.css" rel="stylesheet">
+    <link rel="stylesheet" type="text/css" href="/css/style.css">
+  </head>
+
+  <body>
+
+    <div id="wrapper">
+
+      <!-- Sidebar -->
+      <nav class="navbar navbar-inverse navbar-fixed-top" role="navigation">
+       <div class="nav-centered">
+        <!-- Brand and toggle get grouped for better mobile display -->
+        <div class="navbar-header">
+          <button type="button" class="navbar-toggle" data-toggle="collapse" data-target=".navbar-ex1-collapse">
+            <span class="sr-only">Toggle navigation</span>
+            <span class="icon-bar"></span>
+            <span class="icon-bar"></span>
+            <span class="icon-bar"></span>
+          </button>
+          <a class="navbar-brand" href="index.htm">Pico %SK_PROCESSOR% Dashboard<span class="hdr-fw" data-ver="%SK_FWVERSION%" data-part="%SK_ACTIVEPARTITION%" data-persona="%SK_PERSONA%"></span></a>
+        </div>
+
+        <!-- Collect the nav links, forms, and other content for toggling -->
+        <div class="collapse navbar-collapse navbar-ex1-collapse">
+          <ul class="nav navbar-nav side-nav">
+            <li><a href="index.htm"><i style="color: yellow;" class="fa fa-dashboard"></i>&nbsp;&nbsp;Status</a></li>
+            <li>
+              <a href="#configmenu" data-toggle="collapse" aria-expanded="false" class="dropdown-toggle">
+                <i style="color: yellow;" class="fa fa-cogs"></i> Config
+                <span class="caret pull-right"></span>
+              </a>
+              <ul id="configmenu" class="nav collapse">
+                <li><a href="configgui.htm"><i style="color: yellow;" class="fa fa-sliders"></i> GUI</a></li>
+                <li><a href="config.htm?cmd=edit&dir=/&name=config.json&apply=yes"><i style="color: yellow;" class="fa fa-wrench"></i> Editor</a></li>
+              </ul>
+            </li>
+            <li><a href="filemanager.htm"><i style="color: yellow;" class="fa fa-folder"></i>&nbsp;&nbsp;File Manager</a></li>
+            <li>
+              <a href="#settings" data-toggle="collapse" aria-expanded="true" class="dropdown-toggle">
+                <i style="color: yellow;" class="fa fa-gear"></i> Settings
+                <span class="caret pull-right"></span>
+              </a>
+
+              <ul id="settings" class="nav collapse in">
+                <li>
+                  <a href="#ota" data-toggle="collapse" aria-expanded="true" class="dropdown-toggle">
+                    <i style="color: yellow;" class="fa fa-refresh"></i> Firmware
+                    <span class="caret pull-right"></span>
+                  </a>
+
+                  <ul id="ota" class="nav collapse">
+                    <li><a href="ota-esp32.htm">ESP32</a></li>
+                    <li><a href="ota-rp2350.htm">RP2350</a></li>
+                  </ul>
+                </li>
+
+                <li %SK_WIFINAVVISIBLE%>
+                  <a href="wifimanager.htm">
+                    <i style="color: yellow;" class="fa fa-wifi"></i> WiFi Manager
+                  </a>
+                </li>
+
+                <li class="active">
+                  <a href="personality.htm">
+                    <i style="color: yellow;" class="fa fa-microchip"></i> Persona
+                  </a>
+                </li>
+
+              </ul>
+            </li>
+          </ul>
+
+          <ul class="nav navbar-nav navbar-right navbar-user">
+            <li class="dropdown user-dropdown">
+              <a href="#" class="dropdown-toggle" data-toggle="dropdown" style="padding-right:40px;"><i class="fa fa-rotate-left" style="color: yellow;"></i> Reboot <b class="caret"></b></a>
+              <ul class="dropdown-menu">
+		<li style="margin-left: 1em;"><b>Reboot Menu</b></li>
+                <li class="divider"></li>
+                <li><a href="reboot/esp32"><i class="fa fa-rotate-left"></i><span style="padding-left: 10px;">ESP32</a></li>
+                <li><a href="#" onclick="rebootRP2350(); return false;"><i class="fa fa-rotate-left"></i><span style="padding-left: 10px;">RP2350B</a></li>
+                <li><a href="#" onclick="rebootHost(); return false;"><i class="fa fa-rotate-left"></i><span style="padding-left: 10px;">Host</a></li>
+                <li><a href="#" onclick="rebootIPL(); return false;"><i class="fa fa-power-off"></i><span style="padding-left: 10px;">IPL Reset</a></li>
+                <li class="divider"></li>
+                <li><a href="#" onclick="rebootRP2350Boot(); return false;"><i class="fa fa-usb"></i><span style="padding-left: 10px;">RP2350 UF2 Boot</a></li>
+                <li><a href="#" onclick="rebootRP2350BootApp(); return false;"><i class="fa fa-usb"></i><span style="padding-left: 10px;">RP2350 UF2 Boot (App)</a></li>
+              </ul>
+            </li>
+          </ul>
+
+          <ul class="nav navbar-nav navbar-right navbar-user">
+            <li class="dropdown user-dropdown">
+              <a href="#" class="dropdown-toggle" data-toggle="dropdown" style="padding-right:35px;"><i class="fa fa-tasks" style="color: yellow;"></i> Actions <b class="caret"></b></a>
+              <ul class="dropdown-menu">
+		<li style="margin-left: 1em;"><b>Action Menu</b></li>
+                <li class="divider"></li>
+                <li><a href="#" onclick="reloadConfig(); return false;"><i class="fa fa-repeat"></i><span style="padding-left: 10px;">Reload RP2350 Config</a></li>
+                <li class="divider"></li>
+                <li><a href="#" onclick="activatePartition(1); return false;"><i class="fa fa-hdd-o"></i><span style="padding-left: 10px;">Activate Partition 1</span><span class="rp-part-active" data-part="1" style="padding-left: 8px;"></span></a></li>
+                <li><a href="#" onclick="activatePartition(2); return false;"><i class="fa fa-hdd-o"></i><span style="padding-left: 10px;">Activate Partition 2</span><span class="rp-part-active" data-part="2" style="padding-left: 8px;"></span></a></li>
+              </ul>
+            </li>
+          </ul>
+
+          <!-- Virtual cassette (CMT) tape queue. Populated live from the RP2350 via cmt.js (GET /cmt/queue). -->
+          <ul id="navCMT" class="nav navbar-nav navbar-right navbar-user">
+            <li class="dropdown user-dropdown">
+              <a href="#" class="dropdown-toggle" data-toggle="dropdown" style="padding-right:35px;" onclick="cmtRefresh(); return true;"><i class="fa fa-list-ol" style="color: yellow;"></i> CMT <b class="caret"></b></a>
+              <ul class="dropdown-menu" id="cmtMenu" style="min-width: 340px;">
+                <li style="margin-left: 1em;"><b>Cassette Tape Queue</b></li>
+                <li class="divider"></li>
+                <li id="cmtQueueList"><a href="#">Loading&hellip;</a></li>
+                <li class="divider"></li>
+                <li><a href="tasks/changecmt"><i class="fa fa-plus"></i><span style="padding-left: 10px;">Add Tape&hellip;</span></a></li>
+                <li class="divider"></li>
+                <!-- Virtual/Real deck toggle - flips the cassette between the virtual tape queue above and the
+                     physically connected deck (real = pure passthrough, the queue is inert). Label kept current
+                     from the /cmt/queue mode field by cmt.js; the whole menu opens via cmtRefresh so it is live. -->
+                <li><a href="#" onclick="cmtToggleMode(); return false;"><i class="fa fa-exchange"></i><span style="padding-left: 10px;">CMT Deck: <span id="cmtModeLabel">Virtual</span></span></a></li>
+              </ul>
+            </li>
+          </ul>
+
+          <!-- Quick Disk (QD) drive. -->
+          <ul id="navQD" class="nav navbar-nav navbar-right navbar-user">
+            <li class="dropdown user-dropdown">
+              <a href="#" class="dropdown-toggle" data-toggle="dropdown" style="padding-right:35px;"><i class="fa fa-file" style="color: yellow;"></i> QD <b class="caret"></b></a>
+              <ul class="dropdown-menu">
+                <li style="margin-left: 1em;"><b>Quick Disk</b></li>
+                <li class="divider"></li>
+                <li style="display:flex;align-items:center;">
+                  <a href="tasks/changeqd" style="flex:1;"><i class="fa fa-file"></i><span style="padding-left: 10px;">Change QD Disk (<span class="rp-qdisk">%SK_QDDISK%</span>)</span></a>
+                  <a href="tasks/ejectqd" onclick="return ejectDisk('qd');" title="Eject QD Disk" style="padding:5px 14px;"><i class="fa fa-eject"></i></a>
+                </li>
+                <li class="divider"></li>
+                <!-- Virtual/Real unit toggle - flips the QD between the virtual SD-image drive above and the
+                     physically connected QD deck (real = passthrough, the virtual drive is inert).
+                     Label kept current from the qdMode field of the /data/wifistatus poll (common.js). -->
+                <li><a href="#" onclick="qdToggleMode(); return false;"><i class="fa fa-exchange"></i><span style="padding-left: 10px;">QD Unit: <span id="qdModeLabel">Virtual</span></span></a></li>
+              </ul>
+            </li>
+          </ul>
+
+          <!-- Cartridge slot (pico6809 Dragon: the DragonDOS ROM). Shown by common.js while the RP2350 reports a
+               slot (cartSlots > 0 in /data/wifistatus); a change, or taking the cartridge out (the host's own
+               cartridge port answers again), resets the Dragon. -->
+          <ul id="navCart" class="nav navbar-nav navbar-right navbar-user" style="display:none;">
+            <li class="dropdown user-dropdown">
+              <a href="#" class="dropdown-toggle" data-toggle="dropdown" style="padding-right:35px;"><i class="fa fa-microchip" style="color: yellow;"></i> Cartridge <b class="caret"></b></a>
+              <ul class="dropdown-menu">
+                <li style="margin-left: 1em;"><b>Cartridge ROM</b></li>
+                <li class="divider"></li>
+                <li style="display:flex;align-items:center;">
+                  <a href="tasks/changecart" style="flex:1;"><i class="fa fa-microchip"></i><span style="padding-left: 10px;">Change Cartridge (<span class="rp-cart">none</span>)</span></a>
+                  <a href="tasks/ejectcart" onclick="return ejectDisk('cart',0);" title="Remove the cartridge" style="padding:5px 14px;"><i class="fa fa-eject"></i></a>
+                </li>
+                <li style="margin-left: 1em;font-size:11px;color:#888;">A change resets the Dragon.</li>
+              </ul>
+            </li>
+          </ul>
+
+          <!-- Floppy disk drives. -->
+          <ul id="navFloppy" class="nav navbar-nav navbar-right navbar-user">
+            <li class="dropdown user-dropdown">
+              <a href="#" class="dropdown-toggle" data-toggle="dropdown" style="padding-right:35px;"><i class="fa fa-floppy-o" style="color: yellow;"></i> Floppy <b class="caret"></b></a>
+              <ul class="dropdown-menu">
+                <li style="margin-left: 1em;"><b>Floppy Disks</b></li>
+                <li class="divider"></li>
+                <li style="display:flex;align-items:center;">
+                  <a href="tasks/changefloppy?diskno=0" style="flex:1;"><i class="fa fa-floppy-o"></i><span style="padding-left: 10px;"><span class="fd-title">Change Floppy Disk 1</span> (<span class="rp-floppy1">%SK_FLOPPY1%</span>)</span></a>
+                  <a href="tasks/ejectfloppy?diskno=0" onclick="return ejectDisk('floppy',0);" title="Eject Floppy Disk 1" style="padding:5px 14px;"><i class="fa fa-eject"></i></a>
+                </li>
+                <li class="fd-sideb" style="display:none;align-items:center;">
+                  <a href="tasks/changefloppy?diskno=2&side=1" style="flex:1;"><i class="fa fa-floppy-o"></i><span style="padding-left: 10px;"><span class="fd-title">Drive 0 &middot; Side B</span> (<span class="rp-floppy3">%SK_FLOPPY3%</span>)</span></a>
+                  <a href="tasks/ejectfloppy?diskno=2&side=1" onclick="return ejectDisk('floppy',2,1);" title="Eject Drive 0 Side B" style="padding:5px 14px;"><i class="fa fa-eject"></i></a>
+                </li>
+                <li style="display:flex;align-items:center;">
+                  <a href="tasks/changefloppy?diskno=1" style="flex:1;"><i class="fa fa-floppy-o"></i><span style="padding-left: 10px;"><span class="fd-title">Change Floppy Disk 2</span> (<span class="rp-floppy2">%SK_FLOPPY2%</span>)</span></a>
+                  <a href="tasks/ejectfloppy?diskno=1" onclick="return ejectDisk('floppy',1);" title="Eject Floppy Disk 2" style="padding:5px 14px;"><i class="fa fa-eject"></i></a>
+                </li>
+                <li class="fd-sideb" style="display:none;align-items:center;">
+                  <a href="tasks/changefloppy?diskno=3&side=1" style="flex:1;"><i class="fa fa-floppy-o"></i><span style="padding-left: 10px;"><span class="fd-title">Drive 1 &middot; Side B</span> (<span class="rp-floppy4">%SK_FLOPPY4%</span>)</span></a>
+                  <a href="tasks/ejectfloppy?diskno=3&side=1" onclick="return ejectDisk('floppy',3,1);" title="Eject Drive 1 Side B" style="padding:5px 14px;"><i class="fa fa-eject"></i></a>
+                </li>
+                <li style="display:flex;align-items:center;">
+                  <a href="tasks/changefloppy?diskno=2" style="flex:1;"><i class="fa fa-floppy-o"></i><span style="padding-left: 10px;"><span class="fd-title">Change Floppy Disk 3</span> (<span class="rp-floppy3">%SK_FLOPPY3%</span>)</span></a>
+                  <a href="tasks/ejectfloppy?diskno=2" onclick="return ejectDisk('floppy',2);" title="Eject Floppy Disk 3" style="padding:5px 14px;"><i class="fa fa-eject"></i></a>
+                </li>
+                <li style="display:flex;align-items:center;">
+                  <a href="tasks/changefloppy?diskno=3" style="flex:1;"><i class="fa fa-floppy-o"></i><span style="padding-left: 10px;"><span class="fd-title">Change Floppy Disk 4</span> (<span class="rp-floppy4">%SK_FLOPPY4%</span>)</span></a>
+                  <a href="tasks/ejectfloppy?diskno=3" onclick="return ejectDisk('floppy',3);" title="Eject Floppy Disk 4" style="padding:5px 14px;"><i class="fa fa-eject"></i></a>
+                </li>
+                <li class="divider"></li>
+                <!-- Virtual/Real unit toggle - flips the FDC between the virtual SD-image drives above and the
+                     physically connected floppy hardware (real = passthrough, the virtual drives are inert).
+                     Label kept current from the fddMode field of the /data/wifistatus poll (common.js). -->
+                <li class="ram-save" style="display:none;"><a href="#" onclick="ramDiscSave(); return false;"><i class="fa fa-save"></i><span style="padding-left: 10px;">Save RAM discs to SD</span></a></li>
+                <li><a href="#" onclick="fddToggleMode(); return false;"><i class="fa fa-exchange"></i><span style="padding-left: 10px;">FDD Unit: <span id="fddModeLabel">Virtual</span></span></a></li>
+              </ul>
+            </li>
+          </ul>
+
+          <!-- Virtual printer (pico6502 BBC-PRN on the User VIA). Shown by common.js while the RP2350 reports one
+               (prnMode > 0 in /data/wifistatus); jobs are spooled to the SD card and listed in the File Manager. -->
+          <ul id="navPRN" class="nav navbar-nav navbar-right navbar-user" style="display:none;">
+            <li class="dropdown user-dropdown">
+              <a href="#" class="dropdown-toggle" data-toggle="dropdown" style="padding-right:35px;"><i class="fa fa-print" style="color: yellow;"></i> Printer <b class="caret"></b></a>
+              <ul class="dropdown-menu">
+                <li style="margin-left: 1em;"><b>Virtual Printer</b> <span style="font-weight:normal;color:#888;">jobs this session: <span class="rp-prnjobs">0</span></span></li>
+                <li class="divider"></li>
+                <li><a href="filemanager.htm"><i class="fa fa-folder-open-o"></i><span style="padding-left: 10px;">Spooled jobs (File Manager, prn folder)</span></a></li>
+                <li><a href="#" onclick="prnFlush(); return false;"><i class="fa fa-scissors"></i><span style="padding-left: 10px;">End the open job now</span></a></li>
+                <li class="divider"></li>
+                <!-- Virtual/Real toggle - real = the user port is the host's own (a physically connected printer). -->
+                <li><a href="#" onclick="prnToggleMode(); return false;"><i class="fa fa-exchange"></i><span style="padding-left: 10px;">Printer: <span id="prnModeLabel">Virtual</span></span></a></li>
+              </ul>
+            </li>
+          </ul>
+
+          <!-- Hard disc (pico6502 virtual Winchester: Acorn SCSI or 8-bit IDE card, ADFS drives :0-:3). Shown by
+               common.js when the RP2350 reports a card (hdDrives > 0 in /data/wifistatus); names, the controller
+               and the Virtual/Real label follow the status poll. "Create Image" opens the modal at the end of
+               the page, which writes a formatted, empty ADFS image to the SD card (tasks/createhd). -->
+          <ul id="navHD" class="nav navbar-nav navbar-right navbar-user" style="display:none;">
+            <li class="dropdown user-dropdown">
+              <a href="#" class="dropdown-toggle" data-toggle="dropdown" style="padding-right:35px;"><i class="fa fa-hdd-o" style="color: yellow;"></i> Hard Disc <b class="caret"></b></a>
+              <ul class="dropdown-menu">
+                <li style="margin-left: 1em;"><b>Hard Disc Images</b> <span id="hdChipLabel" style="font-weight:normal;color:#888;"></span></li>
+                <li class="divider"></li>
+                <li style="display:flex;align-items:center;">
+                  <a href="tasks/changehd?diskno=0" style="flex:1;"><i class="fa fa-hdd-o"></i><span style="padding-left: 10px;">Drive :0 (<span class="rp-hd1">%SK_HD1%</span>)</span></a>
+                  <a href="tasks/ejecthd?diskno=0" onclick="return ejectDisk('hd',0);" title="Empty drive :0" style="padding:5px 14px;"><i class="fa fa-eject"></i></a>
+                </li>
+                <li style="display:flex;align-items:center;">
+                  <a href="tasks/changehd?diskno=1" style="flex:1;"><i class="fa fa-hdd-o"></i><span style="padding-left: 10px;">Drive :1 (<span class="rp-hd2">%SK_HD2%</span>)</span></a>
+                  <a href="tasks/ejecthd?diskno=1" onclick="return ejectDisk('hd',1);" title="Empty drive :1" style="padding:5px 14px;"><i class="fa fa-eject"></i></a>
+                </li>
+                <li style="display:flex;align-items:center;">
+                  <a href="tasks/changehd?diskno=2" style="flex:1;"><i class="fa fa-hdd-o"></i><span style="padding-left: 10px;">Drive :2 (<span class="rp-hd3">%SK_HD3%</span>)</span></a>
+                  <a href="tasks/ejecthd?diskno=2" onclick="return ejectDisk('hd',2);" title="Empty drive :2" style="padding:5px 14px;"><i class="fa fa-eject"></i></a>
+                </li>
+                <li style="display:flex;align-items:center;">
+                  <a href="tasks/changehd?diskno=3" style="flex:1;"><i class="fa fa-hdd-o"></i><span style="padding-left: 10px;">Drive :3 (<span class="rp-hd4">%SK_HD4%</span>)</span></a>
+                  <a href="tasks/ejecthd?diskno=3" onclick="return ejectDisk('hd',3);" title="Empty drive :3" style="padding:5px 14px;"><i class="fa fa-eject"></i></a>
+                </li>
+                <li class="divider"></li>
+                <li><a href="#" onclick="hdCreateOpen(); return false;"><i class="fa fa-plus-square-o"></i><span style="padding-left: 10px;">Create Image...</span></a></li>
+                <li class="divider"></li>
+                <!-- Virtual/Real unit toggle - flips the Winchester between the virtual SD-image drives above and
+                     the host's own hard disc hardware on the 1 MHz bus (real = the $FC40 window is left alone).
+                     Label kept current from the hdMode field of the /data/wifistatus poll (common.js). -->
+                <li class="ram-save" style="display:none;"><a href="#" onclick="ramDiscSave(); return false;"><i class="fa fa-save"></i><span style="padding-left: 10px;">Save RAM discs to SD</span></a></li>
+                <li><a href="#" onclick="hdToggleMode(); return false;"><i class="fa fa-exchange"></i><span style="padding-left: 10px;">HD Unit: <span id="hdModeLabel">Virtual</span></span></a></li>
+              </ul>
+            </li>
+          </ul>
+
+          <!-- Teletext adapter (pico6502 BBC-TTX on the 1 MHz bus). Shown by common.js when the RP2350 reports the
+               card (ttxChannels > 0 in /data/wifistatus); the channel the Teletext ROM has tuned is marked, and each
+               row swaps that channel's recording (a .t42 or capture file on the SD card) through the shared file
+               picker - the card closes and reopens the channel, no reboot. -->
+          <ul id="navTTX" class="nav navbar-nav navbar-right navbar-user" style="display:none;">
+            <li class="dropdown user-dropdown">
+              <a href="#" class="dropdown-toggle" data-toggle="dropdown" style="padding-right:35px;"><i class="fa fa-desktop" style="color: yellow;"></i> Teletext <b class="caret"></b></a>
+              <ul class="dropdown-menu">
+                <li style="margin-left: 1em;"><b>Teletext Channels</b> <span style="font-weight:normal;color:#888;">tuned: <span class="rp-ttxsel">-</span></span></li>
+                <li class="divider"></li>
+                <li style="display:flex;align-items:center;">
+                  <a href="tasks/changettx?diskno=0" style="flex:1;"><i class="fa fa-desktop"></i><span style="padding-left: 10px;"><span class="ttx-mark0" style="color:#5bf;"></span>Channel 0 (<span class="rp-ttx1">none</span>)</span></a>
+                  <a href="tasks/ejectttx?diskno=0" onclick="return ejectDisk('ttx',0);" title="No signal on channel 0" style="padding:5px 14px;"><i class="fa fa-eject"></i></a>
+                </li>
+                <li style="display:flex;align-items:center;">
+                  <a href="tasks/changettx?diskno=1" style="flex:1;"><i class="fa fa-desktop"></i><span style="padding-left: 10px;"><span class="ttx-mark1" style="color:#5bf;"></span>Channel 1 (<span class="rp-ttx2">none</span>)</span></a>
+                  <a href="tasks/ejectttx?diskno=1" onclick="return ejectDisk('ttx',1);" title="No signal on channel 1" style="padding:5px 14px;"><i class="fa fa-eject"></i></a>
+                </li>
+                <li style="display:flex;align-items:center;">
+                  <a href="tasks/changettx?diskno=2" style="flex:1;"><i class="fa fa-desktop"></i><span style="padding-left: 10px;"><span class="ttx-mark2" style="color:#5bf;"></span>Channel 2 (<span class="rp-ttx3">none</span>)</span></a>
+                  <a href="tasks/ejectttx?diskno=2" onclick="return ejectDisk('ttx',2);" title="No signal on channel 2" style="padding:5px 14px;"><i class="fa fa-eject"></i></a>
+                </li>
+                <li style="display:flex;align-items:center;">
+                  <a href="tasks/changettx?diskno=3" style="flex:1;"><i class="fa fa-desktop"></i><span style="padding-left: 10px;"><span class="ttx-mark3" style="color:#5bf;"></span>Channel 3 (<span class="rp-ttx4">none</span>)</span></a>
+                  <a href="tasks/ejectttx?diskno=3" onclick="return ejectDisk('ttx',3);" title="No signal on channel 3" style="padding:5px 14px;"><i class="fa fa-eject"></i></a>
+                </li>
+                <li class="divider"></li>
+                <li><a href="filemanager.htm"><i class="fa fa-folder-open-o"></i><span style="padding-left: 10px;">Recordings (File Manager, ttx folder)</span></a></li>
+              </ul>
+            </li>
+          </ul>
+
+          <ul id="navCMOS" class="nav navbar-nav navbar-right navbar-user" style="display:none;">
+            <li><a href="cmos.htm" style="padding-right:35px;" title="The Master's *CONFIGURE settings and clock (virtual CMOS/RTC)"><i class="fa fa-sliders" style="color: yellow;"></i> Master CMOS</a></li>
+          </ul>
+
+        </div><!-- /.navbar-collapse -->
+       </div><!-- /.nav-centered -->
+      </nav>
+
+      <div id="page-wrapper">
+
+        <div class="row">
+          <div class="col-lg-12">
+            <h1>Pico %SK_PROCESSOR% Persona </h1>
+            <ol class="breadcrumb">
+                <li class="active"><i class="fa fa-dashboard"></i> Settings-&gt;Persona</li>
+            </ol>
+            <div class="alert alert-success alert-dismissable justify">
+              <button type="button" class="close" data-dismiss="alert" aria-hidden="true">&times;</button>
+	      <p>This page allows you to configure the <i>Pico %SK_PROCESSOR%</i> Persona, ie. Basic (original CPU, no enhancements) or customised with drivers for a target computer.</p> 
+	      <p>Once a personality is chosen, it can be customised within the <b>Config Editor</b>.</p><p>WARNING: The existing configuration will be backed up to /config.json;&lt;number&gt;, the highest &lt;number&gt; being the latest backup.</p>
+            </div>
+          </div>
+        </div><!-- /.row -->
+
+        <div class="row">
+        </div><!-- /.row -->
+
+        <div class="row">
+          <div class="col-lg-12">
+            <div class="panel panel-primary">
+              <div class="panel-heading">
+                <h3 class="panel-title"><i class="fa fa-table"></i> Pico %SK_PROCESSOR% Persona</h3>
+              </div>
+
+              <div class="panel-body">
+                <div class="table-responsive" id="wifi-configuration-area">
+                        <div class="row mt-4">
+                            <!-- Partition 1 -->
+                            <div class="col-md-6">
+                                <div class="panel panel-default">
+                                    <div class="panel-heading">
+                                        <h3 class="panel-title">Partition 1 Persona</h3>
+                                    </div>
+                                    <div class="panel-body">
+                                        <div class="radio-group">
+                                            <div class="radio" data-cpu="6502">
+                                                <label title="Vanilla 6502, nothing virtualised - any 6502 firmware">
+                                                    <input type="radio" name="partition1" value="Base6502" %SK_P1_BASE6502_CHECKED%>
+                                                    Basic CPU
+                                                </label>
+                                            </div>
+                                            <div class="radio" data-cpu="6502">
+                                                <label title="Your own board: describe the map, add catalogue devices - Open6502 firmware">
+                                                    <input type="radio" name="partition1" value="Open6502" %SK_P1_OPEN6502_CHECKED%>
+                                                    Open / Experimenter
+                                                </label>
+                                            </div>
+                                            <div class="radio" data-cpu="6502">
+                                                <label title="Acorn BBC Model B (Master memory model optional) - BBC6502 firmware">
+                                                    <input type="radio" name="partition1" value="BBC-B" %SK_P1_BBCB_CHECKED%>
+                                                    BBC Model B / Master
+                                                </label>
+                                            </div>
+                                            <div class="radio" data-cpu="6502">
+                                                <label title="Apple I and replicas - Apple6502 firmware">
+                                                    <input type="radio" name="partition1" value="Apple-I" %SK_P1_APPLEI_CHECKED%>
+                                                    Apple I
+                                                </label>
+                                            </div>
+                                            <div class="radio" data-cpu="6809">
+                                                <label title="Vanilla MC6809E / HD63C09E, nothing virtualised - any 6809 firmware">
+                                                    <input type="radio" name="partition1" value="Base6809" %SK_P1_BASE6809_CHECKED%>
+                                                    Basic CPU
+                                                </label>
+                                            </div>
+                                            <div class="radio" data-cpu="6809">
+                                                <label title="Dragon Data Dragon 32 - Dragon6809 firmware">
+                                                    <input type="radio" name="partition1" value="Dragon-32" %SK_P1_DRAGON32_CHECKED%>
+                                                    Dragon 32
+                                                </label>
+                                            </div>
+                                            <div class="radio" data-cpu="6809">
+                                                <label title="Dragon Data Dragon 64 - Dragon6809 firmware">
+                                                    <input type="radio" name="partition1" value="Dragon-64" %SK_P1_DRAGON64_CHECKED%>
+                                                    Dragon 64
+                                                </label>
+                                            </div>
+                                            <div class="radio" data-cpu="Z80">
+                                                <label>
+                                                    <input type="radio" name="partition1" value="Basic" %SK_P1_BASIC_CHECKED%>
+                                                    Basic CPU
+                                                </label>
+                                            </div>
+                                            <div class="radio" data-cpu="Z80">
+                                                <label>
+                                                    <input type="radio" name="partition1" value="MZ-80K" %SK_P1_MZ80K_CHECKED%>
+                                                    MZ-80K
+                                                </label>
+                                            </div>
+                                            <div class="radio" data-cpu="Z80">
+                                                <label>
+                                                    <input type="radio" name="partition1" value="MZ-80A" %SK_P1_MZ80A_CHECKED%>
+                                                    MZ-80A
+                                                </label>
+                                            </div>
+                                            <div class="radio" data-cpu="Z80">
+                                                <label>
+                                                    <input type="radio" name="partition1" value="MZ-80B" %SK_P1_MZ80B_CHECKED%>
+                                                    MZ-80B
+                                                </label>
+                                            </div>
+                                            <div class="radio" data-cpu="Z80">
+                                                <label>
+                                                    <input type="radio" name="partition1" value="MZ-700" %SK_P1_MZ700_CHECKED%>
+                                                    MZ-700
+                                                </label>
+                                            </div>
+                                            <div class="radio" data-cpu="Z80">
+                                                <label>
+                                                    <input type="radio" name="partition1" value="MZ-800" %SK_P1_MZ800_CHECKED%>
+                                                    MZ-800
+                                                </label>
+                                            </div>
+                                            <div class="radio" data-cpu="Z80">
+                                                <label>
+                                                    <input type="radio" name="partition1" value="MZ-1500" %SK_P1_MZ1500_CHECKED%>
+                                                    MZ-1500
+                                                </label>
+                                            </div>
+                                            <div class="radio" data-cpu="Z80">
+                                                <label>
+                                                    <input type="radio" name="partition1" value="MZ-2000" %SK_P1_MZ2000_CHECKED%>
+                                                    MZ-2000
+                                                </label>
+                                            </div>
+                                            <div class="radio" data-cpu="Z80">
+                                                <label>
+                                                    <input type="radio" name="partition1" value="MZ-2200" %SK_P1_MZ2200_CHECKED%>
+                                                    MZ-2200
+                                                </label>
+                                            </div>
+                                            <div class="radio" data-cpu="Z80">
+                                                <label>
+                                                    <input type="radio" name="partition1" value="MZ-2500" %SK_P1_MZ2500_CHECKED%>
+                                                    MZ-2500
+                                                </label>
+                                            </div>
+                                            <div class="radio" data-cpu="Z80">
+                                                <label>
+                                                    <input type="radio" name="partition1" value="X1" %SK_P1_X1_CHECKED%>
+                                                    Sharp X1 / Turbo
+                                                </label>
+                                            </div>
+                                            <div class="radio" data-cpu="Z80">
+                                                <label>
+                                                    <input type="radio" name="partition1" value="Einstein-TC01" %SK_P1_EINSTEINTC01_CHECKED%>
+                                                    Einstein TC-01
+                                                </label>
+                                            </div>
+                                            <div class="radio" data-cpu="Z80">
+                                                <label>
+                                                    <input type="radio" name="partition1" value="NABU-PC" %SK_P1_NABUPC_CHECKED%>
+                                                    NABU PC
+                                                </label>
+                                            </div>
+                                            <div class="radio" data-cpu="Z80">
+                                                <label>
+                                                    <input type="radio" name="partition1" value="NABU-RomWBW" %SK_P1_NABUROMWBW_CHECKED%>
+                                                    NABU PC + RomWBW
+                                                </label>
+                                            </div>
+                                            <div class="radio" data-cpu="Z80">
+                                                <label>
+                                                    <input type="radio" name="partition1" value="NABU-Menu" %SK_P1_NABUMENU_CHECKED%>
+                                                    NABU PC + boot menu
+                                                </label>
+                                            </div>
+                                            <div class="radio" data-cpu="Z80">
+                                                <label>
+                                                    <input type="radio" name="partition1" value="PCW-9512" %SK_P1_PCW9512_CHECKED%>
+                                                    PCW-9512
+                                                </label>
+                                            </div>
+                                            <div class="radio" data-cpu="Z80">
+                                                <label>
+                                                    <input type="radio" name="partition1" value="PCW-8256" %SK_P1_PCW8256_CHECKED%>
+                                                    PCW-8256/8512
+                                                </label>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Partition 2 -->
+                            <div class="col-md-6">
+                                <div class="panel panel-default">
+                                    <div class="panel-heading">
+                                        <h3 class="panel-title">Partition 2 Persona</h3>
+                                    </div>
+                                    <div class="panel-body">
+                                        <div class="radio-group">
+                                            <div class="radio" data-cpu="6502">
+                                                <label title="Vanilla 6502, nothing virtualised - any 6502 firmware">
+                                                    <input type="radio" name="partition2" value="Base6502" %SK_P2_BASE6502_CHECKED%>
+                                                    Basic CPU
+                                                </label>
+                                            </div>
+                                            <div class="radio" data-cpu="6502">
+                                                <label title="Your own board: describe the map, add catalogue devices - Open6502 firmware">
+                                                    <input type="radio" name="partition2" value="Open6502" %SK_P2_OPEN6502_CHECKED%>
+                                                    Open / Experimenter
+                                                </label>
+                                            </div>
+                                            <div class="radio" data-cpu="6502">
+                                                <label title="Acorn BBC Model B (Master memory model optional) - BBC6502 firmware">
+                                                    <input type="radio" name="partition2" value="BBC-B" %SK_P2_BBCB_CHECKED%>
+                                                    BBC Model B / Master
+                                                </label>
+                                            </div>
+                                            <div class="radio" data-cpu="6502">
+                                                <label title="Apple I and replicas - Apple6502 firmware">
+                                                    <input type="radio" name="partition2" value="Apple-I" %SK_P2_APPLEI_CHECKED%>
+                                                    Apple I
+                                                </label>
+                                            </div>
+                                            <div class="radio" data-cpu="6809">
+                                                <label title="Vanilla MC6809E / HD63C09E, nothing virtualised - any 6809 firmware">
+                                                    <input type="radio" name="partition2" value="Base6809" %SK_P2_BASE6809_CHECKED%>
+                                                    Basic CPU
+                                                </label>
+                                            </div>
+                                            <div class="radio" data-cpu="6809">
+                                                <label title="Dragon Data Dragon 32 - Dragon6809 firmware">
+                                                    <input type="radio" name="partition2" value="Dragon-32" %SK_P2_DRAGON32_CHECKED%>
+                                                    Dragon 32
+                                                </label>
+                                            </div>
+                                            <div class="radio" data-cpu="6809">
+                                                <label title="Dragon Data Dragon 64 - Dragon6809 firmware">
+                                                    <input type="radio" name="partition2" value="Dragon-64" %SK_P2_DRAGON64_CHECKED%>
+                                                    Dragon 64
+                                                </label>
+                                            </div>
+                                            <div class="radio" data-cpu="Z80">
+                                                <label>
+                                                    <input type="radio" name="partition2" value="Basic" %SK_P2_BASIC_CHECKED%>
+                                                    Basic CPU
+                                                </label>
+                                            </div>
+                                            <!-- Repeat the same list for partition2 with different placeholders -->
+                                            <div class="radio" data-cpu="Z80">
+                                                <label>
+                                                    <input type="radio" name="partition2" value="MZ-80K" %SK_P2_MZ80K_CHECKED%>
+                                                    MZ-80K
+                                                </label>
+                                            </div>
+                                            <div class="radio" data-cpu="Z80">
+                                                <label>
+                                                    <input type="radio" name="partition2" value="MZ-80A" %SK_P2_MZ80A_CHECKED%>
+                                                    MZ-80A
+                                                </label>
+                                            </div>
+                                            <div class="radio" data-cpu="Z80">
+                                                <label>
+                                                    <input type="radio" name="partition2" value="MZ-80B" %SK_P2_MZ80B_CHECKED%>
+                                                    MZ-80B
+                                                </label>
+                                            </div>
+                                            <div class="radio" data-cpu="Z80">
+                                                <label>
+                                                    <input type="radio" name="partition2" value="MZ-700" %SK_P2_MZ700_CHECKED%>
+                                                    MZ-700
+                                                </label>
+                                            </div>
+                                            <div class="radio" data-cpu="Z80">
+                                                <label>
+                                                    <input type="radio" name="partition2" value="MZ-800" %SK_P2_MZ800_CHECKED%>
+                                                    MZ-800
+                                                </label>
+                                            </div>
+                                            <div class="radio" data-cpu="Z80">
+                                                <label>
+                                                    <input type="radio" name="partition2" value="MZ-1500" %SK_P2_MZ1500_CHECKED%>
+                                                    MZ-1500
+                                                </label>
+                                            </div>
+                                            <div class="radio" data-cpu="Z80">
+                                                <label>
+                                                    <input type="radio" name="partition2" value="MZ-2000" %SK_P2_MZ2000_CHECKED%>
+                                                    MZ-2000
+                                                </label>
+                                            </div>
+                                            <div class="radio" data-cpu="Z80">
+                                                <label>
+                                                    <input type="radio" name="partition2" value="MZ-2200" %SK_P2_MZ2200_CHECKED%>
+                                                    MZ-2200
+                                                </label>
+                                            </div>
+                                            <div class="radio" data-cpu="Z80">
+                                                <label>
+                                                    <input type="radio" name="partition2" value="MZ-2500" %SK_P2_MZ2500_CHECKED%>
+                                                    MZ-2500
+                                                </label>
+                                            </div>
+                                            <div class="radio" data-cpu="Z80">
+                                                <label>
+                                                    <input type="radio" name="partition2" value="X1" %SK_P2_X1_CHECKED%>
+                                                    Sharp X1 / Turbo
+                                                </label>
+                                            </div>
+                                            <div class="radio" data-cpu="Z80">
+                                                <label>
+                                                    <input type="radio" name="partition2" value="Einstein-TC01" %SK_P2_EINSTEINTC01_CHECKED%>
+                                                    Einstein TC-01
+                                                </label>
+                                            </div>
+                                            <div class="radio" data-cpu="Z80">
+                                                <label>
+                                                    <input type="radio" name="partition2" value="NABU-PC" %SK_P2_NABUPC_CHECKED%>
+                                                    NABU PC
+                                                </label>
+                                            </div>
+                                            <div class="radio" data-cpu="Z80">
+                                                <label>
+                                                    <input type="radio" name="partition2" value="NABU-RomWBW" %SK_P2_NABUROMWBW_CHECKED%>
+                                                    NABU PC + RomWBW
+                                                </label>
+                                            </div>
+                                            <div class="radio" data-cpu="Z80">
+                                                <label>
+                                                    <input type="radio" name="partition2" value="NABU-Menu" %SK_P2_NABUMENU_CHECKED%>
+                                                    NABU PC + boot menu
+                                                </label>
+                                            </div>
+                                            <div class="radio" data-cpu="Z80">
+                                                <label>
+                                                    <input type="radio" name="partition2" value="PCW-9512" %SK_P2_PCW9512_CHECKED%>
+                                                    PCW-9512
+                                                </label>
+                                            </div>
+                                            <div class="radio" data-cpu="Z80">
+                                                <label>
+                                                    <input type="radio" name="partition2" value="PCW-8256" %SK_P2_PCW8256_CHECKED%>
+                                                    PCW-8256/8512
+                                                </label>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                        </div>
+                    
+                        <!-- Feedback area -->
+                        <div id="personaMsg" class="alert alert-info mt-3" style="display:none;"></div>
+                    
+                        <!-- Action button -->
+                        <div class="mt-4">
+                            <button type="button" class="btn btn-primary" id="selectPersonaBtn">
+                                Select Personae
+                            </button>
+                        </div>
+                    </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div><!-- /.row -->
+
+      </div><!-- /#page-wrapper -->
+
+    </div><!-- /#wrapper -->
+
+        <!-- Create Hard Disc Image modal (Hard Disc menu). Writes a formatted, empty ADFS Winchester image to the SD
+         card through tasks/createhd (common.js: hdCreateOpen / hdCreateSubmit). -->
+    <div class="modal fade" id="hdCreateModal" tabindex="-1" role="dialog" aria-labelledby="hdCreateTitle">
+      <div class="modal-dialog" role="document">
+        <div class="modal-content">
+          <div class="modal-header">
+            <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+            <h4 class="modal-title" id="hdCreateTitle"><i class="fa fa-hdd-o"></i> Create Hard Disc Image</h4>
+          </div>
+          <div class="modal-body">
+            <form class="form-horizontal" onsubmit="hdCreateSubmit(); return false;">
+              <div class="form-group">
+                <label class="col-sm-4 control-label" for="hdcFolder">Folder on the SD card</label>
+                <div class="col-sm-8"><input type="text" class="form-control" id="hdcFolder" value="hd" placeholder="hd"><span class="help-block" style="margin-bottom:0;">Relative to the card root; it must already exist.</span></div>
+              </div>
+              <div class="form-group">
+                <label class="col-sm-4 control-label" for="hdcName">File name</label>
+                <div class="col-sm-8"><input type="text" class="form-control" id="hdcName" placeholder="mydisc.dat"></div>
+              </div>
+              <div class="form-group">
+                <label class="col-sm-4 control-label" for="hdcSize">Disc size</label>
+                <div class="col-sm-8">
+                  <select class="form-control" id="hdcSize">
+                    <option value="4">4 MB</option><option value="8">8 MB</option><option value="16">16 MB</option><option value="20">20 MB</option>
+                    <option value="32">32 MB</option><option value="40" selected>40 MB</option><option value="64">64 MB</option><option value="100">100 MB</option>
+                    <option value="128">128 MB</option><option value="256">256 MB</option><option value="512">512 MB (ADFS maximum)</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-group">
+                <label class="col-sm-4 control-label" for="hdcTitle">Disc title</label>
+                <div class="col-sm-8"><input type="text" class="form-control" id="hdcTitle" maxlength="19" placeholder="up to 19 characters (shown by *CAT)"></div>
+              </div>
+              <div class="form-group">
+                <label class="col-sm-4 control-label" for="hdcBoot">Boot option</label>
+                <div class="col-sm-8">
+                  <select class="form-control" id="hdcBoot">
+                    <option value="0" selected>0 - Off</option><option value="1">1 - Load !BOOT</option><option value="2">2 - Run !BOOT</option><option value="3">3 - Exec !BOOT</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-group">
+                <label class="col-sm-4 control-label" for="hdcSlot">Mount as drive</label>
+                <div class="col-sm-8">
+                  <select class="form-control" id="hdcSlot">
+                    <option value="-1">Do not mount now</option><option value="0">:0</option><option value="1">:1</option><option value="2">:2</option><option value="3">:3</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-group">
+                <div class="col-sm-8 col-sm-offset-4">
+                  <div class="checkbox"><label><input type="checkbox" id="hdcDsc" checked> Write a <code>.dsc</code> geometry file beside it (read by the Acorn SCSI ADFS; the IDE ADFS ignores it)</label></div>
+                  <div class="checkbox"><label><input type="checkbox" id="hdcOverwrite"> Overwrite if the file already exists</label></div>
+                </div>
+              </div>
+            </form>
+            <p class="help-block">The image is written formatted and empty (ADFS free-space map and root directory), so it mounts and works at once - no HDInit or SuperForm needed. Only the first 2 KB are written: the card grows the file as the disc is used.</p>
+            <div id="hdcMsg" style="display:none;"></div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-default" data-dismiss="modal">Cancel</button>
+            <button type="button" class="btn btn-primary" id="hdcCreate" onclick="hdCreateSubmit();"><i class="fa fa-plus"></i> Create</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- JavaScript -->
+    <script src="js/jquery.min.js"></script>
+    <script src="js/bootstrap.min.js"></script>
+    <script>
+        // Store the name of the active and secondary interfaces.
+        const activeInterface = "%SK_CURRENTIF%";
+        const secondaryInterface = "%SK_SECONDIF%"
+    </script>
+    <!-- The CPU the running firmware drives, so the persona list can show only the machines that
+         could actually run on it. Same mechanism as the config GUI. -->
+    <div id="fw-processor" data-processor="%SK_PROCESSOR%" style="display:none;"></div>
+    <script>
+      // Show only the persona family matching the running CPU (Z80, 6502 or 6809). A pico6502 cannot run any of the Z80
+      // machines, and picking one would load a config whose rp2350.z80[] array it cannot read.
+      (function () {
+          var el   = document.getElementById('fw-processor');
+          var proc = el ? (el.getAttribute('data-processor') || '') : '';
+          proc = proc.replace(/^\s+|\s+$/g, '');
+          // An unexpanded template variable means an older firmware, which was Z80-only.
+          if (!proc || proc.charAt(0) === '%') proc = 'Z80';
+          var want = (proc === '6502' || proc === '6512' || proc === '65C12') ? '6502' :
+                     (proc === '6809' || proc === '6309') ? '6809' : 'Z80';
+          var rows = document.querySelectorAll('.radio[data-cpu]');
+          for (var i = 0; i < rows.length; i++) {
+              if (rows[i].getAttribute('data-cpu') !== want) rows[i].style.display = 'none';
+          }
+      })();
+    </script>
+    <script src="js/personality.js"></script>
+    <script src="js/actions.js"></script>
+    <script src="js/common.js"></script>
+      <script src="js/cmt.js"></script>
+</body>
+</html>

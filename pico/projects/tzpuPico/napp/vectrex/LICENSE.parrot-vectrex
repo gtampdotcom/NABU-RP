@@ -1,0 +1,57 @@
+Nabu6809.inl, NabuVx.inl and parts of NabuVec.c are from the Parrot Cart's Vectrex plugin.
+
+BSD 3-Clause License
+
+Copyright (c) 2026 Parrot Cart contributors
+Copyright (c) the MAME copyright holders named in THIRD-PARTY.md
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice,
+   this list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its
+   contributors may be used to endorse or promote products derived from
+   this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+## MAME
+
+The plugin's own code in `src/` was written for it. Parts of it are ports
+of MAME's code, or were written with MAME's code as the reference. That
+code is under the BSD 3-Clause license (`LICENSE`). It comes from MAME
+(<https://github.com/mamedev/mame>, tag `mame0288`), and its copyright
+holders are these.
+
+| Here | From MAME | Copyright holders |
+|---|---|---|
+| `src/vectrex/vx.c`: the analog side, the inputs, the memory map | `src/mame/miltonbradley/vectrex.cpp`, `vectrex_m.cpp`, `vectrex_v.cpp` | Mathis Rosenhauer (with thanks there to Christopher Salomon and Bruce Tomlin) |
+| `src/vectrex/vx.c`: the VIA | `src/devices/machine/6522via.cpp` | Peter Trauner, Mathis Rosenhauer |
+| `src/vectrex/vx.c`: the cartridge | `src/devices/bus/vectrex` | Fabio Priuli |
+| `src/vectrex/vx.c`: the AY's register access | `src/devices/sound/ay8910.cpp` | Couriersud |
+| `src/starwars/m6809_core.h` (its flags, cycle counts and interrupt entry checked against MAME's) | `src/devices/cpu/m6809` | Nathan Woods |
+
+The 6809 in `src/starwars/` was written for the cart's Star Wars plugin
+(<https://github.com/plasticbugs/parrot-plugin-starwars>). The picture's
+lists and the sound in `src/vectrex/vxcv.c` follow that plugin's too.
+
+Vectrex is a trademark of its owner. The system ROM and the games belong
+to their owners. This plugin contains none of them.
+
+The 8x8 screen font's letter shapes come from the 1982 arcade game Mr. Do!

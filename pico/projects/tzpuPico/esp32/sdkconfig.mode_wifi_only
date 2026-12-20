@@ -1,0 +1,16 @@
+#
+# Network Mode: WiFi Only
+# Standard WiFi AP/Client. Console via USB Serial/JTAG.
+# No TinyUSB. Requires FCC/RED certification.
+#
+# Overlay applied by make_variants.sh on top of the working sdkconfig: only the
+# keys that select the network mode live here, everything else follows sdkconfig.
+#
+CONFIG_IF_WIFI_ENABLED=y
+# CONFIG_IF_USB_NCM_ENABLED is not set
+# CONFIG_TINYUSB_NET_MODE_NCM is not set
+CONFIG_TINYUSB_NET_MODE_NONE=y
+# CONFIG_TINYUSB_CDC_ENABLED is not set
+# CONFIG_ESP_CONSOLE_NONE is not set
+CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
+CONFIG_USJ_ENABLE_USB_SERIAL_JTAG=y

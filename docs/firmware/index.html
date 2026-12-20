@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Installing the NABU-RP firmware</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header><div class="wrap"><a class="logo" href="../index.html">NABU<b>-RP</b></a><nav><a href="../index.html#plugins">Plugins</a><a href="../index.html#screensavers">Screensavers</a><a href="../index.html#install" aria-current="page">Install</a><a href="../index.html#make">Make your own</a><a href="https://github.com/gtampdotcom/NABU-RP">Source code</a></nav></div></header>
+<main class="wrap guide">
+<p class="back"><a href="../index.html#install">Back to Install</a></p>
+<h1>Installing the firmware</h1>
+<p class="lead">For a picoZ80 board in a NABU PC. You need a PC and the board's USB cable, and use the board's own web page. WiFi is not needed.</p>
+<h2>1. Update the board the author's way</h2>
+<p>New picoZ80 boards come with ESP32 firmware that works over USB only. Windows 11 no longer connects to the older versions of it, so first follow the author's own instructions:</p>
+<ul>
+<li><a href="https://eaw.app/picoz80-usermanual/#esp32-update-package">ESP32 update package, in the picoZ80 User Manual</a></li>
+<li>The package itself, version 4.24: <a href="https://eaw.app/Downloads/tzpuPico/tzpuPico_esp32_update_v4.24.zip">zip</a> and <a href="https://eaw.app/Downloads/tzpuPico/tzpuPico_ESP32_update_Windows_guide_v4.24.pdf">Windows guide (PDF)</a></li>
+</ul>
+<p>You need version 4.24 or later. Go on when the board's web page opens on your PC at <code>http://192.168.7.1</code>.</p>
+<h2>2. Send the NABU-RP firmware</h2>
+<p class="buttons"><a class="button" href="NabuZ80_0x10020000.bin" download>Download version 0.313</a></p>
+<ol>
+<li>Keep a copy of the SD card, with its <code>config.json</code>.</li>
+<li>On the board's web page, choose <b>Firmware &gt; RP2350</b>.</li>
+<li>Choose <code>NabuZ80_0x10020000.bin</code> and partition 1. Leave all the tick boxes empty.</li>
+<li>Send it. It takes a few minutes: leave the NABU on and the cable in until it is done.</li>
+</ol>
+<p>For a later version of NABU-RP, this is the only step.</p>
+<h2>3. Set it up for the NABU</h2>
+<p>This is needed once. It uses the board's own configuration editor.</p>
+<ol>
+<li>Choose <b>Config &gt; Editor</b>. It opens <code>config.json</code>.</li>
+<li><b>If you have not changed the board's network settings:</b> <button type="button" class="copy" data-part="all">Copy the NABU configuration</button>, then select everything in the editor and paste over it.</li>
+<li><b>If you have, for WiFi for example:</b> <button type="button" class="copy" data-part="rp2350">Copy it without the network part</button>, then select from the top of the file down to just before the line that starts with <code>"esp32":</code> and paste over that. Your network settings are in what is left. If there is no such line, use the first button and write your WiFi details in its <code>"wifi"</code> part before you save.</li>
+<li>Press <b>Save</b>. The editor keeps the old file on the card as <code>config.json;1</code>, or the next free number.</li>
+<li>Choose <b>Actions &gt; Reload RP2350 Config</b>. The NABU restarts with the NABU-RP menu.</li>
+</ol>
+<p class="small" id="copied" role="status"></p>
+<p class="small">The configuration as a file: <a href="config_NABU-Menu_NABU-PC.json" download>config_NABU-Menu_NABU-PC.json</a>.</p>
+<h2>4. Get the plugins</h2>
+<p><b>On the SD card:</b> <a href="../NABU-RP-sdcard.zip" download>download everything in one zip</a> and extract it onto the card, in your PC's card reader.</p>
+<p><b>Over USB:</b> download the plugins you want from <a href="../index.html#plugins">this website</a> and upload them to <code>nabu/plugins</code> with the File Manager.</p>
+<p><b>With WiFi:</b> <code>update.nap</code> gets them all from the NABU. WiFi is optional. It needs the author's "WiFi + USB" firmware, which is in the same update package. On some boards that is all it takes; others may not have the WiFi antenna parts fitted. The board is not radio certified, so read <a href="https://eaw.app/picoz80/#networking">the author's notes on networking</a> first.</p>
+<p>Some plugins need ROMs of the real machine, which are not included: <a href="../roms.html">which ones, and where they go</a>.</p>
+<h2 id="sdcard">What the SD card needs</h2>
+<p>The card must be FAT32. Cards up to 32 GB are the safest choice. For the NABU, only these matter:</p>
+<table>
+<tr><th><code>config.json</code></th><td>Required. The board's configuration.</td></tr>
+<tr><th><code>webfs</code></th><td>Required. The board's web page. Leave the one that came with the board.</td></tr>
+<tr><th><code>tmp</code></th><td>Required, for updates. The board makes it by itself if it is missing.</td></tr>
+<tr><th><code>nabu</code></th><td>For NABU-RP: your programs and games, <code>update.nap</code>, and the <code>plugins</code> and <code>screensavers</code> folders.</td></tr>
+</table>
+<p>The other files that came on the card are not needed for the NABU:</p>
+<table>
+<tr><th><code>config</code></th><td>The files behind the board's Persona page. Without them that page cannot change the persona.</td></tr>
+<tr><th><code>recovery</code></th><td>A spare copy of the web page's files, as old as the card. The board can put it back if <code>webfs</code> is damaged.</td></tr>
+<tr><th><code>roms</code>, <code>dsk</code>, <code>qd</code>, <code>ram</code></th><td>ROMs and disks for the other computers the picoZ80 can work in.</td></tr>
+<tr><th><code>*_version.txt</code></th><td>Only version numbers for the web page to show.</td></tr>
+</table>
+<p>Keep a copy of the whole card before you take anything away.</p>
+<p class="small">To check the download: <a href="SHA256SUMS">its SHA-256</a>.</p>
+</main>
+<script>
+(function () {
+  var say = document.getElementById('copied'), text = fetch('config_NABU-Menu_NABU-PC.json').then(function (r) { if (!r.ok) throw 0; return r.text(); });
+  text.catch(function () {});
+  document.querySelectorAll('.copy').forEach(function (b) {
+    b.onclick = function () {
+      text.then(function (t) {
+        if (b.dataset.part === 'rp2350') t = t.slice(0, t.search(/"esp32"\s*:/));
+        return navigator.clipboard.writeText(t);
+      }).then(function () { say.textContent = 'Copied. Paste it in the editor with Ctrl+V.'; b.textContent = 'Copied'; },
+              function () { say.textContent = 'That did not work in this browser. Open the file below and copy from it.'; });
+    };
+  });
+})();
+</script>
+<footer><div class="wrap">
+<p>NABU-RP is a modified derivative of the <a href="https://eaw.app">picoZ80 project</a> by Philip Smart, engineers@work (eaw.app). It is
+not the original project, and its author has not endorsed it. GNU GPL v3; <a href="https://github.com/gtampdotcom/NABU-RP#licences-and-credits">licences and credits</a>.</p>
+<p>No games and no system ROMs are included. The names of computers, consoles and games belong to their owners.</p>
+</div></footer>
+</body>
+</html>

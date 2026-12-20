@@ -1,0 +1,195 @@
+/* picoZ80 JSON Configuration
+   Target: Sharp X1 / X1 Turbo II
+
+   The picoZ80 runs the X1 in PHYSICAL mode: the real X1 mainboard provides RAM, the 32K IPL/BIOS ROM
+   overlay (0000-7FFF, toggled by ports 1D00/1E00), the I/O-mapped text/graphics VRAM, the HD6845 CRTC,
+   the MSM80C49 sub-CPU (keyboard + cassette transport + clock), the 8255 PPI, PSG and the built-in Z80
+   CTC/SIO/DMA. This persona therefore leaves the machine PHYSICAL and adds VIRTUAL interface cards.
+
+   X1 built-in FDC (MB8877A, WD1793-compatible), driven by the X1FDC card:
+     0xFF8  status / command      0xFF9  track      0xFFA  sector      0xFFB  data
+     0xFFC (W) motor(b7)/side(b4)/drive(b1:0)   0xFFC-0xFFF (R) density select (FM/MFM/2HD/2D-2DD)
+   The X1 FDC bus is TRUE data (the card cancels the WD1773 engine's Sharp-MZ inversion). 2D and 2DD
+   images auto-detect their geometry on load.
+
+   Cassette (CMT), driven by the X1CMT card. Read data arrives on 8255 Port B bit1 (0x1A01), write data
+   leaves on Port C bit0 (0x1A02, or bit-set/reset through 0x1A03), and the transport is commanded through
+   the MSM80C49 sub-CPU at 0x1900 (command 0xE9 + eject/stop/play/FF/REW/APSS/record; 0xEA reads the deck
+   status, 0xEB the sensors). X1 tapes are ".tap" files - a raw constant-rate SAMPLED bitstream of the
+   cassette signal, not the MZ series' MZF records - and are streamed straight off the SD card, so a tape
+   of any length can be queued. Each `param` entry is one tape, played in the order listed; FF and APSS
+   step between them. A SAVE is captured to CMT/x1record_NNNN.tap at 16kHz.
+
+   Initialisation Order:
+   1.  Default: All Physical
+   2.  Apply Core Configuration.
+   3.  Apply Driver Configuration (X1 = PHYSICAL machine).
+   3b. Apply Interface Configuration (X1FDC = VIRTUAL SD floppies; CMT = VIRTUAL SD cassette).
+*/
+
+{
+  "rp2350": {
+            "core": {
+                    "voltage":   1.15,
+                    "cpufreq":   240000000,
+                    "psramfreq": 133000000
+                    },
+            "z80": [
+                    /* Bootloader Configuration (not used) */
+                    {
+                    },
+
+                    /* RP2350 Partition 1: Sharp X1 / X1 Turbo II (physical machine + virtual FDC) */
+                    {
+                    "core":   {
+                              "voltage":    1.20,
+                              "cpufreq":    320000000,
+                              "psramfreq":  133000000
+                              },
+                    "memory": [   {
+                                  "enable":     0,
+                                  "addr":       0x0000,
+                                  "size":       0x10000,
+                                  "type":       "PHYSICAL",
+                                  "func":       "",
+                                  "tcycwait":   0,
+                                  "tcycsync":   0,
+                                  "bank":       0,
+                                  "task":       "",
+                                  "file":       "",
+                                  "fileofs":    0
+                                  }
+                              ],
+                    "io":     [   {
+                                  "enable":     0,
+                                  "addr":       0x0000,
+                                  "size":       0x10000,
+                                  "type":       "PHYSICAL",
+                                  "func":       ""
+                                  }
+                              ],
+                    /* The turbo's floppy DMA (Z8410 at 1F80-1F8F) is NOT listed here.  It is part of the
+                       machine rather than an optional card - the IPL programs it for every 2HD sector and
+                       a 1M disk cannot boot without it - so the X1FDC driver declares it as a built-in and
+                       wires its RDY input to the FDC's DRQ itself.  Add a "device" entry with the same id
+                       or address only if you want to override that; a configured entry always wins. */
+                    "device": [],
+                    "interlink": [],
+                    "drivers":[   {
+                                  "name":       "X1",
+                                  "enable":     1,
+                                  "type":       "PHYSICAL",
+                                  "if":         [
+                                                  {
+                                                  "name":     "X1FDC",
+                                                  "type":     "VIRTUAL",
+                                                  "enable":   1,
+                                                  "rom":      [ ],
+                                                  "param":    [ {
+                                                                "file":       "dsk/X1/drive0.2d",
+                                                                "enable":     1
+                                                                },
+                                                                {
+                                                                "file":       "dsk/X1/drive1.2d",
+                                                                "enable":     1
+                                                                }
+                                                              ]
+                                                  },
+                                                  {
+                                                  "name":     "CMT",
+                                                  "type":     "VIRTUAL",
+                                                  "enable":   1,
+                                                  "rom":      [ ],
+                                                  "param":    [ {
+                                                                "file":       "CMT/X1/tape0.tap",
+                                                                "enable":     1
+                                                                },
+                                                                {
+                                                                "file":       "CMT/X1/tape1.tap",
+                                                                "enable":     0
+                                                                }
+                                                              ]
+                                                  }
+                                                ]
+                                  }
+                              ]
+                    },
+
+                    /* RP2350 Partition 2: Sharp X1 / X1 Turbo II (physical machine + virtual FDC) */
+                    {
+                    "core":   {
+                              "voltage":    1.20,
+                              "cpufreq":    320000000,
+                              "psramfreq":  133000000
+                              },
+                    "memory": [   {
+                                  "enable":     0,
+                                  "addr":       0x0000,
+                                  "size":       0x10000,
+                                  "type":       "PHYSICAL",
+                                  "func":       "",
+                                  "tcycwait":   0,
+                                  "tcycsync":   0,
+                                  "bank":       0,
+                                  "task":       "",
+                                  "file":       "",
+                                  "fileofs":    0
+                                  }
+                              ],
+                    "io":     [   {
+                                  "enable":     0,
+                                  "addr":       0x0000,
+                                  "size":       0x10000,
+                                  "type":       "PHYSICAL",
+                                  "func":       ""
+                                  }
+                              ],
+                    /* The turbo's floppy DMA (Z8410 at 1F80-1F8F) is NOT listed here.  It is part of the
+                       machine rather than an optional card - the IPL programs it for every 2HD sector and
+                       a 1M disk cannot boot without it - so the X1FDC driver declares it as a built-in and
+                       wires its RDY input to the FDC's DRQ itself.  Add a "device" entry with the same id
+                       or address only if you want to override that; a configured entry always wins. */
+                    "device": [],
+                    "interlink": [],
+                    "drivers":[   {
+                                  "name":       "X1",
+                                  "enable":     1,
+                                  "type":       "PHYSICAL",
+                                  "if":         [
+                                                  {
+                                                  "name":     "X1FDC",
+                                                  "type":     "VIRTUAL",
+                                                  "enable":   1,
+                                                  "rom":      [ ],
+                                                  "param":    [ {
+                                                                "file":       "dsk/X1/drive0.2d",
+                                                                "enable":     1
+                                                                },
+                                                                {
+                                                                "file":       "dsk/X1/drive1.2d",
+                                                                "enable":     1
+                                                                }
+                                                              ]
+                                                  },
+                                                  {
+                                                  "name":     "CMT",
+                                                  "type":     "VIRTUAL",
+                                                  "enable":   1,
+                                                  "rom":      [ ],
+                                                  "param":    [ {
+                                                                "file":       "CMT/X1/tape0.tap",
+                                                                "enable":     1
+                                                                },
+                                                                {
+                                                                "file":       "CMT/X1/tape1.tap",
+                                                                "enable":     0
+                                                                }
+                                                              ]
+                                                  }
+                                                ]
+                                  }
+                              ]
+                    }
+                   ]
+          }
+}

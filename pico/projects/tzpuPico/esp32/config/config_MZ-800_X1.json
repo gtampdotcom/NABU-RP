@@ -1,0 +1,180 @@
+/* picoZ80 JSON Configuration
+   Partition 1: Sharp MZ-800
+   Partition 2: Sharp X1 / X1 Turbo II
+
+   Initialisation Order:
+   1.  Default: All Physical
+   2.  Apply Core Configuration.
+   3.  Apply Driver Configuration.
+   4.  Apply Memory Configuration.
+   5.  Apply IO Configuration.
+*/
+
+{
+  "rp2350": {
+            "core": {
+                    "voltage":   1.15,
+                    "cpufreq":   240000000,
+                    "psramfreq": 133000000
+                    },
+            "z80": [
+                    /* Bootloader Configuration (not used) */
+                    {
+                    },
+
+                    /* RP2350 Partition 1: Sharp MZ-800 */
+                    {
+                    "core":   {
+                              "voltage":    1.15,
+                              "cpufreq":    320000000,
+                              "psramfreq":  133000000
+                              },
+                    "memory": [   {
+                                  "enable":     0,
+                                  "addr":       0x0000,
+                                  "size":       0x10000,
+                                  "type":       "PHYSICAL",
+                                  "func":       "",
+                                  "tcycwait":   0,
+                                  "tcycsync":   0,
+                                  "bank":       0,
+                                  "task":       "",
+                                  "file":       "",
+                                  "fileofs":    0
+                                  }
+                              ],
+                    "io":     [   {
+                                  "enable":     0,
+                                  "addr":       0x0000,
+                                  "size":       0x10000,
+                                  "type":       "PHYSICAL",
+                                  "func":       ""
+                                  }
+                              ],
+                    "drivers":[   {
+                                  "name":       "MZ800",
+                                  "enable":     1,
+                                  "type":       "VIRTUAL",
+                                  "if":         [
+                                                  /* TZFS - Tranzputer Filing System (Phase 1: MZ-700-compatible mode).
+                                                    An enhanced monitor using a virtual I/O processor in the RP2350B for SD access etc. The MZ-800 runs
+                                                    TZFS in its MZ-700-compatible mode (TZFS reports HWMODEL=MZ-700). enable=0 by default (WIP): the
+                                                    monitor at 0x0000 must chain into TZFS - see the mz800_9z_504m.asm TZFS_BUILD boot-menu hook.
+                                                  */
+                                                  {
+                                                  "name":     "TZFS",
+                                                  "type":     "VIRTUAL",
+                                                  "enable":   0,
+                                                  "rom":      [ {
+                                                                "file":       "roms/MZ800/tzfs_PICOZ80_MZ800.rom",
+                                                                "enable":     1,
+                                                                "loadaddr":   [ /* Base TZFS. */
+                                                                                { "enable": 1, "position": 0x0,    "addr": 0xE800, "bank": 0, "size": 0x1800, "tcycwait": 0, "tcycsync": 0 },
+                                                                                /* TZFS Bank 2 */
+                                                                                { "enable": 1, "position": 0x1800, "addr": 0xF000, "bank": 2, "size": 0x1000, "tcycwait": 0, "tcycsync": 0 },
+                                                                                /* TZFS Bank 3 */
+                                                                                { "enable": 1, "position": 0x2800, "addr": 0xF000, "bank": 4, "size": 0x1000, "tcycwait": 0, "tcycsync": 0 },
+                                                                                /* TZFS Bank 4 */
+                                                                                { "enable": 1, "position": 0x3800, "addr": 0x1200, "bank": 5, "size": 0xBE00, "tcycwait": 0, "tcycsync": 0 }
+                                                                              ]
+                                                                } ]
+                                                  },
+                                                  {
+                                                  "name":     "MZ-1E05",
+                                                  "type":     "VIRTUAL",
+                                                  "enable":   1,
+                                                  "rom":      [ ],
+                                                  "param":    [ {
+                                                                "file":       "",
+                                                                "enable":     1
+                                                                },
+                                                                {
+                                                                "file":       "",
+                                                                "enable":     1
+                                                                }
+                                                              ]
+                                                  }
+                                                ]
+                                  }
+                              ]
+                    }
+,
+
+                    /* RP2350 Partition 2: Sharp X1 / X1 Turbo II */
+                    {
+                    "core":   {
+                              "voltage":    1.20,
+                              "cpufreq":    320000000,
+                              "psramfreq":  133000000
+                              },
+                    "memory": [   {
+                                  "enable":     0,
+                                  "addr":       0x0000,
+                                  "size":       0x10000,
+                                  "type":       "PHYSICAL",
+                                  "func":       "",
+                                  "tcycwait":   0,
+                                  "tcycsync":   0,
+                                  "bank":       0,
+                                  "task":       "",
+                                  "file":       "",
+                                  "fileofs":    0
+                                  }
+                              ],
+                    "io":     [   {
+                                  "enable":     0,
+                                  "addr":       0x0000,
+                                  "size":       0x10000,
+                                  "type":       "PHYSICAL",
+                                  "func":       ""
+                                  }
+                              ],
+                    /* The turbo's floppy DMA (Z8410 at 1F80-1F8F) is NOT listed here.  It is part of the
+                       machine rather than an optional card - the IPL programs it for every 2HD sector and
+                       a 1M disk cannot boot without it - so the X1FDC driver declares it as a built-in and
+                       wires its RDY input to the FDC's DRQ itself.  Add a "device" entry with the same id
+                       or address only if you want to override that; a configured entry always wins. */
+                    "device": [],
+                    "interlink": [],
+                    "drivers":[   {
+                                  "name":       "X1",
+                                  "enable":     1,
+                                  "type":       "PHYSICAL",
+                                  "if":         [
+                                                  {
+                                                  "name":     "X1FDC",
+                                                  "type":     "VIRTUAL",
+                                                  "enable":   1,
+                                                  "rom":      [ ],
+                                                  "param":    [ {
+                                                                "file":       "dsk/X1/drive0.2d",
+                                                                "enable":     1
+                                                                },
+                                                                {
+                                                                "file":       "dsk/X1/drive1.2d",
+                                                                "enable":     1
+                                                                }
+                                                              ]
+                                                  },
+                                                  {
+                                                  "name":     "CMT",
+                                                  "type":     "VIRTUAL",
+                                                  "enable":   1,
+                                                  "rom":      [ ],
+                                                  "param":    [ {
+                                                                "file":       "CMT/X1/tape0.tap",
+                                                                "enable":     1
+                                                                },
+                                                                {
+                                                                "file":       "CMT/X1/tape1.tap",
+                                                                "enable":     0
+                                                                }
+                                                              ]
+                                                  }
+                                                ]
+                                  }
+                              ]
+                    }
+                   ]
+          }
+}

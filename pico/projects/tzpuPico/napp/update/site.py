@@ -1,0 +1,441 @@
+# The website's folder, for GitHub Pages: what update.nap reads, and pages to look at and download from.
+#   python site.py [folder of .nap files] [website folder] [folder of screensavers]
+# The .nap files of napp/build/plugins go to docs/plugins/ with their index.txt, and update.nap to docs/. The pages are made
+# from each plugin's folder in napp/: about.txt (lines of "key: value", then an icon of 12 x 12) and screen.png, a picture of
+# its TV/NABU menu. The screensavers (napp/build/savers, by savers/build.sh; savers/<name>.png a picture of each) go to
+# docs/screensavers/ in the same way. Only what may be given out belongs there. A plugin without them gets a plain page. It only writes to that folder: commit and push docs/ to publish
+# it. The firmware (firmware/NabuZ80_0x10020000.bin, from 0.309 on: an older one has NABU's ROMs in it) goes to docs/firmware/.
+# In the repository's settings on GitHub: Pages, deploy from a branch, main, /docs. With a repository of your own, its
+# name goes in REPO here and in update.c's WEB_HOST and WEB_PATH.
+import filecmp, hashlib, html, os, re, shutil, sys, textwrap, zipfile
+from urllib.parse import quote
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from server import entry, index, naps, saver, savers
+
+REPO = 'https://github.com/gtampdotcom/NABU-RP'
+SRC = REPO + '/tree/main/pico/projects/tzpuPico/napp'
+HERE = os.path.dirname(os.path.abspath(__file__))
+NAPP = os.path.dirname(HERE)
+src = sys.argv[1] if len(sys.argv) > 1 else os.path.join(NAPP, 'build', 'plugins')
+out = sys.argv[2] if len(sys.argv) > 2 else os.path.normpath(os.path.join(NAPP, '..', '..', '..', '..', 'docs'))
+ssrc = sys.argv[3] if len(sys.argv) > 3 else os.path.join(NAPP, 'build', 'savers')
+plug = os.path.join(out, 'plugins')
+sav = os.path.join(out, 'screensavers')
+TYPES = ['Consoles', 'Computers', 'Arcade', 'Games', 'Tools']
+E = html.escape
+
+
+def write(path, text):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, 'w', newline='\n', encoding='utf8') as f:
+        f.write(text)
+
+
+def about(n, title):
+    a = {'name': title, 'type': 'Tools', 'short': '', 'icon': []}
+    p = os.path.join(NAPP, n, 'about.txt')
+    if os.path.exists(p):
+        key = None
+        for l in open(p, encoding='utf8').read().splitlines():
+            if key == 'icon':
+                a['icon'].append(l)
+            else:
+                key, v = l.split(':', 1)
+                if key != 'icon':
+                    a[key] = v.strip()
+    return a
+
+
+def icon(a):
+    # A row's dots that are next to each other as one rectangle.
+    d = ''
+    for y, r in enumerate(a['icon']):
+        x = 0
+        while x < len(r):
+            w = len(r[x:]) - len(r[x:].lstrip('#'))
+            if w:
+                d += 'M%d %dh%dv1h-%dz' % (x, y, w, w)
+            x += w or 1
+    return '<svg class="icon t-%s" viewBox="-2 -2 16 16" aria-hidden="true" shape-rendering="crispEdges"><path d="%s"/></svg>' % (a['type'].lower(), d)
+
+
+def page(title, body, up, here=''):
+    nav = ''.join('<a href="%s%s"%s>%s</a>' % (up, h, ' aria-current="page"' if t == here else '', t)
+                  for h, t in (('index.html#plugins', 'Plugins'), ('index.html#screensavers', 'Screensavers'), ('index.html#install', 'Install'), ('index.html#make', 'Make your own')))
+    return '''<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>%s</title>
+<link rel="stylesheet" href="%sstyle.css">
+</head>
+<body>
+<header><div class="wrap"><a class="logo" href="%sindex.html">NABU<b>-RP</b></a><nav>%s<a href="%s">Source code</a></nav></div></header>
+%s
+<footer><div class="wrap">
+<p>NABU-RP is a modified derivative of the <a href="https://eaw.app">picoZ80 project</a> by Philip Smart, engineers@work (eaw.app). It is
+not the original project, and its author has not endorsed it. GNU GPL v3; <a href="%s#licences-and-credits">licences and credits</a>.</p>
+<p>No games and no system ROMs are included. The names of computers, consoles and games belong to their owners.</p>
+</div></footer>
+</body>
+</html>
+''' % (E(title), up, up, nav, REPO, body, REPO)
+
+
+os.makedirs(plug, exist_ok=True)
+lines, all_ = [], []
+for n in naps(src):
+    e = entry(os.path.join(src, n), n)
+    if e is None:
+        print('%-16s not a .nap: left out' % n)
+        continue
+    to = os.path.join(plug, n)
+    new = not os.path.exists(to) or not filecmp.cmp(os.path.join(src, n), to, shallow=False)
+    if new:
+        shutil.copyfile(os.path.join(src, n), to)
+    lines.append(e)
+    name, size, abi, crc, ver, title = e.split('\t')
+    a = about(name[:-4], title)
+    a.update(id=name[:-4], file=name, size=(int(size) + 1023) // 1024, ver=ver)
+    all_.append(a)
+    print('%-16s %-6s %s' % (n, ver, 'written' if new else 'as it was'))
+# One that is gone from the folder stays on the site until it is taken away by hand, and is told of.
+for n in sorted(set(naps(plug)) - {l.split('\t')[0] for l in lines}, key=str.lower):
+    print('%-16s is in %s but not in %s: not in the index' % (n, plug, src))
+with open(os.path.join(plug, 'index.txt'), 'w', newline='\n', encoding='ascii') as f:
+    f.write(''.join(l + '\n' for l in lines))
+upd = os.path.join(NAPP, 'build', 'update', 'update.nap')
+if os.path.exists(upd):
+    shutil.copyfile(upd, os.path.join(out, 'update.nap'))
+open(os.path.join(out, '.nojekyll'), 'w').close()
+shutil.copyfile(os.path.join(HERE, 'style.css'), os.path.join(out, 'style.css'))
+os.makedirs(os.path.join(out, 'img'), exist_ok=True)
+hero = os.path.join(HERE, 'screen.png')
+if os.path.exists(hero):
+    shutil.copyfile(hero, os.path.join(out, 'img', 'update.png'))
+
+# The screensavers: a file, its name on the page and what is said of it; one that is not named here gets its file's name.
+SAVERS = {
+    'DigiRain by eej': ('Digital rain', 'Green letters that fall, by Erik E. Johnson.'),
+    'DigiRain purple': ('Purple rain', 'The same in purple on an F18A or a PICO9918, and in magenta on a TMS9918A.'),
+    'maze': ('Maze', 'A walk through a brick maze, a new one after a while.'),
+    'plasma': ('Plasma', 'Waves of colour that run into each other, and change. More colours on an F18A or a PICO9918.'),
+    'stars': ('Stars', 'A flight through the stars.'),
+}
+scards, nsav = '', 0
+if os.path.isdir(ssrc):
+    os.makedirs(sav, exist_ok=True)
+    for n in savers(ssrc):
+        shutil.copyfile(os.path.join(ssrc, n), os.path.join(sav, n))
+        base = os.path.splitext(n)[0]
+        name, text = SAVERS.get(base, (base, ''))
+        pic, shot = '', os.path.join(NAPP, 'savers', base + '.png')
+        if os.path.exists(shot):
+            to = 'saver-%s.png' % base.replace(' ', '-').lower()
+            shutil.copyfile(shot, os.path.join(out, 'img', to))
+            pic = '<img src="img/%s" width="512" height="384" alt="%s on the NABU\'s screen">' % (to, E(name))
+        scards += '<li>%s<h3>%s</h3><p>%s</p><p><a href="screensavers/%s" download>Download</a> <span class="small">%d KB</span></p></li>\n' % (
+            pic, E(name), E(text), quote(n), (os.path.getsize(os.path.join(ssrc, n)) + 1023) // 1024)
+        nsav += 1
+    for n in os.listdir(ssrc):
+        if n.upper().endswith('LICENSE.TXT'):
+            shutil.copyfile(os.path.join(ssrc, n), os.path.join(sav, n))
+    for n in sorted(set(savers(sav)) - set(savers(ssrc)), key=str.lower):
+        print('%-16s is in %s but not in %s: not in the index' % (n, sav, ssrc))
+    with open(os.path.join(sav, 'index.txt'), 'wb') as f:
+        f.write(index(ssrc, savers, saver))
+# The system ROMs: the folder in nabu/plugins/, the name, its size, the SHA-1 of the dump NABU-RP was tested with (test.py's
+# romdirs-*, and the Apple IIe's and Intellivision's own tests), and what that is.
+ROMS = [
+    ('Apple IIe', 'apple2e', '', [
+        ('AppleIIe.rom', 16384, 'b8ea90abe135a0031065e01697c4a3a20d51198b', 'The computer\'s ROM (Platinum, enhanced)'),
+        ('apple2e-character.rom', 4096, 'b2b5d87f52693817fc747df087a4aa1ddcdb1f10', 'Its characters (342-0265-A)'),
+        ('AppleIIe_DiskII.rom', 256, 'd4181c9f046aafc3fb326b381baac809d9e38d16', 'The Disk II\'s')]),
+    ('ColecoVision', 'coleco', 'The ColecoVision is part of the firmware, so there is no plugin for it.', [
+        ('coleco.rom', 8192, '45bedc4cbdeac66c7df59e9e599195c778d86a92', 'The console\'s BIOS')]),
+    ('Commodore 64', 'c64', 'MAME\'s <code>c64.zip</code> in the same folder works in place of the three files.', [
+        ('basic.901226-01.bin', 8192, '79015323128650c742a3694c9429aa91f355905e', 'BASIC'),
+        ('kernal.901227-03.bin', 8192, '1d503e56df85a62fee696e7618dc5b4e781df1bb', 'The KERNAL, revision 3'),
+        ('characters.901225-01.bin', 4096, 'adc7c31e18c7c7413d54802ef2f4193da14711aa', 'The characters')]),
+    ('Intellivision', 'intv', '', [
+        ('exec.bin', 8192, '5a65b922b562cb1f57dab51b73151283f0e20c7a', 'The Executive ROM'),
+        ('grom.bin', 2048, 'f9608bb4ad1cfe3640d02844c7ad8e0bcd974917', 'The graphics ROM'),
+        ('ivoice.bin', 2048, '618563e512ff5665183664f52270fa9606c9d289', 'Optional: Intellivoice speech')]),
+    ('MSX and MSX2', 'msx', 'MSX is part of the firmware, so there is no plugin for it. Cartridges run without these files, with the free C-BIOS that is built in. <code>.bas</code> programs need the ROMs of their machine.', [
+        ('msxbios.rom', 32768, '302afb5d8be26c758309ca3df611ae69cced2821', 'An MSX1\'s BIOS and BASIC (Canon V-20 and others)'),
+        ('msx2.rom', 32768, '6103b39f1e38d1aa2d84b1c3219c44f1abb5436e', 'An MSX2\'s BIOS and BASIC (Philips NMS 8250)'),
+        ('msx2ext.rom', 16384, '5c1f9c7fb655e43d38e5dd1fcc6b942b2ff68b02', 'The same MSX2\'s extension ROM'),
+        ('nextor.rom', 131072, 'd03ea188cb0d6cfcb07a02fcc8ec01896a3a7fb7', 'Optional, for disks: Nextor 2.1.4 for the Sunrise IDE')]),
+    ('TI-99/4A', 'ti99', '', [
+        ('994arom.bin', 8192, '6541705116598ab462ea9403c00656d6353ceb85', 'The console\'s ROM'),
+        ('994agrom.bin', 24576, '0c5eaad0093ed89e9562a2c0ee6a370bdc9df439', 'The console\'s GROMs'),
+        ('spchrom.bin', 32768, '382292295c00dff348d7e17c5ce4da12a1d87763', 'Optional: the speech synthesizer\'s')]),
+    ('Vectrex', 'vectrex', '', [
+        ('vectrex.rom', 8192, '77a220d5d98846b606dff608f7b5d00183ec3bab', 'The console\'s ROM (284001-1)')]),
+]
+# Each folder's readme.txt in the zip: for the menu's text viewer too, so no line is longer than 40.
+def romread(n, k, t, fs):
+    w = lambda x, pad='': '\n'.join(textwrap.wrap(re.sub('<[^>]+>', '', html.unescape(x)), 39, initial_indent=pad, subsequent_indent=pad, break_on_hyphens=False)) + '\n'
+    if k == 'msx':
+        say = 'You can put your own MSX system ROMs in this folder.'
+    else:
+        say = 'Put your own %s ROM%s in this folder.' % (n, '' if len(fs) == 1 else 's')
+    x = n + ' system ROMs\n\n' + w(say + (' It is not included.' if len(fs) == 1 else ' They are not included.')) + '\n'
+    if t:
+        x += w(t) + '\n'
+    for f, size, sha, what in fs:
+        x += f + '\n' + w(what, '  ') + '  %s bytes. SHA-1:\n%s\n\n' % (format(size, ','), sha)
+    return (x + w('The names must be as above. Upper and lower case do not matter. The SHA-1 is of the file this was tested with: another version may work too, if it has the same size.')
+            + '\n' + w('Games do not go here: put them in any other folder of the nabu folder, for example nabu/%s%s.' % (k, ', or nabu/msx2 for MSX2 games' if k == 'msx' else ''))).replace('\n', '\r\n').encode('ascii')
+
+# All of it in one zip, laid out as the SD card: extract it onto the card. The same files give the same zip, whatever the day.
+ZIP = 'NABU-RP-sdcard.zip'
+ROOT = os.path.normpath(os.path.join(NAPP, '..'))
+zips = [('nabu/update.nap', os.path.join(out, 'update.nap'))]
+zips += [('nabu/plugins/' + a['file'], os.path.join(plug, a['file'])) for a in all_]
+zips += [('nabu/screensavers/' + n, os.path.join(sav, n)) for n in (savers(ssrc) if nsav else [])]
+zips += [('NABU-RP licences/' + to, os.path.join(*at)) for to, at in (
+    ('NABU-RP and picoZ80 - NOTICE.txt', (ROOT, 'NOTICE')), ('NABU-RP and picoZ80 - GPL.txt', (ROOT, 'LICENSE-SOFTWARE.txt')),
+    ('BearSSL (update.nap).txt', (NAPP, 'bearssl', 'LICENSE.txt')), ('Doom.txt', (NAPP, 'doom', 'doom', 'COPYING')),
+    ('Galaga.txt', (NAPP, 'galaga', 'galaga', 'LICENSE')), ('Vectrex (Parrot Cart).txt', (NAPP, 'vectrex', 'LICENSE.parrot-vectrex')),
+    ('DigiRain.txt', (sav, 'DigiRain-LICENSE.txt'))) if os.path.exists(os.path.join(*at))]
+ztext = '''NABU-RP: the plugins and screensavers for the SD card of a picoZ80 in a NABU PC
+%s
+
+Copy the nabu folder onto the SD card. If there is a nabu folder already, let the
+computer merge the two: your games, settings and other files stay. Files of the
+same name are replaced, so a plugin that is newer on your card goes back to the
+version here.
+
+The board needs the NABU-RP firmware: see "Install" on the website.
+
+  nabu/update.nap      updates all of this over WiFi or the network adapter
+  nabu/plugins         %d plugins; the menu opens their files by itself
+  nabu/screensavers    %d screensavers; choose one in the boot menu's Settings
+
+No games and no system ROMs are included. The folders in nabu/plugins are for your
+own system ROMs: the readme.txt in each has their names, sizes and hashes, as
+roms.html on the website does. Source code and credits:
+%s
+The "NABU-RP licences" folder is for reading: the board does not use it.
+''' % (REPO.replace('https://github.com/gtampdotcom/', 'https://gtampdotcom.github.io/') + '/', len(all_), nsav, REPO)
+with zipfile.ZipFile(os.path.join(out, ZIP), 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+    for to, data in [('NABU-RP readme.txt', ztext.replace('\n', '\r\n').encode())] + [(to, open(p, 'rb').read()) for to, p in zips] + [('nabu/plugins/%s/readme.txt' % k, romread(n, k, t, fs)) for n, k, t, fs in ROMS]:
+        i = zipfile.ZipInfo(to, (2026, 1, 1, 0, 0, 0))
+        i.external_attr, i.create_system = 0o644 << 16, 3
+        z.writestr(i, data, zipfile.ZIP_DEFLATED, 9)
+zsize = os.path.getsize(os.path.join(out, ZIP)) / 1048576
+ztip = 'all %d plugins, %d screensavers and update.nap' % (len(all_), nsav)
+print('%s: %s, %.1f MB' % (ZIP, ztip, zsize))
+
+saversec = '' if not nsav else '''<section class="wrap" id="screensavers">
+<h2>Screensavers</h2>
+<p>The boot menu starts one when nothing is pressed for a while. Get them with update.nap (<b>Show the screensavers</b>), or put them in
+<code>nabu/screensavers</code> on the SD card, then choose one in the menu's Settings.</p>
+<ul class="savers">
+%s</ul>
+<p class="small">Digital rain is copyright 2023 Erik E. Johnson: <a href="screensavers/DigiRain-LICENSE.txt">its licence</a>,
+<a href="%s/savers/digirain">its source with our changes</a>, and <a href="https://github.com/eej/nabudigirain">the original</a>.</p>
+</section>
+''' % (scards, SRC)
+
+all_.sort(key=lambda a: a['name'].lower())
+for a in all_:
+    shot = os.path.join(NAPP, a['id'], 'screen.png')
+    pic = ''
+    if os.path.exists(shot):
+        shutil.copyfile(shot, os.path.join(out, 'img', a['id'] + '.png'))
+        pic = '''<figure class="crt"><img src="../../img/%s.png" width="480" height="400" alt="The help and settings screen of %s, with its controls">
+<figcaption>Its menu on the NABU: press TV/NABU while it runs</figcaption></figure>''' % (a['id'], E(a['name']))
+    facts = ''.join('<div><dt>%s</dt><dd>%s</dd></div>' % (t, E(a[k])) for k, t in (('opens', 'Opens'), ('needs', 'Needs'), ('roms', 'System ROMs')) if a.get(k))
+    write(os.path.join(plug, a['id'], 'index.html'), page(a['name'] + ' for the NABU', '''<main class="wrap">
+<p class="back"><a href="../../index.html#plugins">All plugins</a></p>
+<section class="top">
+<div>
+<div class="title">%s<h1>%s</h1></div>
+<p class="lead">%s</p>
+<p>%s</p>
+<p class="buttons"><a class="button" href="../%s" download>Download %s</a><a class="button second" href="%s/%s">Source code</a></p>
+<p class="small">Version %s, %d KB. Put it in <code>nabu/plugins</code> on the SD card.</p>
+</div>
+%s
+</section>
+<dl class="facts">%s</dl>%s
+</main>''' % (icon(a), E(a['name']), E(a['short']), E(a.get('more', '')), a['file'], a['file'], SRC, a['id'], E(a['ver']), a['size'], pic, facts,
+               '<p><a href="../../roms.html#%s">Its ROMs: names, hashes and where they go</a></p>' % a['id'] if a['id'] in ('apple2e', 'c64', 'intv', 'ti99', 'vectrex') else ''), '../../', 'Plugins'))
+
+FW = 'NabuZ80_0x10020000.bin'
+top = os.path.normpath(os.path.join(NAPP, '..', '..', '..', '..'))
+fw = os.path.join(top, 'firmware', FW)
+ver = open(os.path.join(NAPP, '..', 'src', 'model', 'NabuZ80', 'version.txt')).read().strip()
+fwtext = '<a href="%s#building">how to build and install it</a>.' % REPO
+if os.path.exists(fw) and float(ver) >= 0.309:
+    b = open(fw, 'rb').read()
+    os.makedirs(os.path.join(out, 'firmware'), exist_ok=True)
+    open(os.path.join(out, 'firmware', FW), 'wb').write(b)
+    write(os.path.join(out, 'firmware', 'SHA256SUMS'), '%s  %s\n' % (hashlib.sha256(b).hexdigest(), FW))
+    fwtext = ('<a href="firmware/%s" download>download version %s</a> (%d KB).' % (FW, ver, len(b) // 1024))
+    CFG = 'config_NABU-Menu_NABU-PC.json'
+    shutil.copyfile(os.path.join(NAPP, '..', 'esp32', 'config', CFG), os.path.join(out, 'firmware', CFG))
+    write(os.path.join(out, 'firmware', 'index.html'), page('Installing the NABU-RP firmware', '''<main class="wrap guide">
+<p class="back"><a href="../index.html#install">Back to Install</a></p>
+<h1>Installing the firmware</h1>
+<p class="lead">For a picoZ80 board in a NABU PC. You need a PC and the board's USB cable, and use the board's own web page. WiFi is not needed.</p>
+<h2>1. Update the board the author's way</h2>
+<p>New picoZ80 boards come with ESP32 firmware that works over USB only. Windows 11 no longer connects to the older versions of it, so first follow the author's own instructions:</p>
+<ul>
+<li><a href="https://eaw.app/picoz80-usermanual/#esp32-update-package">ESP32 update package, in the picoZ80 User Manual</a></li>
+<li>The package itself, version 4.24: <a href="https://eaw.app/Downloads/tzpuPico/tzpuPico_esp32_update_v4.24.zip">zip</a> and <a href="https://eaw.app/Downloads/tzpuPico/tzpuPico_ESP32_update_Windows_guide_v4.24.pdf">Windows guide (PDF)</a></li>
+</ul>
+<p>You need version 4.24 or later. Go on when the board's web page opens on your PC at <code>http://192.168.7.1</code>.</p>
+<h2>2. Send the NABU-RP firmware</h2>
+<p class="buttons"><a class="button" href="%s" download>Download version %s</a></p>
+<ol>
+<li>Keep a copy of the SD card, with its <code>config.json</code>.</li>
+<li>On the board's web page, choose <b>Firmware &gt; RP2350</b>.</li>
+<li>Choose <code>%s</code> and partition 1. Leave all the tick boxes empty.</li>
+<li>Send it. It takes a few minutes: leave the NABU on and the cable in until it is done.</li>
+</ol>
+<p>For a later version of NABU-RP, this is the only step.</p>
+<h2>3. Set it up for the NABU</h2>
+<p>This is needed once. It uses the board's own configuration editor.</p>
+<ol>
+<li>Choose <b>Config &gt; Editor</b>. It opens <code>config.json</code>.</li>
+<li><b>If you have not changed the board's network settings:</b> <button type="button" class="copy" data-part="all">Copy the NABU configuration</button>, then select everything in the editor and paste over it.</li>
+<li><b>If you have, for WiFi for example:</b> <button type="button" class="copy" data-part="rp2350">Copy it without the network part</button>, then select from the top of the file down to just before the line that starts with <code>"esp32":</code> and paste over that. Your network settings are in what is left. If there is no such line, use the first button and write your WiFi details in its <code>"wifi"</code> part before you save.</li>
+<li>Press <b>Save</b>. The editor keeps the old file on the card as <code>config.json;1</code>, or the next free number.</li>
+<li>Choose <b>Actions &gt; Reload RP2350 Config</b>. The NABU restarts with the NABU-RP menu.</li>
+</ol>
+<p class="small" id="copied" role="status"></p>
+<p class="small">The configuration as a file: <a href="%s" download>%s</a>.</p>
+<h2>4. Get the plugins</h2>
+<p><b>On the SD card:</b> <a href="../NABU-RP-sdcard.zip" download>download everything in one zip</a> and extract it onto the card, in your PC's card reader.</p>
+<p><b>Over USB:</b> download the plugins you want from <a href="../index.html#plugins">this website</a> and upload them to <code>nabu/plugins</code> with the File Manager.</p>
+<p><b>With WiFi:</b> <code>update.nap</code> gets them all from the NABU. WiFi is optional. It needs the author's "WiFi + USB" firmware, which is in the same update package. On some boards that is all it takes; others may not have the WiFi antenna parts fitted. The board is not radio certified, so read <a href="https://eaw.app/picoz80/#networking">the author's notes on networking</a> first.</p>
+<p>Some plugins need ROMs of the real machine, which are not included: <a href="../roms.html">which ones, and where they go</a>.</p>
+<h2 id="sdcard">What the SD card needs</h2>
+<p>The card must be FAT32. Cards up to 32 GB are the safest choice. For the NABU, only these matter:</p>
+<table>
+<tr><th><code>config.json</code></th><td>Required. The board's configuration.</td></tr>
+<tr><th><code>webfs</code></th><td>Required. The board's web page. Leave the one that came with the board.</td></tr>
+<tr><th><code>tmp</code></th><td>Required, for updates. The board makes it by itself if it is missing.</td></tr>
+<tr><th><code>nabu</code></th><td>For NABU-RP: your programs and games, <code>update.nap</code>, and the <code>plugins</code> and <code>screensavers</code> folders.</td></tr>
+</table>
+<p>The other files that came on the card are not needed for the NABU:</p>
+<table>
+<tr><th><code>config</code></th><td>The files behind the board's Persona page. Without them that page cannot change the persona.</td></tr>
+<tr><th><code>recovery</code></th><td>A spare copy of the web page's files, as old as the card. The board can put it back if <code>webfs</code> is damaged.</td></tr>
+<tr><th><code>roms</code>, <code>dsk</code>, <code>qd</code>, <code>ram</code></th><td>ROMs and disks for the other computers the picoZ80 can work in.</td></tr>
+<tr><th><code>*_version.txt</code></th><td>Only version numbers for the web page to show.</td></tr>
+</table>
+<p>Keep a copy of the whole card before you take anything away.</p>
+<p class="small">To check the download: <a href="SHA256SUMS">its SHA-256</a>.</p>
+</main>
+<script>
+(function () {
+  var say = document.getElementById('copied'), text = fetch('CONFIG').then(function (r) { if (!r.ok) throw 0; return r.text(); });
+  text.catch(function () {});
+  document.querySelectorAll('.copy').forEach(function (b) {
+    b.onclick = function () {
+      text.then(function (t) {
+        if (b.dataset.part === 'rp2350') t = t.slice(0, t.search(/"esp32"\\s*:/));
+        return navigator.clipboard.writeText(t);
+      }).then(function () { say.textContent = 'Copied. Paste it in the editor with Ctrl+V.'; b.textContent = 'Copied'; },
+              function () { say.textContent = 'That did not work in this browser. Open the file below and copy from it.'; });
+    };
+  });
+})();
+</script>'''.replace('CONFIG', CFG) % (FW, ver, FW, CFG, CFG), '../', 'Install'))
+
+tree = 'nabu\n  plugins\n' + ''.join('    %s\n%s' % (k, ''.join('      %s\n' % f[0] for f in fs)) for _, k, _, fs in sorted(ROMS, key=lambda r: r[1]))
+write(os.path.join(out, 'roms.html'), page('System ROMs for NABU-RP', '''<main class="wrap guide">
+<p><a href="index.html#install">Back to Install</a></p>
+<h1>System ROMs</h1>
+<p class="lead">Seven machines use ROMs from the real thing. They are not included: use your own. Everything else runs without any.</p>
+<h2>Where they go</h2>
+<p>Each machine has its own folder in <code>nabu/plugins</code> on the SD card. <a href="NABU-RP-sdcard.zip" download>The zip for the SD card</a> has these folders, with a <code>readme.txt</code> in each. Without it, make the ones you need. Upper and lower case do not matter.</p>
+<pre>%s</pre>
+<p>You only need the folders of the machines you use. The older places still work: the <code>nabu</code> folder or the top of the card, and for the C64 and the TI-99/4A also next to the games.</p>
+<p class="small">The <code>coleco</code> and <code>msx</code> folders need firmware 0.313 or later. The <code>c64</code>, <code>ti99</code> and <code>vectrex</code> folders need version 0.5 or later of those plugins.</p>
+<h2>Names, sizes and hashes</h2>
+<p>These are the files NABU-RP was tested with, in the MAME emulator. The names must be as they are here. A file with another hash may work too, if it has the right size: it can be another version of the same ROM.</p>
+%s<h2>Check your files</h2>
+<p>On Windows, in PowerShell, this shows the SHA-1 of every file in a folder:</p>
+<pre>Get-FileHash -Algorithm SHA1 *.* | Format-List Path, Hash</pre>
+<p>On Linux use <code>sha1sum *</code>, and on a Mac <code>shasum *</code>.</p>
+<h2>Arcade games</h2>
+<p>Galaga and Gauntlet are whole games, not system ROMs. Put MAME's <code>galaga.zip</code> or <code>gauntlet.zip</code> with your games, for example in <code>nabu/arcade</code>, and start it from the menu.</p>
+</main>''' % (tree, ''.join('<h3 id="%s">%s: <code>nabu/plugins/%s</code></h3>\n%s<div class="wide"><table class="roms">\n<tr><th>File</th><th>Bytes</th><th>What it is</th><th>SHA-1</th></tr>\n%s</table></div>\n' % (
+    k, E(n), k, '<p>%s</p>\n' % t if t else '', ''.join('<tr><td><code>%s</code></td><td>%s</td><td>%s</td><td><code>%s</code></td></tr>\n' % (f, format(b, ','), E(w), h) for f, b, h, w in fs)) for n, k, t, fs in ROMS)), '', 'Install'))
+
+cards = ''.join('''<li data-type="%s" data-text="%s"><a href="plugins/%s/index.html">%s<h3>%s</h3><p>%s</p><p class="meta"><span class="t-%s">%s</span><span>%s</span></p></a></li>
+''' % (a['type'], E((a['name'] + ' ' + a['short'] + ' ' + a['id'] + ' ' + a.get('opens', '')).lower()), a['id'], icon(a), E(a['name']), E(a['short']),
+       a['type'].lower(), a['type'], E(a['ver'])) for a in all_)
+count = {t: sum(a['type'] == t for a in all_) for t in TYPES}
+chips = '<button type="button" aria-pressed="true" data-type="">All <i>%d</i></button>' % len(all_) + ''.join(
+    '<button type="button" aria-pressed="false" data-type="%s">%s <i>%d</i></button>' % (t, t, count[t]) for t in TYPES if count[t])
+write(os.path.join(out, 'index.html'), page('NABU-RP: plugins for the NABU PC', '''<main>
+<section class="hero"><div class="wrap top">
+<div>
+<h1>The <a href="https://eaw.app/picoz80/">picoZ80</a> with NABU-RP firmware adds SD and RAM expansion to NABU PC but it can also do so much more.</h1>
+<p class="lead">Emulators, games and tools for a NABU PC with a picoZ80 board. They use the NABU's own screen, keyboard, joysticks and sound chip.</p>
+<p class="small">NABU-RP has a triple meaning: RP2350, roleplay (it pretends to be other systems) and the best one, it makes the word (na)BURP!</p>
+<p class="buttons"><a class="button" href="#plugins">See the plugins</a><a class="button second" href="NABU-RP-sdcard.zip" download>Download them all</a></p>
+</div>
+%s
+</div></section>
+<section class="wrap" id="plugins">
+<h2>Plugins</h2>
+<div class="find" hidden><div class="chips" role="group" aria-label="Type">%s</div>
+<label>Search <input type="search" id="q" autocomplete="off"></label></div>
+<p class="small" id="none" role="status"></p>
+<ul class="cards">
+%s</ul>
+</section>
+%s<section class="band" id="install"><div class="wrap">
+<h2>Install</h2>
+<ol class="steps">
+<li><h3>Put NABU-RP on the board</h3><p>Over USB, from your PC: <a href="firmware/index.html">how to install it</a>. Then put <a href="update.nap" download>update.nap</a> in the SD card's <code>nabu</code> folder.</p></li>
+<li><h3>Run update.nap on the NABU</h3><p>If the picoZ80 is on your WiFi, choose update.nap in the boot menu. It lists the plugins here and what is on your card.</p></li>
+<li><h3>Get them all</h3><p>Choose "Get all new and updated". Run it again whenever you want the latest.</p></li>
+</ol>
+<p>No WiFi, or rather do it by hand? <a href="NABU-RP-sdcard.zip" download>Download everything in one zip</a> (%.1f MB) and extract it onto the SD card. It has %s, in their folders, and a folder for each machine's system ROMs. Or take one plugin from its page and put it in <code>nabu/plugins</code>. The boot menu then opens that plugin's files by itself.</p>
+<p>Some machines need their own ROMs, which are not included: <a href="roms.html">which ones, and where they go</a>.</p>
+<p>The plugins need the NABU-RP firmware: %s</p>
+</div></section>
+<section class="wrap" id="make">
+<h2>Make your own</h2>
+<p>A <code>.nap</code> is a program for the board's own processor, an ARM Cortex-M33. It can use the NABU's VDP, PSG,
+keyboard and joysticks. It also has one of the RP2350B's two cores to itself, and the SD card and WiFi through the ESP32. The kit and its examples are in C, but any language that compiles for that processor can make one.</p>
+<p class="buttons"><a class="button" href="%s/README.md">Read the guide</a><a class="button second" href="%s/hello/hello.c">See the smallest one</a></p>
+</section>
+</main>
+<script>
+(function () {
+  var type = '', q = document.getElementById('q'), none = document.getElementById('none');
+  var chips = document.querySelectorAll('.chips button'), cards = document.querySelectorAll('.cards li');
+  document.querySelector('.find').hidden = false;
+  function show() {
+    var words = q.value.toLowerCase().split(/\\s+/), n = 0;
+    cards.forEach(function (c) {
+      var on = (!type || c.dataset.type === type) && words.every(function (w) { return c.dataset.text.indexOf(w) >= 0; });
+      c.hidden = !on;
+      n += on;
+    });
+    none.textContent = n ? '' : 'No plugin matches that.';
+  }
+  chips.forEach(function (b) {
+    b.onclick = function () {
+      type = b.dataset.type;
+      chips.forEach(function (o) { o.setAttribute('aria-pressed', o === b); });
+      show();
+    };
+  });
+  q.oninput = show;
+})();
+</script>''' % ('''<figure class="crt"><img src="img/update.png" width="480" height="400" alt="update.nap on the NABU, with a list of plugins">
+<figcaption>update.nap gets them over WiFi</figcaption></figure>''' if os.path.exists(hero) else '', chips, cards, saversec, zsize, ztip, fwtext,
+               SRC.replace('/tree/', '/blob/'), SRC.replace('/tree/', '/blob/')), ''))
+print('%d plugins in %s' % (len(lines), plug))
+print('%d screensavers in %s' % (nsav, sav))

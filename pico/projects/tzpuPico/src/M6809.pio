@@ -1,0 +1,298 @@
+;/////////////////////////////////////////////////////////////////////////////////////////////////////////
+;//
+;// Name:            M6809.pio
+;// Created:         Oct 2026
+;// Author(s):       Philip Smart
+;// Description:     Low level MC6809E / HD63C09E bus engine for the pico6809 (PICO6809 v2.3 board).
+;//                  The M6809.c core is a bus-cycle generator: every cycle the real chip performs is one
+;//                  32-bit descriptor (M6809.h). The target bus layer (M6809CPU_bus.inl) turns each into
+;//                  one FIFO word for m6809_addr, and these programs make EVERY timing decision from the
+;//                  host's E and Q edges - C only supplies descriptors and consumes captured bytes
+;//                  (docs/PICO6809_DESIGN.md 4.3, the pico6502's PIPELINE_REDESIGN lesson).
+;//
+;//                  Timing claims in the comments are in RP2350 system-clock cycles ("cyc") and were
+;//                  measured on the cycle-accurate PIO emulator (sim/pio6809, sim/pioemu) - see the
+;//                  table in sim/pio6809/README.md. "pad" = the RP2350 GPIO pad; "socket" = the CPU
+;//                  socket pin, i.e. the far side of the board's buffers/series resistors.
+;//
+;// Credits:
+;// Copyright:       (c) 2019-2026 Philip Smart <philip.smart@net2net.org>
+;//
+;// History:         Oct 2026 v1.0 - Initial write: phase 5 of the pico6809 plan.
+;//
+;/////////////////////////////////////////////////////////////////////////////////////////////////////////
+;// This source file is free software: you can redistribute it and/or modify
+;// it under the terms of the GNU General Public License as published
+;// by the Free Software Foundation, either version 3 of the License, or
+;// (at your option) any later version.
+;//
+;// This source file is distributed in the hope that it will be useful,
+;// but WITHOUT ANY WARRANTY; without even the implied warranty of
+;// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+;// GNU General Public License for more details.
+;//
+;// You should have received a copy of the GNU General Public License
+;// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+;/////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+.pio_version 1                             ; RP2350
+
+; Pin map (include/M6809pins.h; PICO6809 v2.3, design doc 1.1). Repeated here because pioasm cannot
+; include a C header; M6809CPU_bus.inl static-asserts that the two agree.
+.define PUBLIC M6809_PIO_PIN_A0            0     ; A0-A15 = GPIO0-15, out (U9/U10 '244, ~EN gated, 22R)
+.define PUBLIC M6809_PIO_PIN_D0            16    ; D0-D7  = GPIO16-23 (U8 '245, DIR=/(R/W), /CE=/(E.EN))
+.define PUBLIC M6809_PIO_PIN_RW            24    ; status group GPIO24-29: R/W BA BS LIC AVMA BUSY
+.define PUBLIC M6809_PIO_PIN_BA            25
+.define PUBLIC M6809_PIO_PIN_BS            26
+.define PUBLIC M6809_PIO_PIN_LIC           27    ; 6809 mode: EXTAL return (input)
+.define PUBLIC M6809_PIO_PIN_AVMA          28    ; 6809 mode: MRDY (input)
+.define PUBLIC M6809_PIO_PIN_BUSY          29    ; 6809 mode: DMA/BREQ (input)
+.define PUBLIC M6809_PIO_PIN_Q             30    ; 6809E: in (22R return).  6809: out (U16 half b)
+.define PUBLIC M6809_PIO_PIN_E             31    ; 6809E: in (1K return).   6809: out (U16 half b)
+.define PUBLIC M6809_PIO_PIN_nNMI          36    ; PIO1 (GPIO base 16) only
+
+; FIFO word for m6809_addr (shift right, autopull 32). It IS the pin image of GPIO0-29, so the drive is
+; one `out pins, 30`:
+;   bits  0-15  A0-A15
+;   bits 16-23  zero (GPIO16-23 are owned by PIO2's data SM: PIO0's writes to them never reach the pads)
+;   bit  24     R/W   (1 = read)
+;   bit  25     BA
+;   bit  26     BS
+;   bit  27     LIC
+;   bit  28     AVMA  - zero; the pin is the side-set, which beats `out` on the same pin
+;   bit  29     BUSY
+;   bit  30     K     - capture: strobe the read latch for this cycle (READ/FETCH/OPERAND/VECTOR)
+;   bit  31     M     - mark: set PIO0 irq 6 when this word is DRIVEN (phase 6: the line sample after a
+;                       LIC cycle is taken at that moment - M6809CPU_bus.inl, "POSTLIC")
+.define PUBLIC M6809_PIO_WORD_K_BIT        30
+.define PUBLIC M6809_PIO_WORD_M_BIT        31
+
+; IRQ flags.
+;  PIO0 4 - addr -> latch: "this cycle is a capture cycle" (set in quarter 1, consumed by the latch).
+;  PIO0 5 - addr -> C:     "idle": a late-dummy was driven with nothing queued (M6809CPU_busFlush, and the
+;                          dummy absorption after a read).
+;  PIO0 6 - addr -> C:     "marked word driven" (bit 31): the cycle the core samples the lines after.
+;  PIO1 0 - nmi  -> C:     a falling edge on /NMI was seen (M6809CPU_busLines folds it in once).
+.define PUBLIC M6809_PIO_IRQ_CAPTURE       4
+.define PUBLIC M6809_PIO_IRQ_IDLE          5
+.define PUBLIC M6809_PIO_IRQ_MARK          6
+.define PUBLIC M6809_PIO_IRQ_NMI           0
+
+;=========================================================================================================
+; ADDRESS / STATUS ENGINE. PIO0 SM0 (GPIO base 0: sees A, D, status, Q=30 and E=31).
+;   out pins  = GPIO0-29 (count 30)        set pins  = GPIO24 (R/W, count 1)
+;   side-set  = GPIO28 (AVMA, 1 bit, opt)  jmp pin   = GPIO28 (AVMA read back: the strict-mode state)
+;   ISR       = the LATE-DUMMY pin image, loaded by C ($FFFF, R/W high, BA/BS of the current run state,
+;               LIC/BUSY low). The SM never shifts into ISR, so it is a constant register.
+;   OSR       = the descriptor stream (autopull 32, TX FIFO joined: 8 words).
+;
+; One pass per E cycle:
+;  1. Lockout + cycle boundary: Q rise, E rise, Q fall, E fall - in that order. A glitch on one line can
+;     pass at most one wait; a spurious cycle needs glitches on both lines in quadrature order. Our own
+;     switching happens in quarter 1 (address drive, while this SM waits for Q rise) and at E rise (the
+;     '245 opening on a write, while it waits for Q fall), so neither can fake the E fall. (The 6512
+;     Master's pin-37 glitches, Oct 2026, are why this costs two instructions.)
+;  2. [T1] after the E fall is seen, `set pins, 1` raises R/W: the end of any write envelope. The data SM
+;     is slaved to R/W, so this pulse is what separates two consecutive writes. HOLD: R/W and the address
+;     change no earlier than E fall + M6809_BUS_HOLD_NS (tAH 20ns + margin); C computes T1 per sysclk.
+;  3. The WINDOW: a first poll of the FIFO (`jmp !osre`), then a counted 2-cycle poll loop (X = N, patched
+;     into `set x` by C from sysclk and the window). A word in the OSR by the last poll is driven; the
+;     latest drive lands at M6809_BUS_CLOSE_NS after the E fall at the socket (tAQ before the fastest Q
+;     rise the host can produce). With E pad fall = cycle f: R/W pulse on the pad at f+4+T1, a word queued
+;     before the fall on the pad at f+6+T1, the late-dummy on the pad at f+9+T1+2N (measured).
+;  4. Nothing queued: the LATE-DUMMY - `mov pins, isr` puts $FFFF, R/W high, AVMA low on the bus. The
+;     host sees a VMA-false cycle, exactly what the real chip produces dozens of times per instruction.
+;     It is the only thing this SM can drive without a descriptor, so a late or idle cycle can never show
+;     any address but $FFFF (the Dragon's SAM toggles $FFC0-$FFDF on ANY access).
+;  5. After a drive: if the NEXT word is already in the OSR, AVMA goes high first (side-set on a jmp:
+;     tAQ is the tight margin) - announcing cycle n+1 during cycle n; then K strobes the latch (irq 4)
+;     and M flags the drive to C (irq 6). AVMA can only be high when the next word is queued (it may
+;     precede a DUMMY: the next word's kind is not visible before it is consumed).
+;
+; AVMA modes (patched by C at load):
+;   RELAXED (default; the Dragon ignores AVMA): the window polls the FIFO; AVMA may be low before a valid
+;           cycle whose word arrived after the announce point (false-low).
+;   STRICT  (hosts that arbitrate on AVMA): the first poll becomes `jmp pin` (AVMA read back =
+;           "announced") and the loop's poll a nop, so a cycle that was not announced is ALWAYS a
+;           late-dummy: AVMA is never false-low. Costs a late-dummy after nearly every read (README).
+;=========================================================================================================
+.program m6809_addr
+.side_set 1 opt
+.wrap_target
+public addr_top:
+    wait 1 gpio M6809_PIO_PIN_Q           ; lockout: Q rise (quarter 1 ends)
+    wait 1 gpio M6809_PIO_PIN_E           ; E rise
+    wait 0 gpio M6809_PIO_PIN_Q           ; Q fall
+public addr_fall:
+    wait 0 gpio M6809_PIO_PIN_E   [0]     ; E FALL = the cycle boundary. [T1] patched (hold).
+    set pins, 1                           ; R/W high: ends a write envelope (pad at E pad fall + 4+T1 cyc)
+public addr_rung0:
+    jmp !osre, addr_have                  ; first poll         STRICT: jmp pin, addr_have
+    set x, 0                              ; N (patched)
+addr_poll:
+    jmp !osre, addr_have                  ; poll every 2 cyc   STRICT: nop
+    jmp x--, addr_poll                    ; N+1 polls
+public addr_late:
+    mov pins, isr                 side 0  ; LATE-DUMMY: $FFFF, R/W high, AVMA low
+    jmp !osre, addr_late_ann              ; a word arrived meanwhile: announce it for the next cycle
+    irq set M6809_PIO_IRQ_IDLE            ; idle with nothing queued: every earlier cycle has ended
+    jmp addr_top
+addr_late_ann:
+    jmp addr_top                  side 1  ; AVMA high: cycle n+1 is queued
+addr_ahead:
+    jmp addr_irqs                 side 1  ; AVMA high first (tAQ), then the flags
+public addr_have:
+    out pins, 30                  side 0  ; DRIVE A0-15 + R/W BA BS LIC BUSY, AVMA low (pad +1 cyc)
+    out x, 1                              ; K (bit 30)  (X is free until the next window's `set x`)
+    out y, 1                              ; M (bit 31)
+    jmp !osre, addr_ahead                 ; next word already queued? -> announce it
+addr_irqs:
+    jmp !x, addr_nok
+    irq set M6809_PIO_IRQ_CAPTURE         ; capture cycle: arm the latch (we are in quarter 1)
+addr_nok:
+    jmp !y, addr_top
+    irq set M6809_PIO_IRQ_MARK            ; marked: this word is on the pads now
+.wrap
+
+;=========================================================================================================
+; READ LATCH. PIO0 SM1. in pins base 0 (all 32: A0-15, D0-7, status, Q, E), jmp pin = GPIO31 (E),
+; RX FIFO joined (8). One word per capture cycle, pushed at the E fall; C pops it as the read's data
+; (bits 16-23) and checks bits 0-15 against the address it asked for. Two variants, one loaded:
+;
+; m6809_latch (DEFAULT) - PRE-FALL sample, "one pass back". A 3-cycle loop samples into X and carries the
+;   previous X into the ISR; when `jmp pin` first sees E low the ISR holds the pads 2..4 cyc BEFORE the
+;   GPIO31 pad fall (6.7..13.3ns at 300MHz; data and E share the 2-cyc synchroniser, so it cancels).
+;   That is still well inside the host's tDSR (40..80ns), and it does not depend on the race between the
+;   1K E return (socket E -> GPIO31, ~2-6ns) and the '245 closing (E -> /CE gate + disable, ~7-14ns):
+;   sampling AT the fall lost that race at the bench's latch-worst board corner (reads of $00).
+; m6809_latch_fall - the sample at the detected fall (pads 0..1 cyc before the GPIO31 pad fall), for a
+;   host whose data settles only at the very end of E high. Needs E return < '245 close - see README.
+;=========================================================================================================
+.program m6809_latch
+.wrap_target
+public latch_top:
+    wait 1 irq M6809_PIO_IRQ_CAPTURE      ; the address SM drove a capture cycle (auto-clears)
+    wait 1 gpio M6809_PIO_PIN_E           ; that cycle's E rise
+    wait 0 gpio M6809_PIO_PIN_Q           ; lockout to quarter 4: Q fall
+latch_loop:
+    mov isr, x                            ; the sample from one pass back
+    mov x, pins                           ; a fresh sample
+    jmp pin, latch_loop                   ; while E is high
+    push block                            ; the pads 2..4 cyc before the E pad fall
+.wrap
+
+.program m6809_latch_fall
+.wrap_target
+public latchf_top:
+    wait 1 irq M6809_PIO_IRQ_CAPTURE
+    wait 1 gpio M6809_PIO_PIN_E
+    wait 0 gpio M6809_PIO_PIN_Q
+latchf_loop:
+    mov isr, pins                         ; sample
+    jmp pin, latchf_loop                  ; while E is high
+    push block                            ; the pads 0..1 cyc before the E pad fall
+.wrap
+
+;=========================================================================================================
+; WRITE DATA. PIO2 SM0 (GPIO base 16). out pins = GPIO16-23 (count 8), autopull 8, TX FIFO joined (8).
+; SLAVED TO R/W, as the pico6502's proven shape: C pushes the byte BEFORE the descriptor, so each R/W-low
+; envelope consumes exactly one byte, in FIFO order - pairing by construction, no handshake. The address
+; SM raises R/W at every E fall (+hold), so back-to-back writes are separate envelopes.
+;   R/W pad low (address drive)   -> data on the pads +5 cyc (sync 2, wait, out, mov pindirs, pad)
+;   R/W pad high (next cycle)     -> pads released +4 cyc
+; The '245 is closed whenever E is low (/CE = /(E.EN)), and both edges above are in E low, so the
+; direction flip never fights the host; the socket sees the byte from E rise + the '245 enable time.
+;=========================================================================================================
+.program m6809_data
+.wrap_target
+public data_top:
+    wait 0 gpio M6809_PIO_PIN_RW          ; a write cycle was driven
+    out pins, 8                           ; its byte
+    mov pindirs, ~null                    ; drive D0-D7
+public data_release:                      ; (C starts the SM here: it must see R/W high before arming)
+    wait 1 gpio M6809_PIO_PIN_RW          ; next cycle's R/W pulse
+    mov pindirs, null                     ; release
+.wrap
+
+;=========================================================================================================
+; /NMI EDGE CATCHER. PIO1 SM0 (GPIO base 16). The core edge-detects NMI from the levels it samples at
+; instruction boundaries, which can be tens of us apart (slice work, flushes); a pulse shorter than that
+; would be lost. This sets PIO1 irq 0 on every falling edge; M6809CPU_busLines reports NMI active once for
+; it and clears it.
+;=========================================================================================================
+.program m6809_nmi
+.wrap_target
+    wait 1 gpio M6809_PIO_PIN_nNMI
+    wait 0 gpio M6809_PIO_PIN_nNMI
+    irq set M6809_PIO_IRQ_NMI
+.wrap
+
+;=========================================================================================================
+; BUSFLOAT FOLLOWER. PIO1 SM1 (GPIO base 16). While the bus is enabled, GPIO35 (BUSFLOAT, active high)
+; follows BA AND BS as m6809_addr drives them, so the bus floats for exactly the HALT / bus-grant cycles
+; (BA/BS = 11) and the float / un-float lands in quarter 1 of the cycle, right behind the address drive -
+; as on the real 6809E, never in mid-cycle (a floating address mid-cycle could decode as anything,
+; $FFC0-$FFDF included). in pins = GPIO25 (count 2: BA, BS), set pins = GPIO35, Y = 3 preset by C.
+; Reaction: BA/BS pad change -> GPIO35 pad 5..6 cyc (2 sync + the 3-instruction poll loop; measured). C floats the bus
+; outright (power-up, busEnable(false)) by handing GPIO35 back to SIO, driven high.
+;=========================================================================================================
+.program m6809_float
+.wrap_target
+float_top:
+    mov x, pins                           ; BA (bit 0), BS (bit 1)
+    jmp x!=y, float_off
+    set pins, 1                           ; BA BS = 11: float
+    jmp float_top
+float_off:
+    set pins, 0                           ; otherwise drive
+.wrap
+
+;=========================================================================================================
+; 6809-MODE CLOCK (crystal part; JP1 in 6809 mode). PIO2 SM1. set pins = GPIO30 (Q, bit 0), GPIO31 (E,
+; bit 1). The clock divider makes one SM tick = HALF a quarter: E = sysclk / (8 * clkdiv). Quadrature, Q
+; leading E by 90 degrees. MRDY (GPIO28, input in this mode) low holds E high in half-quarter steps.
+; The bus SMs are unchanged: they read the E/Q pads, which carry what this drives.
+;=========================================================================================================
+.program m6809_clock
+.wrap_target
+public clock_top:
+    set pins, 0b01                [1]     ; Q rise            (2 ticks)
+    set pins, 0b11                [1]     ; E rise            (2 ticks)
+    set pins, 0b10                        ; Q fall            (1 tick ...
+    wait 1 gpio M6809_PIO_PIN_AVMA        ; MRDY: stretch E high while low  ... + 1 tick)
+    set pins, 0b00                [1]     ; E fall            (2 ticks)
+.wrap
+
+;=========================================================================================================
+; 6809-MODE CLOCK LOCKED TO THE HOST'S EXTAL (GPIO27 via R85; needs R85 on socket pin 38, design doc
+; 1.2). A real 6809 divides its oscillator by 4: one EXTAL period per quarter. PIO2 SM1, clkdiv 1.
+;=========================================================================================================
+.program m6809_clock_extal
+.wrap_target
+    wait 0 gpio M6809_PIO_PIN_LIC
+    wait 1 gpio M6809_PIO_PIN_LIC
+    set pins, 0b01                        ; Q rise
+    wait 0 gpio M6809_PIO_PIN_LIC
+    wait 1 gpio M6809_PIO_PIN_LIC
+    set pins, 0b11                        ; E rise
+    wait 0 gpio M6809_PIO_PIN_LIC
+    wait 1 gpio M6809_PIO_PIN_LIC
+    set pins, 0b10                        ; Q fall
+    wait 1 gpio M6809_PIO_PIN_AVMA        ; MRDY stretch (whole EXTAL periods)
+    wait 0 gpio M6809_PIO_PIN_LIC
+    wait 1 gpio M6809_PIO_PIN_LIC
+    set pins, 0b00                        ; E fall
+.wrap
+
+;=========================================================================================================
+; BOOT SELF-DETECT. PIO2 SM2, loaded only for M6809CPU_detectClock and removed afterwards. Counts E falls
+; on GPIO31 into X (preset to ~0 by C): edge counting, not period measurement, because the Dragon's SAM
+; changes the E period cycle to cycle. C reads X back with exec `mov isr, x` + `push`.
+;=========================================================================================================
+.program m6809_detect
+.wrap_target
+detect_top:
+    wait 1 gpio M6809_PIO_PIN_E
+    wait 0 gpio M6809_PIO_PIN_E
+    jmp x--, detect_top
+.wrap

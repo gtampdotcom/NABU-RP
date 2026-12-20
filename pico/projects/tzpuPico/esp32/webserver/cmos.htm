@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="">
+    <meta name="author" content="">
+
+    <title>Master CMOS - Pico %SK_PROCESSOR% Admin</title>
+
+    <!-- Bootstrap core CSS -->
+    <link href="css/bootstrap.min.css" rel="stylesheet">
+    <link href="css/jasny-bootstrap.min.css" rel="stylesheet">
+
+    <!-- Add custom CSS here -->
+    <link href="css/sb-admin.css" rel="stylesheet">
+    <link href="css/%SK_DEVICE%.css" rel="stylesheet">
+    <link rel="stylesheet" href="font-awesome/css/font-awesome.css">
+  </head>
+
+  <body>
+
+    <div id="wrapper">
+
+      <!-- Sidebar -->
+      <nav class="navbar navbar-inverse navbar-fixed-top" role="navigation">
+       <div class="nav-centered">
+        <!-- Brand and toggle get grouped for better mobile display -->
+        <div class="navbar-header">
+          <button type="button" class="navbar-toggle" data-toggle="collapse" data-target=".navbar-ex1-collapse">
+            <span class="sr-only">Toggle navigation</span>
+            <span class="icon-bar"></span>
+            <span class="icon-bar"></span>
+            <span class="icon-bar"></span>
+          </button>
+          <a class="navbar-brand" href="index.htm">Pico %SK_PROCESSOR% Dashboard<span class="hdr-fw" data-ver="%SK_FWVERSION%" data-part="%SK_ACTIVEPARTITION%" data-persona="%SK_PERSONA%"></span></a>
+        </div>
+
+        <!-- Collect the nav links, forms, and other content for toggling -->
+        <div class="collapse navbar-collapse navbar-ex1-collapse">
+          <ul class="nav navbar-nav side-nav">
+
+            <li><a href="index.htm"><i style="color: yellow;" class="fa fa-dashboard"></i>&nbsp;&nbsp;Status</a></li>
+            <li>
+              <a href="#configmenu" data-toggle="collapse" aria-expanded="false" class="dropdown-toggle">
+                <i style="color: yellow;" class="fa fa-cogs"></i> Config
+                <span class="caret pull-right"></span>
+              </a>
+              <ul id="configmenu" class="nav collapse">
+                <li><a href="configgui.htm"><i style="color: yellow;" class="fa fa-sliders"></i> GUI</a></li>
+                <li><a href="config.htm?cmd=edit&dir=/&name=config.json&apply=yes"><i style="color: yellow;" class="fa fa-wrench"></i> Editor</a></li>
+              </ul>
+            </li>
+            <li><a href="filemanager.htm"><i style="color: yellow;" class="fa fa-folder"></i>&nbsp;&nbsp;File Manager</a></li>
+
+            <li>
+              <a href="#settings" data-toggle="collapse" aria-expanded="true" class="dropdown-toggle">
+                <i style="color: yellow;" class="fa fa-gear"></i> Settings
+                <span class="caret pull-right"></span>
+              </a>
+
+              <ul id="settings" class="nav collapse in">
+                <li>
+                  <a href="#ota" data-toggle="collapse" aria-expanded="true" class="dropdown-toggle">
+                    <i style="color: yellow;" class="fa fa-refresh"></i> Firmware
+                    <span class="caret pull-right"></span>
+                  </a>
+
+                  <ul id="ota" class="nav collapse in">
+                    <li><a href="ota-esp32.htm">ESP32</a></li>
+                    <li><a href="ota-rp2350.htm" class="active">RP2350</a></li>
+                  </ul>
+                </li>
+
+                <li %SK_WIFINAVVISIBLE%>
+                  <a href="wifimanager.htm">
+                    <i style="color: yellow;" class="fa fa-wifi"></i> WiFi Manager
+                  </a>
+                </li>
+
+                <li>
+                  <a href="personality.htm">
+                    <i style="color: yellow;" class="fa fa-microchip"></i> Persona
+                  </a>
+                </li>
+
+              </ul>
+            </li>
+          </ul>
+
+          <ul class="nav navbar-nav navbar-right navbar-user">
+            <li class="dropdown user-dropdown">
+              <a href="#" class="dropdown-toggle" data-toggle="dropdown" style="padding-right:40px;"><i class="fa fa-rotate-left" style="color: yellow;"></i> Reboot <b class="caret"></b></a>
+              <ul class="dropdown-menu">
+		<li style="margin-left: 1em;"><b>Reboot Menu</b></li>
+                <li class="divider"></li>
+                <li><a href="reboot/esp32"><i class="fa fa-rotate-left"></i><span style="padding-left: 10px;">ESP32</a></li>
+                <li><a href="#" onclick="rebootRP2350(); return false;"><i class="fa fa-rotate-left"></i><span style="padding-left: 10px;">RP2350B</a></li>
+                <li><a href="#" onclick="rebootHost(); return false;"><i class="fa fa-rotate-left"></i><span style="padding-left: 10px;">Host</a></li>
+                <li><a href="#" onclick="rebootIPL(); return false;"><i class="fa fa-power-off"></i><span style="padding-left: 10px;">IPL Reset</a></li>
+                <li class="divider"></li>
+                <li><a href="#" onclick="rebootRP2350Boot(); return false;"><i class="fa fa-usb"></i><span style="padding-left: 10px;">RP2350 UF2 Boot</a></li>
+                <li><a href="#" onclick="rebootRP2350BootApp(); return false;"><i class="fa fa-usb"></i><span style="padding-left: 10px;">RP2350 UF2 Boot (App)</a></li>
+              </ul>
+            </li>
+          </ul>
+
+          <ul class="nav navbar-nav navbar-right navbar-user">
+            <li class="dropdown user-dropdown">
+              <a href="#" class="dropdown-toggle" data-toggle="dropdown" style="padding-right:35px;"><i class="fa fa-tasks" style="color: yellow;"></i> Actions <b class="caret"></b></a>
+              <ul class="dropdown-menu">
+		<li style="margin-left: 1em;"><b>Action Menu</b></li>
+                <li class="divider"></li>
+                <li><a href="#" onclick="reloadConfig(); return false;"><i class="fa fa-repeat"></i><span style="padding-left: 10px;">Reload RP2350 Config</a></li>
+                <li class="divider"></li>
+                <li><a href="#" onclick="activatePartition(1); return false;"><i class="fa fa-hdd-o"></i><span style="padding-left: 10px;">Activate Partition 1</span><span class="rp-part-active" data-part="1" style="padding-left: 8px;"></span></a></li>
+                <li><a href="#" onclick="activatePartition(2); return false;"><i class="fa fa-hdd-o"></i><span style="padding-left: 10px;">Activate Partition 2</span><span class="rp-part-active" data-part="2" style="padding-left: 8px;"></span></a></li>
+              </ul>
+            </li>
+          </ul>
+
+          <!-- Virtual cassette (CMT) tape queue. Populated live from the RP2350 via cmt.js (GET /cmt/queue). -->
+          <ul id="navCMT" class="nav navbar-nav navbar-right navbar-user">
+            <li class="dropdown user-dropdown">
+              <a href="#" class="dropdown-toggle" data-toggle="dropdown" style="padding-right:35px;" onclick="cmtRefresh(); return true;"><i class="fa fa-list-ol" style="color: yellow;"></i> CMT <b class="caret"></b></a>
+              <ul class="dropdown-menu" id="cmtMenu" style="min-width: 340px;">
+                <li style="margin-left: 1em;"><b>Cassette Tape Queue</b></li>
+                <li class="divider"></li>
+                <li id="cmtQueueList"><a href="#">Loading&hellip;</a></li>
+                <li class="divider"></li>
+                <li><a href="tasks/changecmt"><i class="fa fa-plus"></i><span style="padding-left: 10px;">Add Tape&hellip;</span></a></li>
+                <li class="divider"></li>
+                <!-- Virtual/Real deck toggle - flips the cassette between the virtual tape queue above and the
+                     physically connected deck (real = pure passthrough, the queue is inert). Label kept current
+                     from the /cmt/queue mode field by cmt.js; the whole menu opens via cmtRefresh so it is live. -->
+                <li><a href="#" onclick="cmtToggleMode(); return false;"><i class="fa fa-exchange"></i><span style="padding-left: 10px;">CMT Deck: <span id="cmtModeLabel">Virtual</span></span></a></li>
+              </ul>
+            </li>
+          </ul>
+
+          <!-- Quick Disk (QD) drive. -->
+          <ul id="navQD" class="nav navbar-nav navbar-right navbar-user">
+            <li class="dropdown user-dropdown">
+              <a href="#" class="dropdown-toggle" data-toggle="dropdown" style="padding-right:35px;"><i class="fa fa-file" style="color: yellow;"></i> QD <b class="caret"></b></a>
+              <ul class="dropdown-menu">
+                <li style="margin-left: 1em;"><b>Quick Disk</b></li>
+                <li class="divider"></li>
+                <li style="display:flex;align-items:center;">
+                  <a href="tasks/changeqd" style="flex:1;"><i class="fa fa-file"></i><span style="padding-left: 10px;">Change QD Disk (<span class="rp-qdisk">%SK_QDDISK%</span>)</span></a>
+                  <a href="tasks/ejectqd" onclick="return ejectDisk('qd');" title="Eject QD Disk" style="padding:5px 14px;"><i class="fa fa-eject"></i></a>
+                </li>
+                <li class="divider"></li>
+                <!-- Virtual/Real unit toggle - flips the QD between the virtual SD-image drive above and the
+                     physically connected QD deck (real = passthrough, the virtual drive is inert).
+                     Label kept current from the qdMode field of the /data/wifistatus poll (common.js). -->
+                <li><a href="#" onclick="qdToggleMode(); return false;"><i class="fa fa-exchange"></i><span style="padding-left: 10px;">QD Unit: <span id="qdModeLabel">Virtual</span></span></a></li>
+              </ul>
+            </li>
+          </ul>
+
+          <!-- Cartridge slot (pico6809 Dragon: the DragonDOS ROM). Shown by common.js while the RP2350 reports a
+               slot (cartSlots > 0 in /data/wifistatus); a change, or taking the cartridge out (the host's own
+               cartridge port answers again), resets the Dragon. -->
+          <ul id="navCart" class="nav navbar-nav navbar-right navbar-user" style="display:none;">
+            <li class="dropdown user-dropdown">
+              <a href="#" class="dropdown-toggle" data-toggle="dropdown" style="padding-right:35px;"><i class="fa fa-microchip" style="color: yellow;"></i> Cartridge <b class="caret"></b></a>
+              <ul class="dropdown-menu">
+                <li style="margin-left: 1em;"><b>Cartridge ROM</b></li>
+                <li class="divider"></li>
+                <li style="display:flex;align-items:center;">
+                  <a href="tasks/changecart" style="flex:1;"><i class="fa fa-microchip"></i><span style="padding-left: 10px;">Change Cartridge (<span class="rp-cart">none</span>)</span></a>
+                  <a href="tasks/ejectcart" onclick="return ejectDisk('cart',0);" title="Remove the cartridge" style="padding:5px 14px;"><i class="fa fa-eject"></i></a>
+                </li>
+                <li style="margin-left: 1em;font-size:11px;color:#888;">A change resets the Dragon.</li>
+              </ul>
+            </li>
+          </ul>
+
+          <!-- Floppy disk drives. -->
+          <ul id="navFloppy" class="nav navbar-nav navbar-right navbar-user">
+            <li class="dropdown user-dropdown">
+              <a href="#" class="dropdown-toggle" data-toggle="dropdown" style="padding-right:35px;"><i class="fa fa-floppy-o" style="color: yellow;"></i> Floppy <b class="caret"></b></a>
+              <ul class="dropdown-menu">
+                <li style="margin-left: 1em;"><b>Floppy Disks</b></li>
+                <li class="divider"></li>
+                <li style="display:flex;align-items:center;">
+                  <a href="tasks/changefloppy?diskno=0" style="flex:1;"><i class="fa fa-floppy-o"></i><span style="padding-left: 10px;"><span class="fd-title">Change Floppy Disk 1</span> (<span class="rp-floppy1">%SK_FLOPPY1%</span>)</span></a>
+                  <a href="tasks/ejectfloppy?diskno=0" onclick="return ejectDisk('floppy',0);" title="Eject Floppy Disk 1" style="padding:5px 14px;"><i class="fa fa-eject"></i></a>
+                </li>
+                <li class="fd-sideb" style="display:none;align-items:center;">
+                  <a href="tasks/changefloppy?diskno=2&side=1" style="flex:1;"><i class="fa fa-floppy-o"></i><span style="padding-left: 10px;"><span class="fd-title">Drive 0 &middot; Side B</span> (<span class="rp-floppy3">%SK_FLOPPY3%</span>)</span></a>
+                  <a href="tasks/ejectfloppy?diskno=2&side=1" onclick="return ejectDisk('floppy',2,1);" title="Eject Drive 0 Side B" style="padding:5px 14px;"><i class="fa fa-eject"></i></a>
+                </li>
+                <li style="display:flex;align-items:center;">
+                  <a href="tasks/changefloppy?diskno=1" style="flex:1;"><i class="fa fa-floppy-o"></i><span style="padding-left: 10px;"><span class="fd-title">Change Floppy Disk 2</span> (<span class="rp-floppy2">%SK_FLOPPY2%</span>)</span></a>
+                  <a href="tasks/ejectfloppy?diskno=1" onclick="return ejectDisk('floppy',1);" title="Eject Floppy Disk 2" style="padding:5px 14px;"><i class="fa fa-eject"></i></a>
+                </li>
+                <li class="fd-sideb" style="display:none;align-items:center;">
+                  <a href="tasks/changefloppy?diskno=3&side=1" style="flex:1;"><i class="fa fa-floppy-o"></i><span style="padding-left: 10px;"><span class="fd-title">Drive 1 &middot; Side B</span> (<span class="rp-floppy4">%SK_FLOPPY4%</span>)</span></a>
+                  <a href="tasks/ejectfloppy?diskno=3&side=1" onclick="return ejectDisk('floppy',3,1);" title="Eject Drive 1 Side B" style="padding:5px 14px;"><i class="fa fa-eject"></i></a>
+                </li>
+                <li style="display:flex;align-items:center;">
+                  <a href="tasks/changefloppy?diskno=2" style="flex:1;"><i class="fa fa-floppy-o"></i><span style="padding-left: 10px;"><span class="fd-title">Change Floppy Disk 3</span> (<span class="rp-floppy3">%SK_FLOPPY3%</span>)</span></a>
+                  <a href="tasks/ejectfloppy?diskno=2" onclick="return ejectDisk('floppy',2);" title="Eject Floppy Disk 3" style="padding:5px 14px;"><i class="fa fa-eject"></i></a>
+                </li>
+                <li style="display:flex;align-items:center;">
+                  <a href="tasks/changefloppy?diskno=3" style="flex:1;"><i class="fa fa-floppy-o"></i><span style="padding-left: 10px;"><span class="fd-title">Change Floppy Disk 4</span> (<span class="rp-floppy4">%SK_FLOPPY4%</span>)</span></a>
+                  <a href="tasks/ejectfloppy?diskno=3" onclick="return ejectDisk('floppy',3);" title="Eject Floppy Disk 4" style="padding:5px 14px;"><i class="fa fa-eject"></i></a>
+                </li>
+                <li class="divider"></li>
+                <!-- Virtual/Real unit toggle - flips the FDC between the virtual SD-image drives above and the
+                     physically connected floppy hardware (real = passthrough, the virtual drives are inert).
+                     Label kept current from the fddMode field of the /data/wifistatus poll (common.js). -->
+                <li class="ram-save" style="display:none;"><a href="#" onclick="ramDiscSave(); return false;"><i class="fa fa-save"></i><span style="padding-left: 10px;">Save RAM discs to SD</span></a></li>
+                <li><a href="#" onclick="fddToggleMode(); return false;"><i class="fa fa-exchange"></i><span style="padding-left: 10px;">FDD Unit: <span id="fddModeLabel">Virtual</span></span></a></li>
+              </ul>
+            </li>
+          </ul>
+
+          <!-- Virtual printer (pico6502 BBC-PRN on the User VIA). Shown by common.js while the RP2350 reports one
+               (prnMode > 0 in /data/wifistatus); jobs are spooled to the SD card and listed in the File Manager. -->
+          <ul id="navPRN" class="nav navbar-nav navbar-right navbar-user" style="display:none;">
+            <li class="dropdown user-dropdown">
+              <a href="#" class="dropdown-toggle" data-toggle="dropdown" style="padding-right:35px;"><i class="fa fa-print" style="color: yellow;"></i> Printer <b class="caret"></b></a>
+              <ul class="dropdown-menu">
+                <li style="margin-left: 1em;"><b>Virtual Printer</b> <span style="font-weight:normal;color:#888;">jobs this session: <span class="rp-prnjobs">0</span></span></li>
+                <li class="divider"></li>
+                <li><a href="filemanager.htm"><i class="fa fa-folder-open-o"></i><span style="padding-left: 10px;">Spooled jobs (File Manager, prn folder)</span></a></li>
+                <li><a href="#" onclick="prnFlush(); return false;"><i class="fa fa-scissors"></i><span style="padding-left: 10px;">End the open job now</span></a></li>
+                <li class="divider"></li>
+                <!-- Virtual/Real toggle - real = the user port is the host's own (a physically connected printer). -->
+                <li><a href="#" onclick="prnToggleMode(); return false;"><i class="fa fa-exchange"></i><span style="padding-left: 10px;">Printer: <span id="prnModeLabel">Virtual</span></span></a></li>
+              </ul>
+            </li>
+          </ul>
+
+          <!-- Hard disc (pico6502 virtual Winchester: Acorn SCSI or 8-bit IDE card, ADFS drives :0-:3). Shown by
+               common.js when the RP2350 reports a card (hdDrives > 0 in /data/wifistatus); names, the controller
+               and the Virtual/Real label follow the status poll. "Create Image" opens the modal at the end of
+               the page, which writes a formatted, empty ADFS image to the SD card (tasks/createhd). -->
+          <ul id="navHD" class="nav navbar-nav navbar-right navbar-user" style="display:none;">
+            <li class="dropdown user-dropdown">
+              <a href="#" class="dropdown-toggle" data-toggle="dropdown" style="padding-right:35px;"><i class="fa fa-hdd-o" style="color: yellow;"></i> Hard Disc <b class="caret"></b></a>
+              <ul class="dropdown-menu">
+                <li style="margin-left: 1em;"><b>Hard Disc Images</b> <span id="hdChipLabel" style="font-weight:normal;color:#888;"></span></li>
+                <li class="divider"></li>
+                <li style="display:flex;align-items:center;">
+                  <a href="tasks/changehd?diskno=0" style="flex:1;"><i class="fa fa-hdd-o"></i><span style="padding-left: 10px;">Drive :0 (<span class="rp-hd1">%SK_HD1%</span>)</span></a>
+                  <a href="tasks/ejecthd?diskno=0" onclick="return ejectDisk('hd',0);" title="Empty drive :0" style="padding:5px 14px;"><i class="fa fa-eject"></i></a>
+                </li>
+                <li style="display:flex;align-items:center;">
+                  <a href="tasks/changehd?diskno=1" style="flex:1;"><i class="fa fa-hdd-o"></i><span style="padding-left: 10px;">Drive :1 (<span class="rp-hd2">%SK_HD2%</span>)</span></a>
+                  <a href="tasks/ejecthd?diskno=1" onclick="return ejectDisk('hd',1);" title="Empty drive :1" style="padding:5px 14px;"><i class="fa fa-eject"></i></a>
+                </li>
+                <li style="display:flex;align-items:center;">
+                  <a href="tasks/changehd?diskno=2" style="flex:1;"><i class="fa fa-hdd-o"></i><span style="padding-left: 10px;">Drive :2 (<span class="rp-hd3">%SK_HD3%</span>)</span></a>
+                  <a href="tasks/ejecthd?diskno=2" onclick="return ejectDisk('hd',2);" title="Empty drive :2" style="padding:5px 14px;"><i class="fa fa-eject"></i></a>
+                </li>
+                <li style="display:flex;align-items:center;">
+                  <a href="tasks/changehd?diskno=3" style="flex:1;"><i class="fa fa-hdd-o"></i><span style="padding-left: 10px;">Drive :3 (<span class="rp-hd4">%SK_HD4%</span>)</span></a>
+                  <a href="tasks/ejecthd?diskno=3" onclick="return ejectDisk('hd',3);" title="Empty drive :3" style="padding:5px 14px;"><i class="fa fa-eject"></i></a>
+                </li>
+                <li class="divider"></li>
+                <li><a href="#" onclick="hdCreateOpen(); return false;"><i class="fa fa-plus-square-o"></i><span style="padding-left: 10px;">Create Image...</span></a></li>
+                <li class="divider"></li>
+                <!-- Virtual/Real unit toggle - flips the Winchester between the virtual SD-image drives above and
+                     the host's own hard disc hardware on the 1 MHz bus (real = the $FC40 window is left alone).
+                     Label kept current from the hdMode field of the /data/wifistatus poll (common.js). -->
+                <li class="ram-save" style="display:none;"><a href="#" onclick="ramDiscSave(); return false;"><i class="fa fa-save"></i><span style="padding-left: 10px;">Save RAM discs to SD</span></a></li>
+                <li><a href="#" onclick="hdToggleMode(); return false;"><i class="fa fa-exchange"></i><span style="padding-left: 10px;">HD Unit: <span id="hdModeLabel">Virtual</span></span></a></li>
+              </ul>
+            </li>
+          </ul>
+
+          <!-- Teletext adapter (pico6502 BBC-TTX on the 1 MHz bus). Shown by common.js when the RP2350 reports the
+               card (ttxChannels > 0 in /data/wifistatus); the channel the Teletext ROM has tuned is marked, and each
+               row swaps that channel's recording (a .t42 or capture file on the SD card) through the shared file
+               picker - the card closes and reopens the channel, no reboot. -->
+          <ul id="navTTX" class="nav navbar-nav navbar-right navbar-user" style="display:none;">
+            <li class="dropdown user-dropdown">
+              <a href="#" class="dropdown-toggle" data-toggle="dropdown" style="padding-right:35px;"><i class="fa fa-desktop" style="color: yellow;"></i> Teletext <b class="caret"></b></a>
+              <ul class="dropdown-menu">
+                <li style="margin-left: 1em;"><b>Teletext Channels</b> <span style="font-weight:normal;color:#888;">tuned: <span class="rp-ttxsel">-</span></span></li>
+                <li class="divider"></li>
+                <li style="display:flex;align-items:center;">
+                  <a href="tasks/changettx?diskno=0" style="flex:1;"><i class="fa fa-desktop"></i><span style="padding-left: 10px;"><span class="ttx-mark0" style="color:#5bf;"></span>Channel 0 (<span class="rp-ttx1">none</span>)</span></a>
+                  <a href="tasks/ejectttx?diskno=0" onclick="return ejectDisk('ttx',0);" title="No signal on channel 0" style="padding:5px 14px;"><i class="fa fa-eject"></i></a>
+                </li>
+                <li style="display:flex;align-items:center;">
+                  <a href="tasks/changettx?diskno=1" style="flex:1;"><i class="fa fa-desktop"></i><span style="padding-left: 10px;"><span class="ttx-mark1" style="color:#5bf;"></span>Channel 1 (<span class="rp-ttx2">none</span>)</span></a>
+                  <a href="tasks/ejectttx?diskno=1" onclick="return ejectDisk('ttx',1);" title="No signal on channel 1" style="padding:5px 14px;"><i class="fa fa-eject"></i></a>
+                </li>
+                <li style="display:flex;align-items:center;">
+                  <a href="tasks/changettx?diskno=2" style="flex:1;"><i class="fa fa-desktop"></i><span style="padding-left: 10px;"><span class="ttx-mark2" style="color:#5bf;"></span>Channel 2 (<span class="rp-ttx3">none</span>)</span></a>
+                  <a href="tasks/ejectttx?diskno=2" onclick="return ejectDisk('ttx',2);" title="No signal on channel 2" style="padding:5px 14px;"><i class="fa fa-eject"></i></a>
+                </li>
+                <li style="display:flex;align-items:center;">
+                  <a href="tasks/changettx?diskno=3" style="flex:1;"><i class="fa fa-desktop"></i><span style="padding-left: 10px;"><span class="ttx-mark3" style="color:#5bf;"></span>Channel 3 (<span class="rp-ttx4">none</span>)</span></a>
+                  <a href="tasks/ejectttx?diskno=3" onclick="return ejectDisk('ttx',3);" title="No signal on channel 3" style="padding:5px 14px;"><i class="fa fa-eject"></i></a>
+                </li>
+                <li class="divider"></li>
+                <li><a href="filemanager.htm"><i class="fa fa-folder-open-o"></i><span style="padding-left: 10px;">Recordings (File Manager, ttx folder)</span></a></li>
+              </ul>
+            </li>
+          </ul>
+
+          <ul id="navCMOS" class="nav navbar-nav navbar-right navbar-user" style="display:none;">
+            <li><a href="cmos.htm" style="padding-right:35px;" title="The Master's *CONFIGURE settings and clock (virtual CMOS/RTC)"><i class="fa fa-sliders" style="color: yellow;"></i> Master CMOS</a></li>
+          </ul>
+
+        </div><!-- /.navbar-collapse -->
+       </div><!-- /.nav-centered -->
+      </nav>
+
+      <div id="page-wrapper">
+
+        <div class="row">
+          <div class="col-lg-12">
+            <h1><b>M</b>aster <b>CMOS</b> <small>*CONFIGURE settings and clock</small></h1>
+            <ol class="breadcrumb">
+                <li class="active"><i class="fa fa-dashboard"></i> Status-&gt;Master CMOS </li>
+            </ol>
+            <div class="alert alert-success alert-dismissable justify">
+              <button type="button" class="close" data-dismiss="alert" aria-hidden="true">&times;</button>
+              <p>The pico's virtual CMOS RAM and clock, standing in for the Master's HD146818. Edit the settings below and <b>Save</b>; the MOS reads them at the next reset, so follow with <b>Reset the Master</b> (or CTRL-BREAK). The byte and bit layout is the Master 128 MOS allocation (BeebWiki, J.G.Harston); the raw bytes are editable too. Station, file server and printer server come from the Econet card's own settings while that card is enabled.</p>
+            </div>
+            <div id="cmosNone" class="alert alert-warning" style="display:none;">The RP2350 reports no virtual CMOS. Set <b>CMOS/RTC</b> to <b>Virtual</b> on the BBC-Master driver (Config GUI) and apply.</div>
+          </div>
+        </div><!-- /.row -->
+
+        <div id="cmosPage" style="display:none;">
+        <div class="row">
+          <div class="col-lg-6">
+            <div class="panel panel-primary">
+              <div class="panel-heading"><h3 class="panel-title"><i class="fa fa-clock-o"></i> Clock</h3></div>
+              <div class="panel-body">
+                <p style="font-size:20px;margin:0 0 6px 0;"><span id="cmosClock">-</span></p>
+                <p class="help-block" style="margin:0 0 8px 0;">Source: <span id="cmosClockSrc">-</span>. <span id="cmosModeText"></span></p>
+                <button type="button" class="btn btn-default btn-sm" onclick="cmosClockBrowser();" title="Set the Master's clock to this browser's local time"><i class="fa fa-laptop"></i> Set from this browser</button>
+                <button type="button" class="btn btn-default btn-sm" onclick="cmosAction('sync');" title="Fetch the ESP32's clock now (a browser visit or gateway SNTP sets it)"><i class="fa fa-refresh"></i> Sync from the ESP32</button>
+              </div>
+            </div>
+          </div>
+          <div class="col-lg-6">
+            <div class="panel panel-primary">
+              <div class="panel-heading"><h3 class="panel-title"><i class="fa fa-cogs"></i> Actions</h3></div>
+              <div class="panel-body">
+                <button type="button" class="btn btn-primary btn-sm" onclick="cmosSave();" title="Write the settings to the virtual CMOS (persisted by the pico); the MOS reads them at the next reset"><i class="fa fa-save"></i> Save</button>
+                <button type="button" class="btn btn-warning btn-sm" onclick="cmosAction('reset');" title="Reset the Master so the MOS re-reads the CMOS (like CTRL-BREAK)"><i class="fa fa-power-off"></i> Reset the Master</button>
+                <button type="button" class="btn btn-default btn-sm" onclick="cmosDefaults();" title="Load the Master 128 factory set (what R power-on writes) into the page - Save to keep it"><i class="fa fa-undo"></i> Factory defaults</button>
+                <span id="cmosChipBtns">
+                <button type="button" class="btn btn-default btn-sm" onclick="cmosChip('import');" title="Read the 50 settings bytes from the Master's own HD146818 into the virtual CMOS (the 6502 is held for a moment)"><i class="fa fa-download"></i> Copy from the host chip</button>
+                <button type="button" class="btn btn-default btn-sm" onclick="cmosChip('export');" title="Write the virtual CMOS settings into the Master's own HD146818 (its battery then keeps them)"><i class="fa fa-upload"></i> Write to the host chip</button>
+                </span>
+                <p id="cmosMsg" class="help-block" style="margin:8px 0 0 0;"></p>
+              </div>
+            </div>
+          </div>
+        </div><!-- /.row -->
+
+        <div class="row">
+          <div class="col-lg-6">
+            <div class="panel panel-primary">
+              <div class="panel-heading"><h3 class="panel-title"><i class="fa fa-television"></i> Screen, keyboard and discs</h3></div>
+              <div class="panel-body cmos-form">
+                <div class="form-horizontal">
+                  <div class="form-group"><label class="col-sm-5 control-label" title="*CONFIGURE MODE n (byte 10 bits 0-2; +128 = shadow, bit 3)">MODE</label><div class="col-sm-7 form-inline"><select class="form-control input-sm" id="f-mode"></select> <label class="checkbox-inline"><input type="checkbox" id="f-shadow"> Shadow (MODE 128+)</label></div></div>
+                  <div class="form-group"><label class="col-sm-5 control-label" title="*CONFIGURE TV x,y (byte 10: bits 5-7 vertical position -4..3, bit 4 interlace)">TV position, interlace</label><div class="col-sm-7 form-inline"><select class="form-control input-sm" id="f-tvpos"></select> <select class="form-control input-sm" id="f-tvint"><option value="0">0 - interlace on</option><option value="1">1 - interlace off</option></select></div></div>
+                  <div class="form-group"><label class="col-sm-5 control-label" title="Byte 16 bit 0: force the shadow screen at startup (MER)">Shadow at startup</label><div class="col-sm-7"><input type="checkbox" id="f-mershadow"></div></div>
+                  <div class="form-group"><label class="col-sm-5 control-label" title="*CONFIGURE CAPS / NOCAPS / SHCAPS (byte 11 bits 3-5)">Caps lock at startup</label><div class="col-sm-7"><select class="form-control input-sm" id="f-caps"><option value="caps">CAPS</option><option value="nocaps">NOCAPS</option><option value="shcaps">SHCAPS</option></select></div></div>
+                  <div class="form-group"><label class="col-sm-5 control-label" title="*CONFIGURE DELAY n / REPEAT n (bytes 12, 13, centiseconds)">Key repeat delay, rate</label><div class="col-sm-7 form-inline"><input type="number" class="form-control input-sm" id="f-delay" min="0" max="255" style="width:5em;"> <input type="number" class="form-control input-sm" id="f-repeat" min="0" max="255" style="width:5em;"></div></div>
+                  <div class="form-group"><label class="col-sm-5 control-label" title="*CONFIGURE FDRIVE n (byte 11 bits 0-2): floppy step rate / drive type">FDRIVE</label><div class="col-sm-7"><select class="form-control input-sm" id="f-fdrive"></select></div></div>
+                  <div class="form-group"><label class="col-sm-5 control-label" title="*CONFIGURE DIR / NODIR (byte 11 bit 6: ADFS loads the directory at startup) and FLOPPY / HARD (bit 7: the ADFS drive at startup). Bit polarity as BeebEm's factory set.">ADFS at startup</label><div class="col-sm-7 form-inline"><select class="form-control input-sm" id="f-dir"><option value="1">NODIR</option><option value="0">DIR</option></select> <select class="form-control input-sm" id="f-hard"><option value="1">FLOPPY</option><option value="0">HARD</option></select></div></div>
+                  <div class="form-group"><label class="col-sm-5 control-label" title="*CONFIGURE BOOT / NOBOOT (byte 16 bit 4): run !BOOT at reset">Boot at reset</label><div class="col-sm-7"><select class="form-control input-sm" id="f-boot"><option value="0">NOBOOT</option><option value="1">BOOT</option></select></div></div>
+                  <div class="form-group"><label class="col-sm-5 control-label" title="*CONFIGURE SCROLL / NOSCROLL (byte 16 bit 3) and LOUD / QUIET (bit 1)">Scrolling, bell</label><div class="col-sm-7 form-inline"><select class="form-control input-sm" id="f-scroll"><option value="0">SCROLL</option><option value="1">NOSCROLL</option></select> <select class="form-control input-sm" id="f-loud"><option value="1">LOUD</option><option value="0">QUIET</option></select></div></div>
+                </div>
+              </div>
+            </div>
+            <div class="panel panel-primary">
+              <div class="panel-heading"><h3 class="panel-title"><i class="fa fa-print"></i> Printer, serial and Tube</h3></div>
+              <div class="panel-body">
+                <div class="form-horizontal">
+                  <div class="form-group"><label class="col-sm-5 control-label" title="*CONFIGURE PRINT n (byte 15 bits 5-7): the printer destination (*FX 5)">PRINT (printer)</label><div class="col-sm-7"><select class="form-control input-sm" id="f-print"></select></div></div>
+                  <div class="form-group"><label class="col-sm-5 control-label" title="*CONFIGURE IGNORE n / NOIGNORE (byte 14 = the character, byte 15 bit 1 = not ignored)">Printer ignore character</label><div class="col-sm-7 form-inline"><input type="number" class="form-control input-sm" id="f-ignore" min="0" max="255" style="width:5em;"> <select class="form-control input-sm" id="f-noignore"><option value="0">IGNORE</option><option value="1">NOIGNORE</option></select></div></div>
+                  <div class="form-group"><label class="col-sm-5 control-label" title="*CONFIGURE BAUD n (byte 15 bits 2-4) and DATA n (byte 16 bits 5-7): the RS423 rate and format">RS423 BAUD, DATA</label><div class="col-sm-7 form-inline"><select class="form-control input-sm" id="f-baud"></select> <select class="form-control input-sm" id="f-data"></select></div></div>
+                  <div class="form-group"><label class="col-sm-5 control-label" title="*CONFIGURE TUBE / NOTUBE (byte 15 bit 0) and INTUBE / EXTUBE (byte 16 bit 2)">Tube</label><div class="col-sm-7 form-inline"><select class="form-control input-sm" id="f-tube"><option value="1">TUBE</option><option value="0">NOTUBE</option></select> <select class="form-control input-sm" id="f-intube"><option value="0">EXTUBE</option><option value="1">INTUBE</option></select></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="col-lg-6">
+            <div class="panel panel-primary">
+              <div class="panel-heading"><h3 class="panel-title"><i class="fa fa-microchip"></i> ROMs and Econet</h3></div>
+              <div class="panel-body">
+                <div class="form-horizontal">
+                  <div class="form-group"><label class="col-sm-5 control-label" title="*CONFIGURE LANG n (byte 5 bits 4-7) and FILE n (bits 0-3): the language and filing system ROMs selected at reset">LANG, FILE</label><div class="col-sm-7 form-inline"><select class="form-control input-sm" id="f-lang"></select> <select class="form-control input-sm" id="f-file"></select></div></div>
+                  <div class="form-group"><label class="col-sm-5 control-label" title="*INSERT / *UNPLUG (bytes 6-7, bit set = inserted)">ROMs inserted</label><div class="col-sm-7" id="f-roms" style="padding-top:7px;"></div></div>
+                  <div class="form-group"><label class="col-sm-5 control-label" title="Bytes 0-4: *SETSTATION / *CONFIGURE FS / PS (station and network numbers)">Econet station, FS, PS</label><div class="col-sm-7 form-inline">
+                    <input type="number" class="form-control input-sm" id="f-station" min="0" max="255" style="width:5em;" title="station">
+                    FS <input type="number" class="form-control input-sm" id="f-fs" min="0" max="255" style="width:5em;" title="file server station">.<input type="number" class="form-control input-sm" id="f-fsnet" min="0" max="255" style="width:5em;" title="file server network">
+                    PS <input type="number" class="form-control input-sm" id="f-ps" min="0" max="255" style="width:5em;" title="printer server station">.<input type="number" class="form-control input-sm" id="f-psnet" min="0" max="255" style="width:5em;" title="printer server network"></div></div>
+                  <div class="form-group"><label class="col-sm-5 control-label" title="Byte 8: EDIT's own settings (mode bits 0-2, TAB bit 3, overwrite bit 4, display returns bit 5)">EDIT</label><div class="col-sm-7 form-inline"><select class="form-control input-sm" id="f-editmode"></select> <label class="checkbox-inline"><input type="checkbox" id="f-edittab"> TAB</label> <label class="checkbox-inline"><input type="checkbox" id="f-editover"> Overwrite</label> <label class="checkbox-inline"><input type="checkbox" id="f-editret"> Returns</label></div></div>
+                  <div class="form-group"><label class="col-sm-5 control-label" title="Byte 19: *CONFIGURE COUNTRY n (*FX 240)">Country</label><div class="col-sm-7"><input type="number" class="form-control input-sm" id="f-country" min="0" max="255" style="width:5em;"></div></div>
+                </div>
+              </div>
+            </div>
+            <div class="panel panel-primary">
+              <div class="panel-heading"><h3 class="panel-title"><i class="fa fa-table"></i> Raw bytes <small style="color:#ddd;">CMOS 0-49 (registers 14-63), hex - edits here update the fields and vice versa</small></h3></div>
+              <div class="panel-body">
+                <div id="cmosRaw" style="font-family:monospace;line-height:2.2em;"></div>
+                <p class="help-block" style="margin:6px 0 0 0;">9 telecoms, 17 ANFS flags, 18 Compact joystick, 20-29 reserved (20: JGH CPU / TUBEWAIT, 21: SRWIPE), 30-45 one byte per ROM (30 + ROM number), 46-49 user.</p>
+              </div>
+            </div>
+          </div>
+        </div><!-- /.row -->
+        </div><!-- /#cmosPage -->
+
+      </div><!-- /#page-wrapper -->
+
+    </div><!-- /#wrapper -->
+
+    <!-- JavaScript -->
+    <script src="js/jquery.min.js"></script>
+    <script src="js/bootstrap.min.js"></script>
+    <script src="js/jasny-bootstrap.min.js"></script>
+    <script>
+        // Store the name of the active and secondary interfaces.
+        const activeInterface = "%SK_CURRENTIF%";
+        const secondaryInterface = "%SK_SECONDIF%"
+    </script>
+    <script src="js/cmos.js"></script>
+    <script src="js/actions.js"></script>
+    <script src="js/common.js"></script>
+      <script src="js/cmt.js"></script>
+</body>
+</html>

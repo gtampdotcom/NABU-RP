@@ -1,0 +1,4 @@
+# A firmware driver: its build (the firmware: -O3, the FPU, softfp calls), and its warnings as the firmware has them. -Wno-unused-value
+-march=armv8-m.main+fp+dsp -mfloat-abi=softfp -O3 -fno-math-errno -Wno-unused-function -Wno-unused-variable -Wno-unused-but-set-variable -Wno-unused-label -Wno-empty-body -Wno-sign-compare -Wno-implicit-fallthrough -Wno-missing-field-initializers -Wno-misleading-indentation -Wno-unused-value
+# BearSSL: no clock or random numbers of a system's (napp_tls.inl gives it them).
+-DBR_USE_UNIX_TIME=0 -DBR_USE_WIN32_TIME=0 -DBR_USE_URANDOM=0 -DBR_USE_GETENTROPY=0 -DBR_USE_WIN32_RAND=0

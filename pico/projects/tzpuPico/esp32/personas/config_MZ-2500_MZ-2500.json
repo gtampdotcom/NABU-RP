@@ -1,0 +1,338 @@
+/* picoZ80 JSON Configuration
+   Target: Sharp MZ-2500 (Super MZ)
+
+   MZ-2500 Memory Architecture:
+     8 x 8K pages, each independently mapped via ports B4h/B5h.
+     Boot (BST): Pages 0-3 = IPL ROM (34h-37h), Pages 4-7 = RAM (04h-07h)
+     Normal (NST): All pages = RAM (software-controlled banking)
+     128K main RAM, 64K GVRAM, 32K IPL ROM, text VRAM, PCG/Kanji ROM
+
+   MZ-2500 I/O Map:
+     0x80-0x8F : Graphic palette (16 entries)
+     0xB4-0xB5 : Memory mapping registers (8-page MMU)
+     0xBC-0xBF : Graphics controller (G-CRTC)
+     0xC6-0xC7 : Interrupt controller
+     0xC8-0xC9 : OPN YM2203 (FM+PSG sound)
+     0xCC      : RTC RP5C15
+     0xD8-0xDE : MB8876 FDC (3.5" 640KB drives)
+     0xE0-0xE3 : 8255 PPI (cassette/voice, BST/NST)
+     0xE4-0xE7 : 8253 PIT (31.25 kHz clock)
+     0xE8-0xEB : Z80B PIO (keyboard, compat VRAM)
+     0xEF      : Joystick
+     0xF4-0xF7 : CRT controller (compat mode select)
+     0xFE-0xFF : Printer
+
+   The MZ2500 driver handles memory mapping and mode switching internally.
+
+   Initialisation Order:
+   1.  Default: All Physical
+   2.  Apply Core Configuration.
+   3.  Apply Driver Configuration.
+   3a. Apply default Driver Configuration.
+   3b. Apply Interface Configuration.
+   4.  Apply Memory Configuration.
+   5.  Apply IO Configuration.
+*/
+
+{
+  "rp2350": {
+            "core": {
+                    "voltage":   1.15,
+                    "cpufreq":   240000000,
+                    "psramfreq": 133000000
+                    },
+            "z80": [
+                    /* Bootloader Configuration (not used) */
+                    {
+                    },
+
+                    /* RP2350 Partition 1: Sharp MZ-2500 */
+                    {
+                    "core":   {
+                              "voltage":    1.20,
+                              "cpufreq":    320000000,
+                              "psramfreq":  133000000
+                              },
+                    "memory": [   {
+                                  "enable":     0,
+                                  "addr":       0x0000,
+                                  "size":       0x10000,
+                                  "type":       "PHYSICAL",
+                                  "func":       "",
+                                  "tcycwait":   0,
+                                  "tcycsync":   0,
+                                  "bank":       0,
+                                  "task":       "",
+                                  "file":       "",
+                                  "fileofs":    0
+                                  }
+                              ],
+                    "io":     [   {
+                                  "enable":     0,
+                                  "addr":       0x0000,
+                                  "size":       0x10000,
+                                  "type":       "PHYSICAL",
+                                  "func":       ""
+                                  }
+                              ],
+                    "drivers":[   {
+                                  "name":       "MZ2500",
+                                  "enable":     1,
+                                  "type":       "VIRTUAL",
+                                  "if":         [
+                                                  {
+                                                  "name":     "MZ-8BFI",
+                                                  "type":     "VIRTUAL",
+                                                  "enable":   1,
+                                                  "rom":      [ ],
+                                                  "param":    [ {
+                                                                "file":       "dsk/MZ-2500.dsk",
+                                                                "enable":     1
+                                                                }
+                                                              ]
+                                                  },
+                                                  {
+                                                  "name":     "MZ-1E14",
+                                                  "type":     "VIRTUAL",
+                                                  "enable":   0,
+                                                  "rom":      [ {
+                                                                "file":       "roms/MZ-1E14.bin",
+                                                                "enable":     1,
+                                                                "loadaddr":   [ {
+                                                                                "enable":   1,
+                                                                                "position": 0x0,
+                                                                                "addr":     0xE800,
+                                                                                "bank":     0,
+                                                                                "size":     0x800,
+                                                                                "tcycwait": 1,
+                                                                                "tcycsync": 1
+                                                                                }
+                                                                              ]
+                                                                }
+                                                              ],
+                                                  "param":    [ {
+                                                                "file":       "qd/BASIC_5Z008A_RFS.qd",
+                                                                "enable":     1
+                                                                },
+                                                                {
+                                                                "file":       "qd/BASIC_5Z008B.qd",
+                                                                "enable":     1
+                                                                }
+                                                              ]
+                                                  },
+                                                  {
+                                                  "name":     "MZ-1E19",
+                                                  "type":     "VIRTUAL",
+                                                  "enable":   0,
+                                                  "rom":      [ ],
+                                                  "param":    [ {
+                                                                "file":       "qd/BASIC_5Z008A_RFS.qd",
+                                                                "enable":     1
+                                                                },
+                                                                {
+                                                                "file":       "qd/BASIC_5Z008B.qd",
+                                                                "enable":     1
+                                                                }
+                                                              ]
+                                                  },
+                                                  {
+                                                  "name":     "MZ-1R12",
+                                                  "type":     "VIRTUAL",
+                                                  "enable":   0,
+                                                  "rom":      [ {
+                                                                "file":       "roms/MZ-1R12.bin",
+                                                                "enable":     0,
+                                                                "loadaddr":   [ {
+                                                                                "enable":   1,
+                                                                                "position": 0x0,
+                                                                                "addr":     0xE800,
+                                                                                "bank":     0,
+                                                                                "size":     0x800,
+                                                                                "tcycwait": 1,
+                                                                                "tcycsync": 1
+                                                                                }
+                                                                              ]
+                                                                }
+                                                              ],
+                                                  "param":    [ {
+                                                                "file":       "ram/RAMBOARD1.ram",
+                                                                "enable":     1
+                                                                }
+                                                              ]
+                                                  },
+                                                  {
+                                                  "name":     "MZ-1R18",
+                                                  "type":     "VIRTUAL",
+                                                  "enable":   0
+                                                  },
+                                                  {
+                                                  "name":     "MZ-1R23",
+                                                  "type":     "VIRTUAL",
+                                                  "enable":   0
+                                                  },
+                                                  {
+                                                  "name":     "MZ-1R37",
+                                                  "type":     "VIRTUAL",
+                                                  "enable":   0
+                                                  },
+                                                  {
+                                                  "name":     "PIO-3034",
+                                                  "type":     "VIRTUAL",
+                                                  "enable":   0
+                                                  },
+                                                  {
+                                                  "name":     "Celestite",
+                                                  "type":     "VIRTUAL",
+                                                  "enable":   0
+                                                  }
+                                                ]
+                                  }
+                              ]
+                    },
+
+                    /* RP2350 Partition 2: Sharp MZ-2500 */
+                    {
+                    "core":   {
+                              "voltage":    1.20,
+                              "cpufreq":    320000000,
+                              "psramfreq":  133000000
+                              },
+                    "memory": [   {
+                                  "enable":     0,
+                                  "addr":       0x0000,
+                                  "size":       0x10000,
+                                  "type":       "PHYSICAL",
+                                  "func":       "",
+                                  "tcycwait":   0,
+                                  "tcycsync":   0,
+                                  "bank":       0,
+                                  "task":       "",
+                                  "file":       "",
+                                  "fileofs":    0
+                                  }
+                              ],
+                    "io":     [   {
+                                  "enable":     0,
+                                  "addr":       0x0000,
+                                  "size":       0x10000,
+                                  "type":       "PHYSICAL",
+                                  "func":       ""
+                                  }
+                              ],
+                    "drivers":[   {
+                                  "name":       "MZ2500",
+                                  "enable":     1,
+                                  "type":       "VIRTUAL",
+                                  "if":         [
+                                                  {
+                                                  "name":     "MZ-8BFI",
+                                                  "type":     "VIRTUAL",
+                                                  "enable":   1,
+                                                  "rom":      [ ],
+                                                  "param":    [ {
+                                                                "file":       "dsk/MZ-2500.dsk",
+                                                                "enable":     1
+                                                                }
+                                                              ]
+                                                  },
+                                                  {
+                                                  "name":     "MZ-1E14",
+                                                  "type":     "VIRTUAL",
+                                                  "enable":   0,
+                                                  "rom":      [ {
+                                                                "file":       "roms/MZ-1E14.bin",
+                                                                "enable":     1,
+                                                                "loadaddr":   [ {
+                                                                                "enable":   1,
+                                                                                "position": 0x0,
+                                                                                "addr":     0xE800,
+                                                                                "bank":     0,
+                                                                                "size":     0x800,
+                                                                                "tcycwait": 1,
+                                                                                "tcycsync": 1
+                                                                                }
+                                                                              ]
+                                                                }
+                                                              ],
+                                                  "param":    [ {
+                                                                "file":       "qd/BASIC_5Z008A_RFS.qd",
+                                                                "enable":     1
+                                                                },
+                                                                {
+                                                                "file":       "qd/BASIC_5Z008B.qd",
+                                                                "enable":     1
+                                                                }
+                                                              ]
+                                                  },
+                                                  {
+                                                  "name":     "MZ-1E19",
+                                                  "type":     "VIRTUAL",
+                                                  "enable":   0,
+                                                  "rom":      [ ],
+                                                  "param":    [ {
+                                                                "file":       "qd/BASIC_5Z008A_RFS.qd",
+                                                                "enable":     1
+                                                                },
+                                                                {
+                                                                "file":       "qd/BASIC_5Z008B.qd",
+                                                                "enable":     1
+                                                                }
+                                                              ]
+                                                  },
+                                                  {
+                                                  "name":     "MZ-1R12",
+                                                  "type":     "VIRTUAL",
+                                                  "enable":   0,
+                                                  "rom":      [ {
+                                                                "file":       "roms/MZ-1R12.bin",
+                                                                "enable":     0,
+                                                                "loadaddr":   [ {
+                                                                                "enable":   1,
+                                                                                "position": 0x0,
+                                                                                "addr":     0xE800,
+                                                                                "bank":     0,
+                                                                                "size":     0x800,
+                                                                                "tcycwait": 1,
+                                                                                "tcycsync": 1
+                                                                                }
+                                                                              ]
+                                                                }
+                                                              ],
+                                                  "param":    [ {
+                                                                "file":       "ram/RAMBOARD1.ram",
+                                                                "enable":     1
+                                                                }
+                                                              ]
+                                                  },
+                                                  {
+                                                  "name":     "MZ-1R18",
+                                                  "type":     "VIRTUAL",
+                                                  "enable":   0
+                                                  },
+                                                  {
+                                                  "name":     "MZ-1R23",
+                                                  "type":     "VIRTUAL",
+                                                  "enable":   0
+                                                  },
+                                                  {
+                                                  "name":     "MZ-1R37",
+                                                  "type":     "VIRTUAL",
+                                                  "enable":   0
+                                                  },
+                                                  {
+                                                  "name":     "PIO-3034",
+                                                  "type":     "VIRTUAL",
+                                                  "enable":   0
+                                                  },
+                                                  {
+                                                  "name":     "Celestite",
+                                                  "type":     "VIRTUAL",
+                                                  "enable":   0
+                                                  }
+                                                ]
+                                  }
+                              ]
+                    }
+                   ]
+          }
+}

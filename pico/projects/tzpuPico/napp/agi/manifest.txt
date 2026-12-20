@@ -1,0 +1,4 @@
+# What AGI opens when it is in the menu's plugins/ folder (see NabuApp.h): what the menu takes to be an AGI game
+# (a LOGDIR or <game>DIR; a zip with a game in it).
+version=0.4
+kind=agi

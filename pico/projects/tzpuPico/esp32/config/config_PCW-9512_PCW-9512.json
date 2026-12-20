@@ -1,0 +1,148 @@
+/* picoZ80 JSON Configuration
+   Target: Amstrad PCW-9512
+
+   PCW-9512 Architecture:
+     Z80 at 3.4MHz, clocked by gate array ASIC.
+     256KB-512KB RAM banked in 16KB pages via ports F0-F3.
+     Mono display via roller RAM (port F5) and gate array.
+     NEC uPD765 FDC at ports 00-01 (3" CF2 floppy drives).
+     8041 printer controller (keyboard, printer, boot ROM).
+
+   Boot Mechanism:
+     On power-up the gate array enters "bootstrap mode" where ALL memory
+     fetches are served from a sequential byte stream from the 8041 ROM.
+     The Z80 address bus is ignored. Bootstrap ends when OUT (F8h),0.
+     After bootstrap, 256 bytes at 0002h-0101h load the CP/M boot sector.
+
+   Virtual Mode:
+     Bootstrap runs on the physical bus (ASIC feeds bytes).
+     After OUT (F8h),0 the driver switches to virtual mode:
+       - Memory via PSRAM banks (16KB pages via F0-F3)
+       - FDC via virtual uPD765 reading CPC DSK images from SD card
+       - Gate array status virtualised (FDC INT, vsync)
+
+   Disk Images:
+     CPC DSK format (standard or extended).
+     180K: 40 tracks x 1 side x 9 sectors x 512 bytes (Disk1_A_LOCOSCRIPT.dsk)
+     720K: 80 tracks x 2 sides x 9 sectors x 512 bytes
+
+   Initialisation Order:
+   1.  Default: All Physical
+   2.  Apply Core Configuration.
+   3.  Apply Driver Configuration.
+   4.  Apply Memory Configuration.
+   5.  Apply IO Configuration.
+*/
+
+{
+  "rp2350": {
+            "core": {
+                    "voltage":   1.15,
+                    "cpufreq":   240000000,
+                    "psramfreq": 133000000
+                    },
+            "z80": [
+                    /* Bootloader Configuration (not used) */
+                    {
+                    },
+
+                    /* RP2350 Partition 1: Amstrad PCW-9512 */
+                    {
+                    "core":   {
+                              "voltage":    1.20,
+                              "cpufreq":    330000000,
+                              "psramfreq":  133000000
+                              },
+                    "memory": [   {
+                                  "enable":     0,
+                                  "addr":       0x0000,
+                                  "size":       0x10000,
+                                  "type":       "PHYSICAL",
+                                  "func":       "",
+                                  "tcycwait":   0,
+                                  "tcycsync":   0,
+                                  "bank":       0,
+                                  "task":       "",
+                                  "file":       "",
+                                  "fileofs":    0
+                                  }
+                              ],
+                    "io":     [   {
+                                  "enable":     0,
+                                  "addr":       0x0000,
+                                  "size":       0x10000,
+                                  "type":       "PHYSICAL",
+                                  "func":       ""
+                                  }
+                              ],
+                    "drivers":[   {
+                                  "name":       "PCW9512",
+                                  "enable":     1,
+                                  "type":       "VIRTUAL",
+                                  "if":         [
+                                                  {
+                                                  "name":     "FDC",
+                                                  "type":     "VIRTUAL",
+                                                  "enable":   1,
+                                                  "rom":      [ ],
+                                                  "param":    [ {
+                                                                "file":       "dsk/Disk1_A_LOCOSCRIPT.dsk",
+                                                                "enable":     1
+                                                                }
+                                                              ]
+                                                  }
+                                                ]
+                                  }
+                              ]
+                    },
+
+                    /* RP2350 Partition 2: Amstrad PCW-9512 (Virtual driver, Physical FDC) */
+                    /* Memory banking is virtualised but FDC I/O goes to the real uPD765. */
+                    /* Use this for testing physical FDC timing or if disk images aren't available. */
+                    {
+                    "core":   {
+                              "voltage":    1.20,
+                              "cpufreq":    330000000,
+                              "psramfreq":  133000000
+                              },
+                    "memory": [   {
+                                  "enable":     0,
+                                  "addr":       0x0000,
+                                  "size":       0x10000,
+                                  "type":       "PHYSICAL",
+                                  "func":       "",
+                                  "tcycwait":   0,
+                                  "tcycsync":   0,
+                                  "bank":       0,
+                                  "task":       "",
+                                  "file":       "",
+                                  "fileofs":    0
+                                  }
+                              ],
+                    "io":     [   {
+                                  "enable":     0,
+                                  "addr":       0x0000,
+                                  "size":       0x10000,
+                                  "type":       "PHYSICAL",
+                                  "func":       ""
+                                  }
+                              ],
+                    "drivers":[   {
+                                  "name":       "PCW9512",
+                                  "enable":     1,
+                                  "type":       "VIRTUAL",
+                                  "if":         [
+                                                  {
+                                                  "name":     "FDC",
+                                                  "type":     "PHYSICAL",
+                                                  "enable":   1,
+                                                  "rom":      [ ],
+                                                  "param":    [ ]
+                                                  }
+                                                ]
+                                  }
+                              ]
+                    }
+                   ]
+          }
+}

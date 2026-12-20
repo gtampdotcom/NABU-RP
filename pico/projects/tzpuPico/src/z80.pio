@@ -1,0 +1,612 @@
+;/////////////////////////////////////////////////////////////////////////////////////////////////////////
+;//
+;// Name:            z80.pio
+;// Created:         Sep 2024
+;// Author(s):       Philip Smart
+;// Description:     Low level Z80 signal control
+;//                  This file contains the logic to cycle emulate a Z80 processor.
+;// Credits:         
+;// Copyright:       (c) 2019-2026 Philip Smart <philip.smart@net2net.org>
+;//
+;// History:         Oct 2024 v1.0 - Initial write of the basic z80 pio module.
+;//
+;// Notes:           See Makefile to enable/disable conditional components
+;//
+;/////////////////////////////////////////////////////////////////////////////////////////////////////////
+;// This source file is free software: you can redistribute it and/or modify
+;// it under the terms of the GNU General Public License as published
+;// by the Free Software Foundation, either version 3 of the License, or
+;// (at your option) any later version.
+;//
+;// This source file is distributed in the hope that it will be useful,
+;// but WITHOUT ANY WARRANTY; without even the implied warranty of
+;// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+;// GNU General Public License for more details.
+;//
+;// You should have received a copy of the GNU General Public License
+;// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+;/////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+.pio_version 1                                                         ; Module for use with RP2350
+
+.define PUBLIC GPIO_UPPER_START      24
+.define PUBLIC Z80_PIN_ADDR_BASE      0
+.define PUBLIC Z80_PIN_DATA_BASE     16
+.define PUBLIC PIO_0                 0
+.define PUBLIC PIO_1                 1
+.define PUBLIC PIO_2                 2
+.define PUBLIC PIO_SM_0              0
+.define PUBLIC PIO_SM_1              1
+.define PUBLIC PIO_SM_2              2
+.define PUBLIC PIO_SM_3              3
+.define PUBLIC Z80_PIN_ADDR_0        Z80_PIN_ADDR_BASE + 0
+.define PUBLIC Z80_PIN_ADDR_1        Z80_PIN_ADDR_BASE + 1
+.define PUBLIC Z80_PIN_ADDR_2        Z80_PIN_ADDR_BASE + 2
+.define PUBLIC Z80_PIN_ADDR_3        Z80_PIN_ADDR_BASE + 3
+.define PUBLIC Z80_PIN_ADDR_4        Z80_PIN_ADDR_BASE + 4
+.define PUBLIC Z80_PIN_ADDR_5        Z80_PIN_ADDR_BASE + 5
+.define PUBLIC Z80_PIN_ADDR_6        Z80_PIN_ADDR_BASE + 6
+.define PUBLIC Z80_PIN_ADDR_7        Z80_PIN_ADDR_BASE + 7
+.define PUBLIC Z80_PIN_ADDR_8        Z80_PIN_ADDR_BASE + 8
+.define PUBLIC Z80_PIN_ADDR_9        Z80_PIN_ADDR_BASE + 9
+.define PUBLIC Z80_PIN_ADDR_10       Z80_PIN_ADDR_BASE +10
+.define PUBLIC Z80_PIN_ADDR_11       Z80_PIN_ADDR_BASE +11
+.define PUBLIC Z80_PIN_ADDR_12       Z80_PIN_ADDR_BASE +12
+.define PUBLIC Z80_PIN_ADDR_13       Z80_PIN_ADDR_BASE +13
+.define PUBLIC Z80_PIN_ADDR_14       Z80_PIN_ADDR_BASE +14
+.define PUBLIC Z80_PIN_ADDR_15       Z80_PIN_ADDR_BASE +15
+.define PUBLIC Z80_PIN_DATA_0        Z80_PIN_DATA_BASE + 0
+.define PUBLIC Z80_PIN_DATA_1        Z80_PIN_DATA_BASE + 1
+.define PUBLIC Z80_PIN_DATA_2        Z80_PIN_DATA_BASE + 2
+.define PUBLIC Z80_PIN_DATA_3        Z80_PIN_DATA_BASE + 3
+.define PUBLIC Z80_PIN_DATA_4        Z80_PIN_DATA_BASE + 4
+.define PUBLIC Z80_PIN_DATA_5        Z80_PIN_DATA_BASE + 5
+.define PUBLIC Z80_PIN_DATA_6        Z80_PIN_DATA_BASE + 6
+.define PUBLIC Z80_PIN_DATA_7        Z80_PIN_DATA_BASE + 7
+.define PUBLIC Z80_PIN_RD            24
+.define PUBLIC Z80_PIN_WR            25
+.define PUBLIC Z80_PIN_BUSACK        26
+.define PUBLIC Z80_PIN_HALT          27
+.define PUBLIC Z80_PIN_M1            28
+.define PUBLIC Z80_PIN_RFSH          29
+.define PUBLIC Z80_PIN_MREQ          30
+.define PUBLIC Z80_PIN_IORQ          31
+.define PUBLIC Z80_PIN_BUSRQ         32
+.define PUBLIC Z80_PIN_INT           33
+.define PUBLIC Z80_PIN_WAIT          34
+.define PUBLIC Z80_PIN_CLK           35
+.define PUBLIC Z80_PIN_CLK_S         Z80_PIN_CLK - Z80_PIN_DATA_0
+.define PUBLIC Z80_PIN_NMI           36
+.define PUBLIC Z80_PIN_RESET         38
+.define PUBLIC Z80_PIN_RD_OFS        Z80_PIN_RD - GPIO_UPPER_START
+.define PUBLIC Z80_PIN_WR_OFS        Z80_PIN_WR - GPIO_UPPER_START
+.define PUBLIC Z80_PIN_BUSACK_OFS    Z80_PIN_BUSACK - GPIO_UPPER_START
+.define PUBLIC Z80_PIN_HALT_OFS      Z80_PIN_HALT - GPIO_UPPER_START
+.define PUBLIC Z80_PIN_M1_OFS        Z80_PIN_M1 - GPIO_UPPER_START
+.define PUBLIC Z80_PIN_RFSH_OFS      Z80_PIN_RFSH - GPIO_UPPER_START
+.define PUBLIC Z80_PIN_MREQ_OFS      Z80_PIN_MREQ - GPIO_UPPER_START
+.define PUBLIC Z80_PIN_IORQ_OFS      Z80_PIN_IORQ - GPIO_UPPER_START
+.define PUBLIC Z80_PIN_BUSRQ_OFS     Z80_PIN_BUSRQ - GPIO_UPPER_START
+.define PUBLIC Z80_PIN_INT_OFS       Z80_PIN_INT - GPIO_UPPER_START
+.define PUBLIC Z80_PIN_WAIT_OFS      Z80_PIN_WAIT - GPIO_UPPER_START
+.define PUBLIC Z80_PIN_CLK_OFS       Z80_PIN_CLK - GPIO_UPPER_START
+.define PUBLIC Z80_PIN_NMI_OFS       Z80_PIN_NMI - GPIO_UPPER_START
+.define PUBLIC Z80_PIN_RESET_OFS     Z80_PIN_RESET - GPIO_UPPER_START
+ 
+; State machine to load a 16bit address onto the Z80 Address Bus.
+; The state machine sets IRQ 0 to indicate it is waiting, waits for the flag
+; to clear then loads the 16bit address out of the fifo onto the pins.
+.program z80_addr
+.wrap_target
+public start_addr:
+    irq set 0
+    wait 0 irq 0                  ; Wait till control starts the sequence.
+    out pindirs, 16               ; Setup direction, normally output unless tri-stating.
+    out pins, 16                  ; Output PC (Z80_PIN_ADDR_0-15)
+.wrap
+
+; State machine to output an 8bit byte onto the Z80 Data Bus.
+; After driving data, waits for /WR to go active (low) then inactive (high),
+; indicating the write cycle has completed, then tristates the data bus.
+; This prevents stale data from persisting on the physical bus in virtual mode,
+; where no subsequent physical bus cycle (M1 fetch / refresh) would otherwise
+; clear it. Works with any number of wait states since it tracks the actual
+; /WR signal rather than using a fixed timeout.
+.program z80_data
+.wrap_target
+public start_data:
+    irq set 1
+    wait 0 irq 1                  ; Wait till control starts the sequence.
+    out pindirs, 8                ; Set direction to output (or input during tri-state BUSRQ).
+    out pins, 8                   ; Output DATA (Z80_PIN_DATA_0-7).
+    wait 0 gpio Z80_PIN_WR        ; Wait for /WR active (low) — write cycle in progress.
+    wait 1 gpio Z80_PIN_WR        ; Wait for /WR inactive (high) — write cycle complete.
+    out pindirs, 8                ; Set final direction, normally input mode.
+.wrap
+
+; State machine to control BUSRQ/BUSACK requests. The SM uses IRQ6 to signal
+; when a BUSRQ state is active.  Bus relinquish/restore pin states are held in
+; scratch registers X (start) and Y (end) — loaded once during init — so the SM
+; never stalls on an empty FIFO regardless of how many /BUSRQ glitches occur.
+;
+; X register (start state): 16-bit packed  <pin values[15:8]> | <pindirs[7:0]>
+; Y register (end state):   same format
+;
+; Pin mapping (OUT base = /RD, 8 pins):
+; MSB->/IORQ | /MREQ | /RFSH | /M1 | /HALT | /BUSACK | /WR | /RD
+;        0       0       0      1      1       1        0     0     - Start pindirs (X[7:0] = 0x1C)
+;        1       1       1      1      1       0        1     1     - Start pin values (X[15:8] = 0xFB)
+;        1       1       1      1      1       1        1     1     - End pindirs (Y[7:0] = 0xFF)
+;        1       1       1      1      1       1        1     1     - End pin values (Y[15:8] = 0xFF)
+;
+; Uses IN pin base = /BUSRQ for the `wait pin` instructions.
+; Does NOT use `wait 1 irq 0` — the busrq SM must never touch IRQ 0 because
+; it shares PIO1 with the cycle SM which uses IRQ 0 for the C code handshake.
+; Even a brief /BUSRQ glitch would consume IRQ 0 via auto-clear, deadlocking
+; the C code in WAIT_CYCLE_READY.  Instead the busrq SM acts immediately:
+; IRQ 6 blocks the cycle SM from starting new cycles, and the C code handles
+; the rest via WAIT_CYCLE_READY / SERVICE_REQUESTS.
+;
+.program z80_busrq
+.wrap_target
+public start_busrq:
+    wait 0 pin 0                  ; Wait for /BUSRQ to go active LOW.
+
+    ; BUSRQ active — act immediately (no IRQ 0 wait).
+    irq set 6                     ; Signal BUSRQ active to cycle SM and C code.
+
+    ; Relinquish bus: load start state from scratch register X.
+    mov osr, x
+    out pindirs, 8                ; Set directions  — tri-state /RD,/WR,/RFSH,/MREQ,/IORQ; output /BUSACK,/HALT,/M1
+    out pins, 8                   ; Set values      — /BUSACK=LOW (acknowledge), others HIGH
+
+    wait 1 pin 0                  ; Wait for /BUSRQ to go inactive HIGH.
+
+    ; Restore bus: load end state from scratch register Y.
+    mov osr, y
+    out pindirs, 8                ; Restore all as outputs.
+    out pins, 8                   ; Restore all HIGH (inactive).
+    irq clear 6                   ; Bus restored — clear BUSRQ flag.
+.wrap
+
+; PIO SM to detect INT status and set IRQ in synchronisity. Reason is for speed,
+; less time to check 3 IRQ's per instruction (BUSRQ,INT,NMI) than 3 GPIO's.
+;.program z80_int
+;.wrap_target
+;public start_int:
+;inthigh:
+;    jmp pin, inthigh              ; Loop while no interrupt.
+;    irq set 5
+;    wait 0 irq 5
+;intlow:
+;    jmp pin, inthigh
+;    jmp intlow
+;.wrap
+
+; PIO SM to detect NMI status and set an IRQ in synchronisity. Reason is for speed,
+; less time to check 3 IRQ's per instruction (BUSRQ,INT,NMI) than 3 GPIO's.
+; Per Z80 datasheet, /NMI is edge-triggered and must be held low for at least one
+; full host clock cycle.  It is sampled on the rising edge of the clock.
+; This program detects /NMI falling edges.  Like the real Z80, NMI is edge-
+; triggered: /NMI must go HIGH then LOW for a new NMI.  After acknowledgment
+; the SM waits for /NMI to deassert before looking for the next falling edge.
+.program z80_nmi
+.wrap_target
+public start_nmi:
+nmihigh:
+    jmp pin, nmihigh              ; Loop while /NMI is high (pin=1 → no NMI).
+    ; /NMI went low — verify it is still low at the next rising clock edge.
+    wait 0 gpio Z80_PIN_CLK       ; Sync to clock low phase.
+    wait 1 gpio Z80_PIN_CLK       ; Wait for rising edge — sample point.
+    jmp pin, nmihigh              ; /NMI released before sample → glitch, ignore.
+    irq set 4                     ; Valid NMI — held low through rising edge.
+    wait 0 irq 4                  ; Wait for the NMI to be detected and cleared.
+    ; Edge trigger: wait for /NMI to deassert before detecting next NMI.
+    ; Without this the SM re-triggers immediately if /NMI stays LOW.
+    wait 1 gpio Z80_PIN_NMI       ; Wait for /NMI HIGH (deasserted).
+.wrap
+
+; State machine to run a Z80 Cycle such as fetch, read, write ioread, iowrite.
+; The code is primarily injected in the main Z80CPU.c module using the out exec
+; mechanism.
+.program z80_cycle
+.side_set 2 opt
+.wrap_target
+public start_cycle:
+    wait 0 irq 6                  ; Pause if BUSRQ active (IRQ 6 set by busrq SM).
+    irq set 0                     ; Signal ready to C code.
+    wait 0 irq 0                  ; Wait till control starts the sequence.
+    wait 0 gpio Z80_PIN_CLK       ; Ensure CLK is LOW before looking for T1 edge.
+    wait 1 gpio Z80_PIN_CLK       ; T1: Wait for LOW→HIGH transition (rising edge).
+cycle_exec:
+    out exec, 16                  ; Fetch instruction (16bit) from OSR.
+    jmp cycle_exec                ; Repeat forever or until instruction makes a jump.
+cycle_wait:
+    wait 1 gpio Z80_PIN_CLK       ; TW: HIGH
+    wait 0 gpio Z80_PIN_CLK       ; TW: LOW - Z80 Samples on this edge.
+cycle_wait_eval:
+    jmp pin, cycle_exec           ; If /WAIT is high, continue fetching instructions.
+    jmp cycle_wait                ; /WAIT low, so must wait another TW cycle.
+cycle_data:
+    wait 1 gpio Z80_PIN_CLK       ; T3: GPIO35 high
+    wait 0 gpio Z80_PIN_CLK       ; T3: GPIO35 low
+    in pins, 8                    ; Sample data
+    jmp cycle_end                 ; Signals to idle.
+cycle_refresh:
+    set pins, 0b1101 side 0b11    ; /IORQ, /MREQ, /RFSH, /M1, Side: /WR /RD -> Set /M1 high, /MREQ high, /RD high, /RFSH low
+    wait 0 gpio Z80_PIN_CLK       ; T3: GPIO35 low
+    set pins, 0b1001 side 0b11    ; /IORQ, /MREQ, /RFSH, /M1, Side: /WR /RD -> Set /M1 high, /MREQ low, /RD high, /RFSH low
+    wait 1 gpio Z80_PIN_CLK       ; T4: GPIO35 high
+    wait 0 gpio Z80_PIN_CLK       ; T4: GPIO35 low
+    set pins, 0b1101 side 0b11    ; /IORQ, /MREQ, /RFSH, /M1, Side: /WR /RD -> Set /M1 high, /MREQ high, /RD high, /RFSH low
+cycle_end:
+    set pins, 0b1111 side 0b11    ; /IORQ, /MREQ, /RFSH, /M1, Side: /WR /RD -> Set /M1 high, /MREQ high, /RD high, /RFSH high
+.wrap
+
+; A refresh state, performs a fetch but doesnt read the data and then goes onto refresh state. This SM is used
+; when the RP2350 is executing Z80 code internally and ensures DRAM is refreshed.
+;.program z80_refresh
+;.side_set 2 opt
+;.wrap_target
+;public start_refresh:
+;    irq set 5
+;    wait 0 irq 5                  ; Wait until Output of PC (Z80_PIN_ADDR_0-15) has been performed.
+;    wait 1 gpio Z80_PIN_CLK       ; T3: GPIO35 high
+;    set pins, 0b1101 side 0b11    ; /IORQ, /MREQ, /RFSH, /M1, Side: /WR /RD -> Set /M1 high, /MREQ high, /RD high, /RFSH low
+;    wait 0 gpio Z80_PIN_CLK       ; T3: GPIO35 low
+;    set pins, 0b1001 side 0b11    ; /IORQ, /MREQ, /RFSH, /M1, Side: /WR /RD -> Set /M1 high, /MREQ low, /RD high, /RFSH low
+;    wait 1 gpio Z80_PIN_CLK       ; T4: GPIO35 high
+;    wait 0 gpio Z80_PIN_CLK       ; T4: GPIO35 low
+;    set pins, 0b1101 side 0b11 [3]; /IORQ, /MREQ, /RFSH, /M1, Side: /WR /RD -> Set /M1 high, /MREQ high, /RD high, /RFSH low
+;    set pins, 0b1111 side 0b11    ; /IORQ, /MREQ, /RFSH, /M1, Side: /WR /RD -> Set /M1 high, /MREQ high, /RD high, /RFSH high
+;
+;    set pins, 0b1110 side 0b11    ; /IORQ, /MREQ, /RFSH, /M1, Side: /WR /RD -> Set /M1 low
+;    wait 0 gpio Z80_PIN_CLK       ; T1: GPIO35 low
+;    set pins, 0b1010 side 0b10    ; /IORQ, /MREQ, /RFSH, /M1, Side: /WR /RD -> Set /M1 low, /MREQ low, /RD low
+;waitrefresh:
+;    wait 1 gpio Z80_PIN_CLK       ; T2: GPIO35 high
+;    wait 0 gpio Z80_PIN_CLK       ; T2: GPIO35 low
+;
+;    jmp pin, nowaitrefresh        ; WAIT is high, so dont add wait states.
+;    jmp waitrefresh               ; Add wait state TW.
+;nowaitrefresh:
+;    wait 1 gpio Z80_PIN_CLK       ; T3: GPIO35 high
+;    set pins, 0b1101 side 0b11    ; /IORQ, /MREQ, /RFSH, /M1, Side: /WR /RD -> Set /M1 high, /MREQ high, /RD high, /RFSH low
+;    wait 0 gpio Z80_PIN_CLK       ; T3: GPIO35 low
+;    set pins, 0b1001 side 0b11    ; /IORQ, /MREQ, /RFSH, /M1, Side: /WR /RD -> Set /M1 high, /MREQ low, /RD high, /RFSH low
+;    wait 1 gpio Z80_PIN_CLK       ; T4: GPIO35 high
+;    wait 0 gpio Z80_PIN_CLK       ; T4: GPIO35 low
+;    set pins, 0b1101 side 0b11 [1]; /IORQ, /MREQ, /RFSH, /M1, Side: /WR /RD -> Set /M1 high, /MREQ high, /RD high, /RFSH low
+;    set pins, 0b1111 side 0b11    ; /IORQ, /MREQ, /RFSH, /M1, Side: /WR /RD -> Set /M1 high, /MREQ high, /RD high, /RFSH high
+;.wrap
+
+; State machine to generate a requested number of wait states. 
+; The state machine is used for pacing internal ARM processing.
+.program z80_wait
+.wrap_target
+public start_wait:
+    pull block                    ; Fetch required number of wait states.
+    out  x, 32                    ; Place into scratch register for count down.
+wt1:
+    wait 1 gpio Z80_PIN_CLK       ; TW: GPIO35 high
+    wait 0 gpio Z80_PIN_CLK       ; TW: GPIO35 low
+    jmp x-- wt1                   ; Loop for the requested number of wait states.
+    irq set 1                     ; Indicate end of program, x wait states inserted.
+.wrap
+
+; State machine to synchronise program flow with the host clock.
+; Wait for the rising edge of the host clock and set an IRQ to indicate starting T-Cycle.
+.program z80_sync
+.wrap_target
+public start_sync:
+    wait 0 irq 2                  ; Wait till previous detection cleared, primed for next detection.
+    wait 1 gpio Z80_PIN_CLK       ; T1: GPIO35 high
+    irq set 2                     ; Indicate start of T1 detected.
+.wrap
+
+; PIO SM to detect RESET status and set an IRQ in synchronisity. Reason is for speed,
+; and also the pulse width is too short to be detected whilst emulation running.
+; The Z80 spec requires /RESET to be held low for at least 3 clock cycles.
+; The required T-cycle count is pushed into the TX FIFO once from the C setup code,
+; loaded into Y as permanent storage, and copied into X for each detection attempt.
+; If /RESET goes high during the count, detection restarts.
+.program z80_reset
+public start_reset:
+    pull block                    ; Fetch T-cycle count from FIFO (once at init).
+    mov y, osr                    ; Store permanently in Y.
+.wrap_target
+resethigh:
+    jmp pin, resethigh            ; Loop while /RESET is high (pin=1 → no reset).
+    ; /RESET went low.
+    mov x, y                      ; Reload counter from Y.
+    jmp !x, resetfire             ; If count=0, fire immediately (no clock sync).
+resetwait:
+    wait 0 gpio Z80_PIN_CLK       ; Wait for clock low.
+    wait 1 gpio Z80_PIN_CLK       ; Wait for rising edge.
+    jmp pin, resethigh            ; Abort if /RESET released early.
+    jmp x--, resetwait            ; Decrement and loop.
+resetfire:
+    irq set 3                     ; /RESET held for N T-cycles → valid reset.
+    wait 0 irq 3                  ; Wait for software to acknowledge.
+.wrap
+
+;-----------------------------------------------------------------------------------------------------------------
+; These are the basic pio programs for z80 cycle recreation. They have been embedded within the C code of the
+; Z80CPU.c module. This is primarily due to limited PIO program space.
+; NB. Z80_PIN_CLK_S is used as the PIO is known. Normally if you write a program using wait x gpio Z80_PIN_CLK
+;     the the initialisation routines would adjust the pin to account for the base offset.
+;-----------------------------------------------------------------------------------------------------------------
+
+.program z80_fetch
+.side_set 2 opt
+.wrap_target
+public start_fetch:
+    irq set 1
+    wait 1 gpio Z80_PIN_CLK_S     ; T1: GPIO35 high
+    wait 0 irq 1                  ; Wait to Output PC (Z80_PIN_ADDR_0-15)
+
+   ;out pins, 16                  ; Output PC (Z80_PIN_ADDR_0-15)
+    set pins, 0b1110 side 0b11    ; /IORQ, /MREQ, /RFSH, /M1, Side: /WR /RD -> Set /M1 low
+    wait 0 gpio Z80_PIN_CLK_S     ; T1: GPIO35 low
+    set pins, 0b1010 side 0b10    ; /IORQ, /MREQ, /RFSH, /M1, Side: /WR /RD -> Set /M1 low, /MREQ low, /RD low
+waitfetch:
+    wait 1 gpio Z80_PIN_CLK_S     ; T2: GPIO35 high
+    wait 0 gpio Z80_PIN_CLK_S     ; T2: GPIO35 low
+
+    jmp pin, nowaitfetch          ; WAIT is high, so dont add wait states.
+    jmp waitfetch                 ; Add wait state TW.
+nowaitfetch:
+
+    wait 1 gpio Z80_PIN_CLK_S     ; T3: GPIO35 high
+
+    in pins, 8                    ; Read opcode (Z80_PIN_DATA_0-7)
+    irq set 1
+    wait 0 irq 1                  ; Wait to Output RFSH Address (Z80_PIN_ADDR_0-15)
+   ;out pins, 16                  ; Output RFSH Address (Z80_PIN_ADDR_0-15)
+    set pins, 0b1101 side 0b11    ; /IORQ, /MREQ, /RFSH, /M1, Side: /WR /RD -> Set /M1 high, /MREQ high, /RD high, /RFSH low
+    wait 0 gpio Z80_PIN_CLK_S     ; T3: GPIO35 low
+    set pins, 0b1001 side 0b11    ; /IORQ, /MREQ, /RFSH, /M1, Side: /WR /RD -> Set /M1 high, /MREQ low, /RD high, /RFSH low
+    wait 1 gpio Z80_PIN_CLK_S     ; T4: GPIO35 high
+    wait 0 gpio Z80_PIN_CLK_S     ; T4: GPIO35 low
+    set pins, 0b1101 side 0b11 [1]; /IORQ, /MREQ, /RFSH, /M1, Side: /WR /RD -> Set /M1 high, /MREQ high, /RD high, /RFSH low
+    set pins, 0b1111 side 0b11    ; /IORQ, /MREQ, /RFSH, /M1, Side: /WR /RD -> Set /M1 high, /MREQ high, /RD high, /RFSH high
+.wrap
+
+.program z80_mem_read
+.side_set 2 opt
+.wrap_target
+public start_mem_read:
+   ;irq set 2
+   ;wait 1 gpio Z80_PIN_CLK_S     ; T1: GPIO35 high
+   ;wait 0 irq 2                  ; Wait till control starts the sequence.
+
+   ;out pins, 16                  ; Output address (Z80_PIN_ADDR_0-15)
+    wait 0 gpio Z80_PIN_CLK_S     ; EXEC T1: GPIO35 low
+
+    set pins, 0b1011 side 0b10    ; EXEC /IORQ, /MREQ, /RFSH, /M1, Side: /WR /RD -> Set /MREQ low, /RD low
+waitread:
+    wait 1 gpio Z80_PIN_CLK_S     ; EXEC T2: GPIO35 high
+    wait 0 gpio Z80_PIN_CLK_S     ; EXEC T2: GPIO35 low
+
+    jmp pin, nowaitread           ; WAIT is high, so dont add wait states.
+    jmp waitread                  ; Add wait state TW.
+nowaitread:
+    wait 1 gpio Z80_PIN_CLK_S     ; EXEC2 T3: GPIO35 high
+    wait 0 gpio Z80_PIN_CLK_S     ; EXEC2 T3: GPIO35 low
+    in pins, 8                    ; EXEC2 Read data (Z80_PIN_DATA_0-7)
+    set pins, 0b1111 side 0b11    ; EXEC2 /MREQ, /IORQ, /RFSH, /M1, Side: /RD -> Set /MREQ high, /RD high
+.wrap
+
+.program z80_mem_write
+.side_set 2 opt
+.wrap_target
+public start_mem_write:
+    irq set 0
+    wait 1 gpio Z80_PIN_CLK_S     ; T1: GPIO35 high
+    wait 0 irq 0                  ; Wait till control starts the sequence.
+
+   ;out pins, 16                  ; Output address (Z80_PIN_ADDR_0-15)
+    wait 0 gpio Z80_PIN_CLK_S     ; T1: GPIO35 low
+    set pins, 0b1011 side 0b11    ; /IORQ, /MREQ, /RFSH, /M1, Side: /WR /RD -> Set /MREQ low, /WR high
+   ;out pins, 8                   ; Output data (Z80_PIN_DATA_0-7)
+
+waitwrite:
+    wait 1 gpio Z80_PIN_CLK_S     ; T2: GPIO35 high
+    wait 0 gpio Z80_PIN_CLK_S     ; T2: GPIO35 low
+    set pins, 0b1011 side 0b01    ; /IORQ, /MREQ, /RFSH, /M1, Side: /WR /RD -> Set /MREQ low, /WR low
+
+    jmp pin, nowaitwrite          ; WAIT is high, so dont add wait states.
+    jmp waitwrite                 ; Add wait state TW.
+nowaitwrite:
+
+    wait 1 gpio Z80_PIN_CLK_S     ; T3: GPIO35 high
+    wait 0 gpio Z80_PIN_CLK_S     ; T3: GPIO35 low
+    set pins, 0b1111 side 0b11    ; /IORQ, /MREQ, /RFSH, /M1, Side: /WR /RD -> Set /MREQ high, /WR high
+.wrap
+
+.program z80_io_read
+.side_set 2 opt
+.wrap_target
+public start:
+    irq set 0
+    wait 1 gpio Z80_PIN_CLK_S     ; T1: GPIO35 high
+    wait 0 irq 0                  ; Wait till control starts the sequence.
+   ;out pins, 16                  ; Output port address (Z80_PIN_ADDR_0-15)
+    wait 0 gpio Z80_PIN_CLK_S     ; T1: GPIO35 low
+
+    wait 1 gpio Z80_PIN_CLK_S     ; EXEC T2: GPIO35 high
+    set pins, 0b0111 side 0b10    ; EXEC /IORQ, /MREQ, /RFSH, /M1, Side: /WR /RD -> Set /IORQ low, /RD low
+
+    wait 0 gpio Z80_PIN_CLK_S     ; T2: GPIO35 low
+waitreadio:
+    wait 1 gpio Z80_PIN_CLK_S     ; TW: GPIO35 high
+    wait 0 gpio Z80_PIN_CLK_S     ; TW: GPIO35 low
+
+    jmp pin, nowaitreadio         ; WAIT is high, so dont add wait states.
+    jmp waitreadio                ; Add wait state TW.
+nowaitreadio:
+
+    wait 1 gpio Z80_PIN_CLK_S     ; T3: GPIO35 high
+    wait 0 gpio Z80_PIN_CLK_S     ; T3: GPIO35 low
+    in pins, 8                    ; Read data (Z80_PIN_DATA_0-7)
+    set pins, 0b1111 side 0b11    ; /MREQ, /IORQ, /RFSH, /M1, Side: /RD -> Set /IORQ high, /RD high
+.wrap
+
+.program z80_io_write
+.side_set 2 opt
+.wrap_target
+public start:
+    irq set 0
+    wait 1 gpio Z80_PIN_CLK_S     ; T1: GPIO35 high
+    wait 0 irq 0                  ; Wait till control starts the sequence.
+
+   ;out pins, 16                  ; Output address (Z80_PIN_ADDR_0-15)
+    wait 0 gpio Z80_PIN_CLK_S     ; T1: GPIO35 low
+   ;out pins, 8                   ; Output data (Z80_PIN_DATA_0-7)
+    wait 1 gpio Z80_PIN_CLK_S     ; T2: GPIO35 high
+    set pins, 0b0111 side 0b01    ; /IORQ, /MREQ, /RFSH, /M1, Side: /WR /RD -> Set /IORQ low, /WR low
+    wait 0 gpio Z80_PIN_CLK_S     ; T2: GPIO35 low
+waitwriteio:
+    wait 1 gpio Z80_PIN_CLK_S     ; TW: GPIO35 high
+    wait 0 gpio Z80_PIN_CLK_S     ; TW: GPIO35 low
+
+    jmp pin, nowaitwriteio        ; WAIT is high, so dont add wait states.
+    jmp waitwriteio               ; Add wait state TW.
+nowaitwriteio:
+    wait 1 gpio Z80_PIN_CLK_S     ; T3: GPIO35 high
+    wait 0 gpio Z80_PIN_CLK_S     ; T3: GPIO35 low
+    set pins, 0b1111 side 0b11    ; /IORQ, /MREQ, /RFSH, /M1, Side: /WR /RD -> Set /IORQ high, /WR high
+.wrap
+
+.program z80_clk_sync
+.wrap_target      
+public start_clk_sync:
+    wait 1 gpio Z80_PIN_HALT      ; CLK high (GPIO35)
+    set pins, 0b1                 ; Set GPIO27 high
+   ;set pindirs, 0b1              ; Ensure GPIO27 is output
+    wait 0 gpio Z80_PIN_HALT      ; CLK low
+    set pins, 0b0                 ; Set GPIO27 low
+   ;set pindirs, 0b1
+.wrap
+
+; IM0 / IM2 Interrupt Acknowledge
+.program z80_int_ack_im02
+.side_set 2 opt
+.wrap_target
+public start_im02:
+    irq set 1
+    wait 1 gpio Z80_PIN_CLK_S     ; T1: GPIO35 high
+    wait 0 irq 1                  ; Wait to Output PC (Z80_PIN_ADDR_0-15)
+
+    set pins, 0b1110 side 0b11    ; /IORQ, /MREQ, /RFSH, /M1, Side: /WR /RD -> Set /M1 low
+    wait 0 gpio Z80_PIN_CLK_S     ; T1: GPIO35 low
+
+    wait 1 gpio Z80_PIN_CLK_S     ; T2: GPIO35 high
+    wait 0 gpio Z80_PIN_CLK_S     ; T2: GPIO35 low
+
+    wait 1 gpio Z80_PIN_CLK_S     ; TW1: GPIO35 high
+    wait 0 gpio Z80_PIN_CLK_S     ; TW1: GPIO35 low
+    set pins, 0b0110 side 0b11    ; /IORQ, /MREQ, /RFSH, /M1, Side: /WR /RD -> Set /M1 low, /IORQ low
+
+waitinta02:
+    wait 1 gpio Z80_PIN_CLK_S     ; TW2: GPIO35 high
+    wait 0 gpio Z80_PIN_CLK_S     ; TW2: GPIO35 low
+
+    jmp pin, nowaitinta02         ; WAIT is high, so dont add wait states.
+    jmp waitinta02                ; Add wait state TW.
+nowaitinta02:
+
+    in pins, 8                    ; Read vector (Z80_PIN_DATA_0-7)
+    wait 1 gpio Z80_PIN_CLK_S     ; T3: GPIO35 high
+
+    irq set 1
+    wait 0 irq 1                  ; Wait to Output RFSH Address (Z80_PIN_ADDR_0-15)
+    set pins, 0b1101 side 0b11    ; /IORQ, /MREQ, /RFSH, /M1, Side: /WR /RD -> Set /M1 high, /IORQ high, /RD high, /RFSH low
+    wait 0 gpio Z80_PIN_CLK_S     ; T3: GPIO35 low
+    set pins, 0b1001 side 0b11    ; /IORQ, /MREQ, /RFSH, /M1, Side: /WR /RD -> Set /M1 high, /MREQ low, /RD high, /RFSH low
+    wait 1 gpio Z80_PIN_CLK_S     ; T4: GPIO35 high
+    wait 0 gpio Z80_PIN_CLK_S     ; T4: GPIO35 low
+    set pins, 0b1101 side 0b11    ; /IORQ, /MREQ, /RFSH, /M1, Side: /WR /RD -> Set /M1 high, /MREQ high, /RD high, /RFSH low
+    wait 0 irq 6                  ; Halt if BUSRQ is asserted.
+.wrap
+
+; IM1 Interrupt Acknowledge - Basically a standard fetch operation but
+; with 3 T state pause at the end (adjusted to balance time for emulation
+; to process).
+.program z80_int_ack_im1
+.side_set 2 opt
+.wrap_target
+public start_im1:
+    irq set 1
+    wait 1 gpio Z80_PIN_CLK_S     ; T1: GPIO35 high
+    wait 0 irq 1                  ; Wait to Output PC (Z80_PIN_ADDR_0-15)
+
+    set pins, 0b1110 side 0b11    ; /IORQ, /MREQ, /RFSH, /M1, Side: /WR /RD -> Set /M1 low
+    wait 0 gpio Z80_PIN_CLK_S     ; T1: GPIO35 low
+    set pins, 0b1010 side 0b10    ; /IORQ, /MREQ, /RFSH, /M1, Side: /WR /RD -> Set /M1 low, /MREQ low, /RD low
+waitinta1:
+    wait 1 gpio Z80_PIN_CLK_S     ; T2: GPIO35 high
+    wait 0 gpio Z80_PIN_CLK_S     ; T2: GPIO35 low
+
+    jmp pin, nowaitinta1          ; WAIT is high, so dont add wait states.
+    jmp waitinta1                 ; Add wait state TW.
+nowaitinta1:
+
+    wait 1 gpio Z80_PIN_CLK_S     ; T3: GPIO35 high
+
+    in pins, 8                    ; Read opcode (Z80_PIN_DATA_0-7)
+    irq set 1
+    wait 0 irq 1                  ; Wait to Output RFSH Address (Z80_PIN_ADDR_0-15)
+    set pins, 0b1101 side 0b11    ; /IORQ, /MREQ, /RFSH, /M1, Side: /WR /RD -> Set /M1 high, /MREQ high, /RD high, /RFSH low
+    wait 0 gpio Z80_PIN_CLK_S     ; T3: GPIO35 low
+    set pins, 0b1001 side 0b11    ; /IORQ, /MREQ, /RFSH, /M1, Side: /WR /RD -> Set /M1 high, /MREQ low, /RD high, /RFSH low
+    wait 1 gpio Z80_PIN_CLK_S     ; T4: GPIO35 high
+    wait 0 gpio Z80_PIN_CLK_S     ; T4: GPIO35 low
+    set pins, 0b1101 side 0b11 [1]; /IORQ, /MREQ, /RFSH, /M1, Side: /WR /RD -> Set /M1 high, /MREQ high, /RD high, /RFSH low
+    set pins, 0b1111 side 0b11    ; /IORQ, /MREQ, /RFSH, /M1, Side: /WR /RD -> Set /M1 high, /MREQ high, /RD high, /RFSH high
+
+    wait 1 gpio Z80_PIN_CLK_S     ; T5: GPIO35 high
+    wait 0 gpio Z80_PIN_CLK_S     ; T5: GPIO35 low
+    wait 1 gpio Z80_PIN_CLK_S     ; T6: GPIO35 high
+    wait 0 gpio Z80_PIN_CLK_S     ; T6: GPIO35 low
+    wait 1 gpio Z80_PIN_CLK_S     ; T7: GPIO35 high
+    wait 0 gpio Z80_PIN_CLK_S     ; T7: GPIO35 low
+.wrap
+
+; NMI Interrupt Acknowledge - Basically a standard fetch but one extra T-State
+; at the end where the Z80 would use internally.
+.program z80_nmi_ack
+.side_set 2 opt
+.wrap_target
+public start_nmia:
+    irq set 1
+    wait 1 gpio Z80_PIN_CLK_S     ; T1: GPIO35 high
+    wait 0 irq 1                  ; Wait to Output PC (Z80_PIN_ADDR_0-15)
+
+    set pins, 0b1110 side 0b11    ; /IORQ, /MREQ, /RFSH, /M1, Side: /WR /RD -> Set /M1 low
+    wait 0 gpio Z80_PIN_CLK_S     ; T1: GPIO35 low
+    set pins, 0b1010 side 0b10    ; /IORQ, /MREQ, /RFSH, /M1, Side: /WR /RD -> Set /M1 low, /MREQ low, /RD low
+waitnmia:
+    wait 1 gpio Z80_PIN_CLK_S     ; T2: GPIO35 high
+    wait 0 gpio Z80_PIN_CLK_S     ; T2: GPIO35 low
+
+    jmp pin, nowaitnmia           ; WAIT is high, so dont add wait states.
+    jmp waitnmia                  ; Add wait state TW.
+nowaitnmia:
+
+    wait 1 gpio Z80_PIN_CLK_S     ; T3: GPIO35 high
+
+    in pins, 8                    ; Read opcode (Z80_PIN_DATA_0-7)
+    irq set 1
+    wait 0 irq 1                  ; Wait to Output RFSH Address (Z80_PIN_ADDR_0-15)
+    set pins, 0b1101 side 0b11    ; /IORQ, /MREQ, /RFSH, /M1, Side: /WR /RD -> Set /M1 high, /MREQ high, /RD high, /RFSH low
+    wait 0 gpio Z80_PIN_CLK_S     ; T3: GPIO35 low
+    set pins, 0b1001 side 0b11    ; /IORQ, /MREQ, /RFSH, /M1, Side: /WR /RD -> Set /M1 high, /MREQ low, /RD high, /RFSH low
+    wait 1 gpio Z80_PIN_CLK_S     ; T4: GPIO35 high
+    wait 0 gpio Z80_PIN_CLK_S     ; T4: GPIO35 low
+    set pins, 0b1101 side 0b11 [1]; /IORQ, /MREQ, /RFSH, /M1, Side: /WR /RD -> Set /M1 high, /MREQ high, /RD high, /RFSH low
+    set pins, 0b1111 side 0b11    ; /IORQ, /MREQ, /RFSH, /M1, Side: /WR /RD -> Set /M1 high, /MREQ high, /RD high, /RFSH high
+
+    wait 1 gpio Z80_PIN_CLK_S     ; T5: GPIO35 high
+    wait 0 gpio Z80_PIN_CLK_S     ; T5: GPIO35 low
+.wrap

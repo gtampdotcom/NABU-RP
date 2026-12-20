@@ -1,0 +1,5 @@
+/* pico6809 (6809 host) - device stylesheet.
+ * The shared layout and theme live in common-ui.css so the device files cannot drift apart
+ * again. Add pico6809-specific rules below the import.
+ */
+@import url("common-ui.css");

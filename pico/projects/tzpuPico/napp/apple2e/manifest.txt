@@ -1,0 +1,5 @@
+# What the Apple IIe opens when it is in the menu's plugins/ folder (see NabuApp.h).
+version=0.5
+ext=.do .po .nib .hdv .2mg
+folder=apple2 apple2e appleii appleiie
+folderext=.dsk .zip .do .po .nib .hdv .2mg

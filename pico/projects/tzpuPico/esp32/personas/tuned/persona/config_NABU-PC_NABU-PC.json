@@ -1,0 +1,150 @@
+/* picoZ80 JSON Configuration
+   Target: NABU Personal Computer
+
+   NABU PC Architecture:
+     Z80A at 3.58MHz (10.738635MHz / 3).
+     64KB RAM + 4KB (Rev A) or 8KB (Rev B / Ver 29) IPL ROM at 0x0000, switched out by
+     control register (port 0x00) bit 0.
+     TMS9918A VDP (0xA0-0xA1), AY-3-8910 PSG (0x40-0x41, its I/O ports are the interrupt
+     mask/status), 8251 keyboard UART (0x90-0x91), TR1863 HCCA UART (0x80), printer (0xB0),
+     option card slots (0xC0-0xFF). F9318 priority encoder supplies the IM2 vector.
+
+   Virtual Mode:
+     RAM and the IPL ROM are held in PSRAM. The ROM is taken from the driver "rom" file if one
+     is enabled (put the image on the SD card, e.g. roms/nabu/), otherwise mirrored from the
+     board; its size (4K/8K) is detected either way.
+     Partition 1: virtual network adapter. Images are served from the SD card directory named
+       in the NabuHCCA "file" parameter (default "nabu"): <IIIIII>.nabu or <IIIIII>.pak, e.g.
+       nabu/000001.nabu is the boot image. Name a .nabu file instead of a directory to boot it
+       directly as image 000001.
+     Partition 2: physical HCCA - the real network adapter (or a serial bridge) on the HCCA
+       socket.
+     Everything else passes through to the physical hardware.
+
+   Firmware: NabuZ80 (build_tzpuPico.sh nabu).
+
+   Initialisation Order:
+   1.  Default: All Physical
+   2.  Apply Core Configuration.
+   3.  Apply Driver Configuration.
+   4.  Apply Memory Configuration.
+   5.  Apply IO Configuration.
+*/
+
+{
+  "rp2350": {
+            "core": {
+                    "voltage":   1.15,
+                    "cpufreq":   240000000,
+                    "psramfreq": 133000000
+                    },
+            "z80": [
+                    /* Bootloader Configuration (not used) */
+                    {
+                    },
+
+                    /* RP2350 Partition 1: NABU PC (Virtual driver, Virtual network adapter) */
+                    {
+                    "core":   {
+                              "voltage":    1.20,
+                              "cpufreq":    320000000,
+                              "psramfreq":  133000000
+                              },
+                    "memory": [   {
+                                  "enable":     0,
+                                  "addr":       0x0000,
+                                  "size":       0x10000,
+                                  "type":       "PHYSICAL",
+                                  "func":       "",
+                                  "tcycwait":   0,
+                                  "tcycsync":   0,
+                                  "bank":       0,
+                                  "task":       "",
+                                  "file":       "",
+                                  "fileofs":    0
+                                  }
+                              ],
+                    "io":     [   {
+                                  "enable":     0,
+                                  "addr":       0x0000,
+                                  "size":       0x10000,
+                                  "type":       "PHYSICAL",
+                                  "func":       ""
+                                  }
+                              ],
+                    "drivers":[   {
+                                  "name":       "NabuPC",
+                                  "enable":     1,
+                                  "type":       "VIRTUAL",
+                                  "rom":        [ {
+                                                  "file":     "roms/nabu/nabupc-u53-90020060-reva-2732.bin",
+                                                  "enable":   0
+                                                  }
+                                                ],
+                                  "if":         [
+                                                  {
+                                                  "name":     "NabuHCCA",
+                                                  "type":     "VIRTUAL",
+                                                  "enable":   1,
+                                                  "param":    [ {
+                                                                "file":       "nabu",
+                                                                "enable":     1
+                                                                }
+                                                              ]
+                                                  }
+                                                ]
+                                  }
+                              ]
+                    },
+
+                    /* RP2350 Partition 2: NABU PC (Virtual driver, Physical network adapter) */
+                    {
+                    "core":   {
+                              "voltage":    1.20,
+                              "cpufreq":    320000000,
+                              "psramfreq":  133000000
+                              },
+                    "memory": [   {
+                                  "enable":     0,
+                                  "addr":       0x0000,
+                                  "size":       0x10000,
+                                  "type":       "PHYSICAL",
+                                  "func":       "",
+                                  "tcycwait":   0,
+                                  "tcycsync":   0,
+                                  "bank":       0,
+                                  "task":       "",
+                                  "file":       "",
+                                  "fileofs":    0
+                                  }
+                              ],
+                    "io":     [   {
+                                  "enable":     0,
+                                  "addr":       0x0000,
+                                  "size":       0x10000,
+                                  "type":       "PHYSICAL",
+                                  "func":       ""
+                                  }
+                              ],
+                    "drivers":[   {
+                                  "name":       "NabuPC",
+                                  "enable":     1,
+                                  "type":       "VIRTUAL",
+                                  "rom":        [ {
+                                                  "file":     "roms/nabu/nabupc-u53-90020060-reva-2732.bin",
+                                                  "enable":   0
+                                                  }
+                                                ],
+                                  "if":         [
+                                                  {
+                                                  "name":     "NabuHCCA",
+                                                  "type":     "PHYSICAL",
+                                                  "enable":   1
+                                                  }
+                                                ]
+                                  }
+                              ]
+                    }
+                   ]
+          }
+}
