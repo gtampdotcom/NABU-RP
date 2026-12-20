@@ -1035,7 +1035,7 @@ brnew:  call info
         ld hl,0FFFFh
         ld (ltop),hl
         call cls
-        ld a,12                 ; row 0 (drawlist): the title in its colour, the folder, the page
+        ld a,7                  ; row 0 (drawlist): the title ("NABU-RP") in its colour, the folder, the page
         ld (plen),a
         ld bc,0*256+1
         ld a,TITC
