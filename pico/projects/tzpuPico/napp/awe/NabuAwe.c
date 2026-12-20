@@ -66,6 +66,10 @@
 
 #define PIC_COLOURS     256
 #define PIC_PIX         uint8_t
+#ifdef NFW_QUEUE
+#define PIC_DEFER                                       // What is seen changes in the blank (NabuPic.inl picCommit, picOut).
+#define PIC_OUT
+#endif
 #include "NabuPic.inl"
 #include "NabuAweData.inl"
 
@@ -235,6 +239,7 @@ static uint8_t   *aweBlock, *aweScriptBak, *aweScriptCur, *aweVidCur;
 static uint8_t   *segPal, *segCode, *segVid1, *segVid2;
 static bool       useSegVid2;
 static uint16_t   curPart, nextPart;
+static int        nextPos = -1;                         // Where in it: variable 0, as its access codes have it. -1: as it is.
 
 typedef struct { int size; uint32_t crc, bits; uint8_t *dst; const uint8_t *src; } t_AweUnpack;
 
@@ -1316,7 +1321,7 @@ static AWE_HOT void aweSound(void)
 // ---------------------------------------------------------------------------
 enum { DIR_LEFT = 1, DIR_RIGHT = 2, DIR_UP = 4, DIR_DOWN = 8 };
 static uint8_t  aweStickSel, aweStick[2], aweArrows;
-static bool     aweYes, aweCode;
+static bool     aweYes, aweCode, aweSkip;              // aweSkip: the button, the space bar, GO, YES or ESC went down.
 static uint32_t aweSpaceUntil;
 static uint8_t  aweLastChar;
 
@@ -1332,18 +1337,26 @@ static AWE_HOT void aweKeys(void)
         else if (b >= 0xA0 && b < 0xC0)
         {
             if (aweStickSel <= 1)
+            {
+                aweSkip = aweSkip || ((b & 0x10) && !(aweStick[aweStickSel] & 0x10));
                 aweStick[aweStickSel] = (uint8_t)(b & 0x1F);
+            }
         }
         else if (b >= 0xE0 && b <= 0xE3)                // Right left up down.
             aweArrows |= (uint8_t)(b == 0xE0 ? DIR_RIGHT : b == 0xE1 ? DIR_LEFT : b == 0xE2 ? DIR_UP : DIR_DOWN);
         else if (b >= 0xF0 && b <= 0xF3)
             aweArrows &= (uint8_t)~(b == 0xF0 ? DIR_RIGHT : b == 0xF1 ? DIR_LEFT : b == 0xF2 ? DIR_UP : DIR_DOWN);
         else if (b == 0xE7 || b == 0xE4)                // YES, >>>
-            aweYes = true;
+            aweYes = aweSkip = true;
         else if (b == 0xF7 || b == 0xF4)
             aweYes = false;
         else if (b == ' ' || b == '\r')                // The space bar, GO: a press.
+        {
             aweSpaceUntil = aweFrames + 10;
+            aweSkip       = true;
+        }
+        else if (b == 0x1B)
+            aweSkip = true;
         else if (b == 0x7F || b == 8)
             aweLastChar = 8;
         else if (b < 0x80 && ((b | 0x20) >= 'a' && (b | 0x20) <= 'z'))
@@ -1446,8 +1459,9 @@ static AWE_HOT void setupTasks(void)
 {
     if (nextPart != 0)
     {
-        restartAt(nextPart, -1);
+        restartAt(nextPart, nextPos);
         nextPart = 0;
+        nextPos  = -1;
     }
     for (int i = 0; i < 64; i++)
     {
@@ -1813,6 +1827,7 @@ static bool aweStart(void)
     if (aweType == AT_DOS)
         aweVars[0xE4] = 20;
     curPart = nextPart = 0;
+    nextPos = -1;
     aweTask = -1;
     aweDisplayPage = -1;
     restartAt(PART_INTRO, -1);
@@ -1839,6 +1854,14 @@ static AWE_HOT void aweFrame(void)
     }
     if (!aweOk || aweHalt)
         return;
+    if (aweSkip && curPart == PART_INTRO && nextPart == 0 && aweFrames > 60)   // Not by the key that started the game.
+    {
+        nextPart = PART_WATER;                          // As its access code does.
+        nextPos  = 10;
+        aweSpaceUntil = 0;
+        aweLog("introduction skipped");
+    }
+    aweSkip = false;
     int shown = aweShown;
     for (int pass = 0; pass < 8 && !aweHalt; pass++)    // Until a display is made, or one waits.
     {
@@ -1859,12 +1882,19 @@ void AWE_HOT NabuAwe_Line(t_Z80CPU *cpu)
 #endif
     if (!picStep(cpu))
         return;
+#ifdef PIC_OUT
+    picOut(cpu);
+#endif
     if (picY == 0)
         aweFrame();
     if (picY == 240)
     {
+#ifdef PIC_OUT
+        picOutShow(cpu);
+#else
         if (picDue())
             picShow(cpu);
+#endif
 #ifdef NABU_HOST
         NabuHost_AweFrame();
 #endif
@@ -1904,7 +1934,7 @@ void NabuAwe_Start(t_Z80CPU *cpu, const char *folder)
     aweStickSel = 0;
     aweStick[0] = aweStick[1] = 0;
     aweArrows   = 0;
-    aweYes = aweCode = false;
+    aweYes = aweCode = aweSkip = false;
     aweSpaceUntil = 0;
     aweLastChar = 0;
     aweFrames   = 0;
@@ -1917,6 +1947,9 @@ void NabuAwe_Start(t_Z80CPU *cpu, const char *folder)
     memset(picRgb, 0, sizeof(picRgb));
     picRgbNew = true;
     memset(picBuf, 0, sizeof(picBuf));
+#ifdef PIC_OUT
+    picOutStart();
+#endif
     picTimeStart();
     picStart(cpu);
     for (int y = 0; y < PIC_LINES; y++)

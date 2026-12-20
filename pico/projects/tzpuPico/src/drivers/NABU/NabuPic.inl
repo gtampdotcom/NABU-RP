@@ -68,6 +68,13 @@ typedef struct { uint8_t hs; bool on; int16_t v; } t_PicLine;
 typedef struct { uint8_t from, count, hs, page; int16_t vs; } t_PicSeg;
 typedef struct { uint16_t idx; uint8_t pal, k; uint32_t weight; } t_PicMember;
 
+#if defined(PIC_OUT) && defined(NABU_HOST)
+static int        picOutHow;                                    // A test's (picOut).
+#define PIC_OLD_WAY         (picOutHow == 3)
+#else
+#define PIC_OLD_WAY         0
+#endif
+
 static PIC_PIX    picBuf[PIC_LINES][256];
 static uint16_t   picRgb[PIC_COLOURS];                          // 0RGB.
 static bool       picRgbNew;                                    // Set it when they change.
@@ -497,7 +504,7 @@ static void picFind(int cells)
 #ifdef PIC_DEFER
     for (int p = 0; p < PIC_PARTS; p++)                 // What the screen shows still is (picNewName).
         for (int c = 0; c < 256; c++)
-            if (picUsed[p][c] != (uint16_t)(picFrame - 1))
+            if (PIC_OLD_WAY || picUsed[p][c] != (uint16_t)(picFrame - 1))
                 picUsed[p][c] = 0;
 #else
     memset(picUsed, 0, sizeof(picUsed));
@@ -757,7 +764,7 @@ static int __func_in_RAM(picNewName)(t_Z80CPU *cpu, int part, uint32_t h, const 
     uint32_t at = (uint32_t)(PF_PAT + part * 0x1000 + name * 8);
 #ifdef PIC_DEFER
     bool later = f18QOn;
-    if (picUsed[part][name] != (uint16_t)(picFrame - 1))        // The screen has none of it: now.
+    if (!PIC_OLD_WAY && picUsed[part][name] != (uint16_t)(picFrame - 1))   // The screen has none of it: now.
         f18QOn = false;
 #endif
     f18Put(cpu, at, pat, 8);
@@ -1755,7 +1762,7 @@ static void __attribute__((noinline)) picQFirst(uint32_t from)
 {
     uint8_t  part[PIC_SPLITS * 8 + 64];
     uint32_t n = f18QLen - from;
-    if (!f18QOn || from == 0 || n == 0 || n > sizeof(part))
+    if (PIC_OLD_WAY || !f18QOn || from == 0 || n == 0 || n > sizeof(part))
         return;
     memcpy(part, &f18Q[from], n);
     memmove(&f18Q[n], f18Q, from);
@@ -2124,6 +2131,14 @@ static bool __func_in_RAM(picFlag)(t_Z80CPU *cpu)
 {
     bool     up  = (Z80CPU_readPhysicalIO(cpu, NABU_IO_VDP_CTRL) & 0x80) != 0;
     uint64_t now = time_us_64();
+#ifdef PIC_OUT
+    if (now - picPollAt > 100000)                               // A file was read, say: the flag is from any time since. The next.
+    {
+        picPollAt = now;
+        picFlagAt = now - PIC_VDP_US;
+        return false;
+    }
+#endif
     if (up)
     {
         if (now - picPollAt < 200 || now - picFlagAt > 10 * PIC_VDP_US)
@@ -2258,5 +2273,89 @@ static void __attribute__((unused)) picRedraw(t_Z80CPU *cpu)
     picForget();
     picRegs(cpu);
 }
+
+#ifdef PIC_OUT
+// PIC_DEFER for a plugin (PIC_OUT, with NFW_QUEUE): picOutStart() before picStart(), picOut() at each line after picStep(),
+// picOutShow() at line 240 in place of picShow().
+#ifdef NABU_HOST
+// NABU_DEFER, a test's: 1, by the frame flag as on the board; 2, 56 writes a line (the board's speed) from 25 lines before
+// MAME's flag on (a real VDP's comes up that long before its first line); 3, as they are made, 20 a line, as without PIC_DEFER.
+#else
+static struct { uint32_t n, make, makeMax, lenMax, outMax, frames; } picMeas;   // For the log: pictures that changed (us, bytes).
+#endif
+
+static void picOutStart(void)
+{
+#ifdef NABU_HOST
+    picOutHow = getenv("NABU_DEFER") != NULL ? atoi(getenv("NABU_DEFER")) : 0;
+    static uint8_t queue[F18_QUEUE];
+#else
+    static uint8_t queue[F18_QUEUE] __attribute__((section(".psram.f18q")));
+    memset(&picMeas, 0, sizeof(picMeas));
+#endif
+    f18Q        = queue;
+    picFlagHeld = false;
+    picFlagAt   = picPollAt = 0;
+}
+
+static void __func_in_RAM(picOut)(t_Z80CPU *cpu)
+{
+    if (f18QLen == 0)
+        return;
+#ifdef NABU_HOST
+    static bool going;
+    if (picOutHow >= 2)
+    {
+        if (going || picOutHow == 3 || picY == 215)
+        {
+            f18QSome(cpu, picOutHow == 3 ? 20 : 56);
+            going = f18QLen != 0;
+        }
+        return;
+    }
+    (void)picCommit(cpu);
+#else
+    uint32_t t0 = (uint32_t)time_us_64();
+    if (picCommit(cpu))
+    {
+        t0 = (uint32_t)time_us_64() - t0;
+        picMeas.outMax = t0 > picMeas.outMax ? t0 : picMeas.outMax;
+    }
+#endif
+}
+
+static void __func_in_RAM(picOutShow)(t_Z80CPU *cpu)
+{
+#ifndef NABU_HOST
+    if (++picMeas.frames >= 600)
+    {
+        if (picMeas.n != 0)
+            debugf("NabuPic: %u pictures in 10 s, made in %u us (%u at most), up to %u bytes sent in %u us, %d palettes, %u taken, %d far\r\n", (unsigned)picMeas.n,
+                   (unsigned)(picMeas.make / picMeas.n), (unsigned)picMeas.makeMax, (unsigned)picMeas.lenMax, (unsigned)picMeas.outMax, picDesigns, (unsigned)picTaken, picFar);
+        picTaken = 0;
+        memset(&picMeas, 0, sizeof(picMeas));
+    }
+    uint32_t t0 = (uint32_t)time_us_64();
+#endif
+    if (!picDue() || f18QLen != 0)                              // Not out yet, the one before: the next.
+        return;
+    f18QOn = true;
+    picShow(cpu);
+    f18QOn = false;
+#ifdef NABU_HOST
+    if (picOutHow == 0)                                         // At once, as ever: no time passes.
+        f18QFlush(cpu);
+#else
+    if (f18QLen != 0)
+    {
+        t0 = (uint32_t)time_us_64() - t0;
+        picMeas.n++;
+        picMeas.make += t0;
+        picMeas.makeMax = t0 > picMeas.makeMax ? t0 : picMeas.makeMax;
+        picMeas.lenMax  = f18QLen > picMeas.lenMax ? f18QLen : picMeas.lenMax;
+    }
+#endif
+}
+#endif
 
 #endif  // NABUPIC_INL

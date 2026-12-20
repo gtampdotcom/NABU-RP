@@ -4,6 +4,7 @@
 // played by Timer 1's alarm 1, as the firmware's (irq(): firmware 0.239 on).
 // Copyright (c) 2026 NABU persona contributors. GNU General Public License v3.0.
 #define NAPP_PLUGIN
+#define NFW_QUEUE                                       // NabuAwe.c has PIC_OUT.
 #include "napp_fw.h"
 #include "NabuAwe.c"
 
@@ -23,6 +24,8 @@ static const char *awepHelp[] = {
     "   up jumps",
     " Button, YES or space bar: action",
     "   (hold it to run, or charge the gun)",
+    " In the introduction, the button or",
+    "   ESC: skip it",
     " C: the password screen",
     " TV/NABU: this menu (Quit: the NABU's)",
     NULL
