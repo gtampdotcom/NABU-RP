@@ -174,6 +174,41 @@ ROMS = [
     ('Vectrex', 'vectrex', '', [
         ('vectrex.rom', 8192, '77a220d5d98846b606dff608f7b5d00183ec3bab', 'The console\'s ROM (284001-1)')]),
 ]
+# Where games go: folders whose name says what a .bin or .rom in them is (NabuMenu.c menuFolders, and the plugins'
+# folder= and kind= in their manifests). The first name is the zip's folder. Names, files anywhere, files only there.
+GAMES = [
+    ('Apple IIe', ['apple2e', 'apple2', 'appleii', 'appleiie'], '.do .po .nib .hdv .2mg', '.dsk .zip'),
+    ('Atari 2600', ['atari2600', 'atari 2600', 'atari-2600', 'a2600', '2600', 'vcs', 'atari vcs'], '.a26', '.bin .rom'),
+    ('ColecoVision', ['coleco', 'colecovision', 'cv'], '.col', '.bin .rom'),
+    ('Game Boy and Game Boy Color', ['gb', 'gbc', 'gameboy', 'game boy', 'gameboy color', 'game boy color', 'dmg', 'cgb'], '.gb .gbc', '.bin .rom'),
+    ('Game Gear', ['gg', 'gamegear', 'game gear'], '.gg', '.bin .rom'),
+    ('Intellivision', ['intv', 'intellivision', 'inty'], '.int .itv', '.bin .rom .zip'),
+    ('Master System', ['sms', 'mastersystem', 'master system'], '.sms', '.bin .rom'),
+    ('MSX', ['msx', 'msx1'], '.rom .bas', '.bin'),
+    ('MSX2', ['msx2', 'msx2+'], '.mx2 .mxd', '.rom .bin .dsk .bas'),
+    ('NES', ['nes', 'famicom'], '.nes', '.bin .rom'),
+    ('PC (DOS)', ['pc', 'dos'], '.ima .vfd', '.img'),
+    ('PC Engine', ['pce', 'pcengine', 'pc engine', 'tg16', 'turbografx', 'turbografx-16'], '.pce', '.bin .rom'),
+    ('SG-1000', ['sg1000', 'sg', 'sg-1000'], '.sg', '.bin .rom'),
+    ('SNES', ['snes', 'sfc', 'super nintendo', 'super famicom'], '.sfc .smc', '.bin .rom'),
+    ('TI-99/4A', ['ti99', 'ti-99', 'ti994a', 'ti-994a', 'ti99_4a', 'ti-99_4a', 'ti-99-4a', 'ti99-4a'], '.ctg', '.zip .bin .c .d .g'),
+    ('Vectrex', ['vectrex', 'vec'], '.vec .gam', '.bin .rom'),
+]
+ANYWHERE = [
+    ('Commodore 64', '.d64 .t64 .prg'), ('Doom', 'a .wad'), ('Sierra AGI games', 'a folder with LOGDIR, or a .zip of it'),
+    ('Sierra SCI games', 'a folder with RESOURCE.MAP'), ('Another World', 'a folder with BANK01 or MEMLIST.BIN'),
+    ('Galaga and Gauntlet', "MAME's galaga.zip or gauntlet.zip"), ('NABU programs', '.nabu'), ('Text', '.txt and the like'),
+    ('Videos', '.mpg .nvid'), ('Web pages', '.htm .html .url'),
+]
+def gameread(n, names, any_, only):
+    w = lambda x, pad='': '\n'.join(textwrap.wrap(x, 39, initial_indent=pad, subsequent_indent=pad, break_on_hyphens=False)) + '\n'
+    x = n + ' games\n\n' + w('Put your own %s games in this folder. None are included.' % n) + '\n'
+    x += w('Anywhere in the nabu folder: %s' % any_) + w('Only in a folder like this one: %s' % only) + '\n'
+    x += w('This folder can have any of these names. Upper and lower case do not matter, but spaces and dashes do: use one exactly as it is here.') + '\n'
+    x += ''.join('  %s\n' % k for k in names) + '\n'
+    x += w('It can be inside another folder, for example nabu/games/%s, and have folders of its own. A .zip with one game in it works too.' % names[0])
+    return x.replace('\n', '\r\n').encode('ascii')
+
 # Each folder's readme.txt in the zip: for the menu's text viewer too, so no line is longer than 40.
 def romread(n, k, t, fs):
     w = lambda x, pad='': '\n'.join(textwrap.wrap(re.sub('<[^>]+>', '', html.unescape(x)), 39, initial_indent=pad, subsequent_indent=pad, break_on_hyphens=False)) + '\n'
@@ -214,14 +249,17 @@ The board needs the NABU-RP firmware: see "Install" on the website.
   nabu/plugins         %d plugins; the menu opens their files by itself
   nabu/screensavers    %d screensavers; choose one in the boot menu's Settings
 
-No games and no system ROMs are included. The folders in nabu/plugins are for your
+No games and no system ROMs are included. The other folders in nabu are for your
+games: the name of a folder says what machine a .bin or .rom in it is for. The
+readme.txt in each says which files go there and the other names that folder can
+have, as games.html on the website does. The folders in nabu/plugins are for your
 own system ROMs: the readme.txt in each has their names, sizes and hashes, as
 roms.html on the website does. Source code and credits:
 %s
 The "NABU-RP licences" folder is for reading: the board does not use it.
 ''' % (REPO.replace('https://github.com/gtampdotcom/', 'https://gtampdotcom.github.io/') + '/', len(all_), nsav, REPO)
 with zipfile.ZipFile(os.path.join(out, ZIP), 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
-    for to, data in [('NABU-RP readme.txt', ztext.replace('\n', '\r\n').encode())] + [(to, open(p, 'rb').read()) for to, p in zips] + [('nabu/plugins/%s/readme.txt' % k, romread(n, k, t, fs)) for n, k, t, fs in ROMS]:
+    for to, data in [('NABU-RP readme.txt', ztext.replace('\n', '\r\n').encode())] + [(to, open(p, 'rb').read()) for to, p in zips] + [('nabu/plugins/%s/readme.txt' % k, romread(n, k, t, fs)) for n, k, t, fs in ROMS] + [('nabu/%s/readme.txt' % ns[0], gameread(n, ns, a, o)) for n, ns, a, o in GAMES]:
         i = zipfile.ZipInfo(to, (2026, 1, 1, 0, 0, 0))
         i.external_attr, i.create_system = 0o644 << 16, 3
         z.writestr(i, data, zipfile.ZIP_DEFLATED, 9)
@@ -313,7 +351,7 @@ if os.path.exists(fw) and float(ver) >= 0.309:
 <p><b>On the SD card:</b> <a href="../NABU-RP-sdcard.zip" download>download everything in one zip</a> and extract it onto the card, in your PC's card reader.</p>
 <p><b>Over USB:</b> download the plugins you want from <a href="../index.html#plugins">this website</a> and upload them to <code>nabu/plugins</code> with the File Manager.</p>
 <p><b>With WiFi:</b> <code>update.nap</code> gets them all from the NABU. WiFi is optional. It needs the author's "WiFi + USB" firmware, which is in the same update package. On some boards that is all it takes; others may not have the WiFi antenna parts fitted. The board is not radio certified, so read <a href="https://eaw.app/picoz80/#networking">the author's notes on networking</a> first.</p>
-<p>Some plugins need ROMs of the real machine, which are not included: <a href="../roms.html">which ones, and where they go</a>.</p>
+<p>Some plugins need ROMs of the real machine, which are not included: <a href="../roms.html">which ones, and where they go</a>. Your games go in the <code>nabu</code> folder: <a href="../games.html">which folder names to use</a>.</p>
 <h2 id="sdcard">What the SD card needs</h2>
 <p>The card must be FAT32. Cards up to 32 GB are the safest choice. For the NABU, only these matter:</p>
 <table>
@@ -349,6 +387,26 @@ if os.path.exists(fw) and float(ver) >= 0.309:
 </script>'''.replace('CONFIG', CFG) % (FW, ver, FW, CFG, CFG), '../', 'Install'))
 
 tree = 'nabu\n  plugins\n' + ''.join('    %s\n%s' % (k, ''.join('      %s\n' % f[0] for f in fs)) for _, k, _, fs in sorted(ROMS, key=lambda r: r[1]))
+gamerows = ''.join('<tr><th>%s</th><td><code>nabu/%s</code></td><td>%s</td><td>%s</td><td>%s</td></tr>\n' % (
+    E(n), E(ns[0]), ', '.join('<code>%s</code>' % E(k) for k in ns[1:]) or '-', E(a), E(o)) for n, ns, a, o in GAMES)
+write(os.path.join(out, 'games.html'), page('Where games go: NABU-RP', '''<main class="wrap guide">
+<p><a href="index.html#install">Back to Install</a></p>
+<h1>Where games go</h1>
+<p class="lead">No games are included: use your own. Put them anywhere in the <code>nabu</code> folder of the SD card. Many are known by their ending, but a <code>.bin</code> or a <code>.rom</code> needs a folder whose name says what machine it is for.</p>
+<h2>Folders with a name that counts</h2>
+<p><a href="NABU-RP-sdcard.zip" download>The zip for the SD card</a> has a folder of the first name for each machine, with a <code>readme.txt</code>. Any of the other names works too. Upper and lower case do not matter, but spaces and dashes do: <code>atari2600</code> and <code>atari 2600</code> both work, <code>atari_2600</code> does not.</p>
+<div class="wide"><table class="roms">
+<tr><th>Machine</th><th>Folder</th><th>Or</th><th>Anywhere</th><th>Only in its folder</th></tr>
+%s</table></div>
+<p>The folder can be inside another, for example <code>nabu/games/nes</code>, and have folders of its own. A <code>.zip</code> with one game in it works as that game would.</p>
+<p class="small">Names with a space, and <code>.bin</code> or <code>.rom</code> files for the NES, Game Boy, PC Engine and SNES, need version 0.5 or later of those plugins and of the Atari 2600's.</p>
+<h2>Anywhere</h2>
+<p>These are known by their files, in any folder:</p>
+<table>
+%s</table>
+<p>Some machines also need their own system ROMs: <a href="roms.html">which ones, and where they go</a>.</p>
+</main>''' % (gamerows, ''.join('<tr><th>%s</th><td>%s</td></tr>\n' % (E(n), E(f)) for n, f in ANYWHERE)), '', 'Install'))
+
 write(os.path.join(out, 'roms.html'), page('System ROMs for NABU-RP', '''<main class="wrap guide">
 <p><a href="index.html#install">Back to Install</a></p>
 <h1>System ROMs</h1>
@@ -400,8 +458,8 @@ write(os.path.join(out, 'index.html'), page('NABU-RP: plugins for the NABU PC', 
 <li><h3>Run update.nap on the NABU</h3><p>If the picoZ80 is on your WiFi, choose update.nap in the boot menu. It lists the plugins here and what is on your card.</p></li>
 <li><h3>Get them all</h3><p>Choose "Get all new and updated". Run it again whenever you want the latest.</p></li>
 </ol>
-<p>No WiFi, or rather do it by hand? <a href="NABU-RP-sdcard.zip" download>Download everything in one zip</a> (%.1f MB) and extract it onto the SD card. It has %s, in their folders, and a folder for each machine's system ROMs. Or take one plugin from its page and put it in <code>nabu/plugins</code>. The boot menu then opens that plugin's files by itself.</p>
-<p>Some machines need their own ROMs, which are not included: <a href="roms.html">which ones, and where they go</a>.</p>
+<p>No WiFi, or rather do it by hand? <a href="NABU-RP-sdcard.zip" download>Download everything in one zip</a> (%.1f MB) and extract it onto the SD card. It has %s, in their folders, a folder for each machine's games and one for its system ROMs. Or take one plugin from its page and put it in <code>nabu/plugins</code>. The boot menu then opens that plugin's files by itself.</p>
+<p>Your games go in the <code>nabu</code> folder: <a href="games.html">which folder names to use</a>. Some machines need their own ROMs, which are not included: <a href="roms.html">which ones, and where they go</a>.</p>
 <p>The plugins need the NABU-RP firmware: %s</p>
 </div></section>
 <section class="wrap" id="make">

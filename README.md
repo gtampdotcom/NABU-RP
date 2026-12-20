@@ -83,6 +83,10 @@ Many of them need an F18A or a PICO9918 in place of the NABU's TMS9918A.
 needed either: the firmware starts the network adapter, floppy and hard disks with its own code. The ROM on your NABU's
 motherboard is in the menu too, and another one can be started from the SD card.
 
+Games go anywhere in the card's `nabu` folder. Most are known by their ending, but a `.bin` or `.rom` needs a folder whose
+name says what it is for, such as `nabu/atari2600` or `nabu/nes`. The website's games page (`docs/games.html`) lists every
+name that works, and the zip for the SD card has a folder for each machine with a `readme.txt` of them.
+
 ## Getting the plugins
 
 With the picoZ80 on your WiFi, put `update.nap` in the card's `nabu` folder and start it from the menu. It gets the plugins

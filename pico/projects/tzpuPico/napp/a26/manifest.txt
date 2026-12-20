@@ -1,5 +1,6 @@
 # What the Atari 2600 opens when it is in the menu's plugins/ folder (see NabuApp.h).
-version=0.4
+version=0.5
 ext=.a26
 folder=atari2600 atari-2600 a2600 2600 vcs
 folderext=.a26 .bin .rom
+kind=a2600

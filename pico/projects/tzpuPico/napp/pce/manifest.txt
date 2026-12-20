@@ -1,3 +1,4 @@
 # What the PC Engine opens when it is in the menu's plugins/ folder (see NabuApp.h).
-version=0.4
+version=0.5
 ext=.pce
+kind=pce
