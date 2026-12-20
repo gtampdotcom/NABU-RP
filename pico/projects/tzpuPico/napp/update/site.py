@@ -279,6 +279,16 @@ saversec = '' if not nsav else '''<section class="wrap" id="screensavers">
 ''' % (scards, SRC)
 
 all_.sort(key=lambda a: a['name'].lower())
+# A plugin that has a game folder: what it opens, from GAMES, with every name of that folder.
+PLUGDIR = {'a26': 'atari2600', 'apple2e': 'apple2e', 'gb': 'gb', 'intv': 'intv', 'nes': 'nes', 'pc': 'pc', 'pce': 'pce',
+           'snes': 'snes', 'ti99': 'ti99', 'vectrex': 'vectrex'}
+for a in all_:
+    g = next((x for x in GAMES if a['id'] in PLUGDIR and x[1][0] == PLUGDIR[a['id']]), None)
+    if g is not None:
+        q = ['"%s"' % k if ' ' in k else k for k in g[1][1:]]
+        a['opens'] = '%s anywhere%s; %s in a folder such as nabu/%s%s' % (g[2], ', also zipped' if 'also zipped' in a.get('opens', '') else '', g[3], g[1][0],
+                     ', whose name can also be ' + (' or '.join(q) if len(q) < 3 else ', '.join(q[:-1]) + ' or ' + q[-1]) if q else '')
+        a['gamedir'] = g[1][0]
 for a in all_:
     shot = os.path.join(NAPP, a['id'], 'screen.png')
     pic = ''
@@ -301,7 +311,7 @@ for a in all_:
 </section>
 <dl class="facts">%s</dl>%s
 </main>''' % (icon(a), E(a['name']), E(a['short']), E(a.get('more', '')), a['file'], a['file'], SRC, a['id'], E(a['ver']), a['size'], pic, facts,
-               '<p><a href="../../roms.html#%s">Its ROMs: names, hashes and where they go</a></p>' % a['id'] if a['id'] in ('apple2e', 'c64', 'intv', 'ti99', 'vectrex') else ''), '../../', 'Plugins'))
+               ('<p><a href="../../roms.html#%s">Its ROMs: names, hashes and where they go</a></p>' % a['id'] if a['id'] in ('apple2e', 'c64', 'intv', 'ti99', 'vectrex') else '') + ('<p><a href="../../games.html#%s">Where its games go</a></p>' % a['gamedir'] if a.get('gamedir') else '')), '../../', 'Plugins'))
 
 FW = 'NabuZ80_0x10020000.bin'
 top = os.path.normpath(os.path.join(NAPP, '..', '..', '..', '..'))
@@ -387,8 +397,8 @@ if os.path.exists(fw) and float(ver) >= 0.309:
 </script>'''.replace('CONFIG', CFG) % (FW, ver, FW, CFG, CFG), '../', 'Install'))
 
 tree = 'nabu\n  plugins\n' + ''.join('    %s\n%s' % (k, ''.join('      %s\n' % f[0] for f in fs)) for _, k, _, fs in sorted(ROMS, key=lambda r: r[1]))
-gamerows = ''.join('<tr><th>%s</th><td><code>nabu/%s</code></td><td>%s</td><td>%s</td><td>%s</td></tr>\n' % (
-    E(n), E(ns[0]), ', '.join('<code>%s</code>' % E(k) for k in ns[1:]) or '-', E(a), E(o)) for n, ns, a, o in GAMES)
+gamerows = ''.join('<tr id="%s"><th>%s</th><td><code>nabu/%s</code></td><td>%s</td><td>%s</td><td>%s</td></tr>\n' % (
+    E(ns[0]), E(n), E(ns[0]), ', '.join('<code>%s</code>' % E(k) for k in ns[1:]) or '-', E(a), E(o)) for n, ns, a, o in GAMES)
 write(os.path.join(out, 'games.html'), page('Where games go: NABU-RP', '''<main class="wrap guide">
 <p><a href="index.html#install">Back to Install</a></p>
 <h1>Where games go</h1>
