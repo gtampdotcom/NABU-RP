@@ -15,8 +15,9 @@
 //                  PAL (312 lines of 63 cycles) unless the name of the game says NTSC (263 of 65).
 //                  The picture's 320 columns are shown as 256, or (SYM 9) the middle 256 of them.
 //                  Disks (.d64), tapes (.t64), programs (.prg): the KERNAL's LOAD is done here, from them (device 8 and
-//                  up, and 1 for a tape), so a fast loader of the game's own does not work. The first program is
-//                  loaded when BASIC is ready, and RUN.
+//                  up, and 1 for a tape), and so are its serial bus routines for a disk (c64Serial: files a game
+//                  opens). A fast loader of the game's own does not work. The first program is loaded when BASIC is
+//                  ready, and RUN.
 //                  Keys: the NABU's are the C64's. The arrows are the cursor keys, YES is RETURN, NO is RUN/STOP,
 //                  PAUSE is RESTORE, >>> is F1, <<< is F7, SYM and then 1-8 are F1-F8, SYM 0 swaps the joysticks
 //                  (the NABU's first is the C64's port 2).
@@ -217,6 +218,7 @@ static const uint8_t  *c64File;
 static uint32_t        c64FileSize;
 static int             c64Kind, c64TapeNext;
 static uint16_t        c64LoadAt, c64WaitAt;            // The traps: 0, none.
+static bool            c64Bus;                          // The KERNAL's serial bus is done here (c64Serial).
 static int             c64Lines, c64LineCyc, c64TodLines;
 static uint32_t        c64Frames;
 static uint8_t         c64Pic[PIC_LINES][256];          // The C64's frame, as it is drawn.
@@ -1165,15 +1167,14 @@ static int c64DirLine(uint8_t *o, int at, uint16_t addr, int num, const uint8_t 
     return at + 4 + len + 1;
 }
 
-// "$": the directory as BASIC has it, into memory at addr. The end.
-static int32_t c64Directory(uint16_t addr)
+// "$": the directory as BASIC has it, to o, for memory at addr. The end there.
+static int32_t c64DirTo(uint8_t *o, uint16_t addr, uint32_t room)
 {
     static const char *types[8] = { "DEL", "SEQ", "PRG", "USR", "REL", "???", "???", "???" };
-    uint8_t    *o = &s6Ram[addr], text[40];
+    uint8_t     text[40];
     int         at = 0, free = 0, n;
     t_C64Entry  e;
     int32_t     bam = c64Kind == C64_D64 ? d64At(c64FileSize, 18, 0) : -1;
-    uint32_t    room = 0x10000u - addr - 64;
 
     text[0] = 0x12;
     text[1] = '"';
@@ -1223,6 +1224,11 @@ static int32_t c64Directory(uint16_t addr)
     o[at++] = 0;
     o[at++] = 0;
     return addr + at;
+}
+
+static int32_t c64Directory(uint16_t addr)
+{
+    return c64DirTo(&s6Ram[addr], addr, 0x10000u - addr - 64);
 }
 
 // Done: as the KERNAL leaves it.
@@ -1325,6 +1331,11 @@ static void c64Boot(void)
         if (end < 0)
             return;
         c64TapeNext = i + 1;
+        s6Ram[0x90] = 0x40;                             // As LOAD"*",8,1 leaves it: games load the rest from $BA.
+        s6Ram[0xB8] = s6Ram[0xB9] = 1;
+        s6Ram[0xBA] = c64Kind == C64_T64 ? 1 : 8;
+        s6Ram[0xAE] = (uint8_t)end;
+        s6Ram[0xAF] = (uint8_t)(end >> 8);
         if (own == 0x0801)
         {
             for (int k = 0x2D; k <= 0x31; k += 2)       // Where its variables go.
@@ -1342,6 +1353,311 @@ static void c64Boot(void)
         }
         return;
     }
+}
+
+// ---------------------------------------------------------------------------
+// The disk drive, as the KERNAL's serial bus routines see it (OPEN, GET#, INPUT#, and games that call them): files
+// and the directory to read, sectors (U1, with a "#" channel), the status. The disk is write protected. Programs for
+// the drive's own processor (M-W, M-E: fast loaders) are not run.
+// ---------------------------------------------------------------------------
+enum { DRV_NONE = 0, DRV_FILE, DRV_MEM };
+typedef struct
+{
+    uint8_t  kind, t, s, at, last;                      // DRV_FILE: the sector, the byte that is next, its last one.
+    uint16_t pos, end;                                  // DRV_MEM: in c64DrvMem.
+} t_DrvChan;
+static t_DrvChan       drvCh[16];
+static uint8_t         drvTalk, drvListen, drvSec, drvCmd[48], drvCmdLen;      // Device 8 talks, listens; to what.
+static bool            drvOpening;
+static char            drvSt[40];                       // Channel 15: what it says.
+static uint8_t         drvStAt;
+
+#define DRV_ROOM        0x2000                          // c64DrvMem: the directory, then the channels' 256 bytes.
+static inline uint8_t *c64DrvMem(void) { return (uint8_t *)c64File + 0x80000; }     // A disk is under 200K.
+
+static void drvSay(int code, const char *text, int t, int s)
+{
+    snprintf(drvSt, sizeof(drvSt), "%02d,%s,%02d,%02d\r", code, text, t, s);
+    drvStAt = 0;
+}
+
+static void drvReset(void)
+{
+    memset(drvCh, 0, sizeof(drvCh));
+    drvTalk = drvListen = drvSec = drvCmdLen = 0;
+    drvOpening = false;
+    drvSay(73, "CBM DOS V2.6 1541", 0, 0);
+}
+
+static bool drvSector(t_DrvChan *c, int t, int s)
+{
+    int32_t at = d64At(c64FileSize, t, s);
+    c->kind = DRV_NONE;
+    if (at < 0)
+        return false;
+    c->kind = DRV_FILE;
+    c->t    = (uint8_t)t;
+    c->s    = (uint8_t)s;
+    c->at   = 2;
+    c->last = c64File[at] == 0 ? c64File[at + 1] : 255;
+    return true;
+}
+
+// A byte of channel ch; *eoi: its last one. False: there is none.
+static bool drvRead(int ch, uint8_t *v, bool *eoi)
+{
+    t_DrvChan *c = &drvCh[ch];
+    *eoi = false;
+    if (ch == 15)
+    {
+        *v = (uint8_t)drvSt[drvStAt++];
+        if (drvSt[drvStAt] == 0)
+        {
+            *eoi = true;
+            drvSay(0, " OK", 0, 0);
+        }
+        return true;
+    }
+    if (c->kind == DRV_MEM)
+    {
+        *v   = c64DrvMem()[c->pos++];
+        *eoi = c->pos >= c->end;
+        if (*eoi && c->end > DRV_ROOM)                  // A sector's: round again.
+            c->pos = (uint16_t)(c->end - 256);
+        else if (*eoi)
+            c->kind = DRV_NONE;
+        return true;
+    }
+    if (c->kind != DRV_FILE)
+        return false;
+    const uint8_t *sec = c64File + d64At(c64FileSize, c->t, c->s);
+    *v = sec[c->at];
+    if (c->at++ >= c->last)
+    {
+        if (sec[0] == 0 || !drvSector(c, sec[0], sec[1]))
+        {
+            c->kind = DRV_NONE;
+            *eoi    = true;
+        }
+    }
+    return true;
+}
+
+// The next number of a command, -1: none.
+static int drvNum(int *i)
+{
+    int n = -1;
+    while (*i < drvCmdLen && (drvCmd[*i] < '0' || drvCmd[*i] > '9'))
+        (*i)++;
+    while (*i < drvCmdLen && drvCmd[*i] >= '0' && drvCmd[*i] <= '9')
+        n = (n < 0 ? 0 : n * 10) + drvCmd[(*i)++] - '0';
+    return n;
+}
+
+// What was sent to channel 15.
+static void drvCommand(void)
+{
+    uint8_t a, b;
+    int     i = 2;
+
+    if (drvCmdLen > 0 && drvCmd[drvCmdLen - 1] == '\r' && memcmp(drvCmd, "M-", 2) != 0)
+        drvCmdLen--;
+    if (drvCmdLen == 0)
+        return;
+    a = drvCmd[0];
+    b = drvCmdLen > 1 ? drvCmd[1] : 0;
+    bool read = (a == 'U' && (b == '1' || b == 'A')) || (drvCmdLen > 2 && memcmp(drvCmd, "B-R", 3) == 0);
+    if (read)
+    {
+        int ch = drvNum(&i), drive = drvNum(&i), t = drvNum(&i), s = drvNum(&i);
+        (void)drive;
+        int32_t at = t < 0 || s < 0 ? -1 : d64At(c64FileSize, t, s);
+        if (ch < 0 || ch > 14 || drvCh[ch].kind != DRV_MEM || drvCh[ch].end <= DRV_ROOM)
+            drvSay(70, "NO CHANNEL", 0, 0);
+        else if (at < 0)
+            drvSay(66, "ILLEGAL TRACK OR SECTOR", t < 0 ? 0 : t, s < 0 ? 0 : s);
+        else
+        {
+            drvCh[ch].pos = (uint16_t)(drvCh[ch].end - 256);
+            memcpy(c64DrvMem() + drvCh[ch].pos, c64File + at, 256);
+            drvSay(0, " OK", 0, 0);
+        }
+    }
+    else if (drvCmdLen > 2 && memcmp(drvCmd, "B-P", 3) == 0)
+    {
+        i = 3;
+        int ch = drvNum(&i), to = drvNum(&i);
+        if (ch >= 0 && ch < 15 && to >= 0 && drvCh[ch].kind == DRV_MEM && drvCh[ch].end > DRV_ROOM)
+            drvCh[ch].pos = (uint16_t)(drvCh[ch].end - 256 + (to & 255));
+        drvSay(0, " OK", 0, 0);
+    }
+    else if (a == 'U' && (b == 'I' || b == 'J' || b == '9' || b == ':'))
+        drvSay(73, "CBM DOS V2.6 1541", 0, 0);
+    else if (a == 'I' || a == 'V' || (a == 'M' && b == '-'))
+        drvSay(0, " OK", 0, 0);
+    else if (a == 'U' || a == 'B' || a == 'S' || a == 'R' || a == 'N' || a == 'C')
+        drvSay(26, "WRITE PROTECT ON", 18, 0);
+    else
+        drvSay(31, "SYNTAX ERROR", 0, 0);
+}
+
+// OPEN: the name that was sent, to the channel it was sent to.
+static void drvOpen(void)
+{
+    uint8_t    ch = drvSec & 15, *name = drvCmd;
+    int        n = drvCmdLen, len;
+    t_DrvChan *c = &drvCh[ch];
+    t_C64Entry e;
+
+    if (ch == 15)
+    {
+        drvCommand();
+        return;
+    }
+    c->kind = DRV_NONE;
+    if (n == 0)
+        return;
+    if (name[0] == '#')
+    {
+        c->kind = DRV_MEM;
+        c->pos  = (uint16_t)(DRV_ROOM + ch * 256);
+        c->end  = (uint16_t)(c->pos + 256);
+        memset(c64DrvMem() + c->pos, 0, 256);
+        drvSay(0, " OK", 0, 0);
+        return;
+    }
+    if (name[0] == '$' && ch == 0)
+    {
+        uint8_t *o = c64DrvMem();
+        o[0]    = 0x01;
+        o[1]    = 0x04;
+        c->kind = DRV_MEM;
+        c->pos  = 0;
+        c->end  = (uint16_t)(c64DirTo(o + 2, 0x0401, DRV_ROOM - 64) - 0x0401 + 2);
+        drvSay(0, " OK", 0, 0);
+        return;
+    }
+    bool writes = ch == 1 || name[0] == '@';
+    for (int i = 0; i < n && i < 3; i++)                // 0:NAME
+    {
+        if (name[i] == ':')
+        {
+            name += i + 1;
+            n    -= i + 1;
+            break;
+        }
+    }
+    for (len = 0; len < n && name[len] != ','; len++)
+        ;
+    for (int i = len; i + 1 < n; i++)                   // ,S,W
+        if (name[i] == ',' && (name[i + 1] == 'W' || name[i + 1] == 'A'))
+            writes = true;
+    if (writes)
+    {
+        drvSay(26, "WRITE PROTECT ON", 18, 0);
+        return;
+    }
+    for (int i = 0; len > 0 && c64Entry(i, &e); i++)
+    {
+        if ((e.type & 7) == 0 || !c64Match(name, len, &e))
+            continue;
+        if (drvSector(c, e.t, e.s))
+        {
+            C64_LOG("OPEN \"%.*s\",%d: %d blocks\n", len, name, ch, e.blocks);
+            drvSay(0, " OK", 0, 0);
+            return;
+        }
+        break;
+    }
+    C64_LOG("OPEN \"%.*s\",%d: not found\n", len, name, ch);
+    drvSay(62, "FILE NOT FOUND", 0, 0);
+}
+
+// The KERNAL's serial bus routines, and how each one starts in every version of it.
+static const struct
+{
+    uint16_t at;
+    uint8_t  is[4];
+} c64BusAt[] = {
+    { 0xED09, { 0x09, 0x40, 0x2C, 0x09 } },             // TALK
+    { 0xED0C, { 0x09, 0x20, 0x20, 0xA4 } },             // LISTEN
+    { 0xEDB9, { 0x85, 0x95, 0x20, 0x36 } },             // SECOND
+    { 0xEDC7, { 0x85, 0x95, 0x20, 0x36 } },             // TKSA
+    { 0xEDDD, { 0x24, 0x94, 0x30, 0x05 } },             // CIOUT
+    { 0xEDEF, { 0x78, 0x20, 0x8E, 0xEE } },             // UNTLK
+    { 0xEDFE, { 0xA9, 0x3F, 0x20, 0x11 } },             // UNLSN
+    { 0xEE13, { 0x78, 0xA9, 0x00, 0x85 } },             // ACPTR
+};
+
+// The routine at at, done. False: it is none of them.
+static bool c64Serial(uint16_t at)
+{
+    uint8_t v = 0;
+    bool    eoi;
+
+    switch (at)
+    {
+        case 0xED09:
+        case 0xED0C:
+            drvTalk = drvListen = 0;
+            if ((s6A & 31) != 8)
+                s6Ram[0x90] |= 0x80;                    // DEVICE NOT PRESENT
+            else if (at == 0xED09)
+                drvTalk = 1;
+            else
+                drvListen = 1;
+            drvSec     = 0x60;
+            drvOpening = false;
+            drvCmdLen  = 0;
+            break;
+        case 0xEDB9:
+            drvSec     = s6A;
+            drvOpening = (s6A & 0xF0) == 0xF0;
+            drvCmdLen  = 0;
+            if (drvListen && (s6A & 0xF0) == 0xE0)      // CLOSE
+            {
+                if ((s6A & 15) == 15)
+                    memset(drvCh, 0, sizeof(drvCh));
+                else
+                    drvCh[s6A & 15].kind = DRV_NONE;
+            }
+            break;
+        case 0xEDC7:
+            drvSec = s6A;
+            break;
+        case 0xEDDD:
+            if (!drvListen)
+                s6Ram[0x90] |= 0x80;
+            else if ((drvOpening || (drvSec & 15) == 15) && drvCmdLen < sizeof(drvCmd))
+                drvCmd[drvCmdLen++] = s6A;
+            break;
+        case 0xEDFE:
+            if (drvListen && drvOpening)
+                drvOpen();
+            else if (drvListen && (drvSec & 0xFF) == 0x6F)
+                drvCommand();
+            drvListen  = 0;
+            drvOpening = false;
+            drvCmdLen  = 0;
+            break;
+        case 0xEDEF:
+            drvTalk = 0;
+            break;
+        case 0xEE13:
+            if (!drvTalk || !drvRead(drvSec & 15, &v, &eoi))
+                s6Ram[0x90] |= 0x42;                    // Nothing came.
+            else if (eoi)
+                s6Ram[0x90] |= 0x40;
+            s6A = v;
+            S6NZ(v);
+            break;
+        default:
+            return false;
+    }
+    s6C = 0;
+    s6I = 0;
+    c64Rts();
+    return true;
 }
 
 static void C64_HOT c64Jam(uint8_t op)
@@ -1365,6 +1681,8 @@ static void C64_HOT c64Jam(uint8_t op)
         s6PC = (uint16_t)(at + 2);
         return;
     }
+    if (op == 0x02 && kernal && c64Bus && c64Serial(at))
+        return;
     s6PC = at;                                          // A real JAM: it stops.
 }
 
@@ -1389,6 +1707,13 @@ static void c64Traps(void)
             break;
         }
     }
+    drvReset();
+    c64Bus = c64Kind == C64_D64;
+    for (unsigned i = 0; i < sizeof(c64BusAt) / sizeof(c64BusAt[0]); i++)
+        if (memcmp(&c64Kernal[c64BusAt[i].at - 0xE000], c64BusAt[i].is, 4) != 0)
+            c64Bus = false;                             // Not a KERNAL that is known: as it was.
+    for (unsigned i = 0; c64Bus && i < sizeof(c64BusAt) / sizeof(c64BusAt[0]); i++)
+        c64Kernal[c64BusAt[i].at - 0xE000] = 0x02;
 }
 
 // ---------------------------------------------------------------------------

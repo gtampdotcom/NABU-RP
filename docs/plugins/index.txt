@@ -2,7 +2,7 @@ a26.nap	83404	2	874E2826	0.4	Atari 2600
 agi.nap	75252	2	ADE8498D	0.4	AGI
 apple2e.nap	39088	3	620867F4	0.5	Apple IIe
 awe.nap	66240	2	41EDD4E8	0.5	Another World
-c64.nap	90168	3	515598D4	0.5	C64
+c64.nap	93992	3	B81E4B0F	0.6	C64
 doom.nap	426660	3	9CCD4631	0.4	Doom
 galaga.nap	165720	3	2CBF32FA	0.4	Galaga
 gauntlet.nap	463444	3	7A335FD5	0.4	Gauntlet
