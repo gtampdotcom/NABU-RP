@@ -2338,7 +2338,7 @@ static void __attribute__((unused)) picRedraw(t_Z80CPU *cpu)
 // NABU_DEFER, a test's: 1, by the frame flag as on the board; 2, 56 writes a line (the board's speed) from 25 lines before
 // MAME's flag on (a real VDP's comes up that long before its first line); 3, as they are made, 20 a line, as without PIC_DEFER.
 #else
-static struct { uint32_t n, make, makeMax, lenMax, outMax, frames, sched; } picMeas;   // For the log: pictures that changed (us, bytes).
+static struct { uint32_t n, make, makeMax, lenMax, outMax, frames, sched, late, lateMax, blankMax, odd; int yMin, yMax; } picMeas;   // For the log: pictures that changed (us, bytes).
 #endif
 
 // More than the blank has time for (where everything moves: Doom's 16 KB take a frame) goes out as the screen is drawn: a
@@ -2352,7 +2352,7 @@ static int picMarginFrom = 2, picMarginBy = 2;                  // NABU_SCHEDMAR
 #define PIC_MARGIN_BY       picMarginBy
 #else
 #define PIC_MARGIN_FROM     2                                   // The line is read between pieces.
-#define PIC_MARGIN_BY       2
+#define PIC_MARGIN_BY       6                                   // A PICO9918 may read a line's VRAM before it says that line.
 #endif
 typedef struct { uint16_t at, after; uint8_t old, now; } t_PicGroup;    // The old picture's last line of it, the new one's
                                                                         // first, 0xFF none; after: the piece that wrote some
@@ -2635,45 +2635,110 @@ static int32_t picHostLine;                                     // The plugin's 
 #define PIC_NOW_US()        time_us_64()
 #endif
 
-// The line the VDP draws: the F18A's status register 3 (0-239, 255 between frames).
+// The line the VDP draws: the F18A's status register 3 (0-239, 255 between frames). A PICO9918 takes a moment to
+// change registers: read at once, it was register 0 (80h, the frame flag: "line 128"). So after a wait, twice, and
+// only if they agree; -1 if not.
 static int picRaster(t_Z80CPU *cpu)
 {
     f18Ctl(cpu, 3);
     f18Ctl(cpu, 0x80 | 15);
-    int y = Z80CPU_readPhysicalIO(cpu, NABU_IO_VDP_CTRL);
+#ifndef NABU_HOST
+    uint64_t until = time_us_64() + 4;
+    while (time_us_64() < until)
+        ;
+#endif
+    int y  = Z80CPU_readPhysicalIO(cpu, NABU_IO_VDP_CTRL);
+    int y2 = Z80CPU_readPhysicalIO(cpu, NABU_IO_VDP_CTRL);
     f18Ctl(cpu, 0);
     f18Ctl(cpu, 0x80 | 15);
-    return y;
+#ifndef NABU_HOST
+    until = time_us_64() + 4;                                   // And register 0 again before anyone reads it.
+    while (time_us_64() < until)
+        ;
+#endif
+    if (y == y2 || (y < PIC_LINES && y2 == y + 1))
+        return y2;
+    if (y >= PIC_LINES && y2 == 0)                              // The frame's first line just now.
+        return 0;
+    return -1;
 }
 
-// Lines from the first read on, frame after frame: read often (never a frame apart). Between frames, the time since.
-static int32_t  picTrackBase;
-static int      picTrackLast = -1;
-static uint64_t picTrackBlankAt;
+#ifndef NABU_HOST
+// For the log: the lines it says, and how long it says 255 (between frames).
+static void picRasterSeen(int y, uint64_t now)
+{
+    static uint64_t blankFrom;
+    static int      last = -1;
+    if (y != 255)
+    {
+        if (picMeas.yMax == 0 && picMeas.yMin == 0)
+            picMeas.yMin = 999;
+        picMeas.yMin = y < picMeas.yMin ? y : picMeas.yMin;
+        picMeas.yMax = y > picMeas.yMax ? y : picMeas.yMax;
+        if (last == 255 && blankFrom != 0 && now - blankFrom < 100000 && (uint32_t)(now - blankFrom) > picMeas.blankMax)
+            picMeas.blankMax = (uint32_t)(now - blankFrom);
+    }
+    else if (last != 255)
+        blankFrom = now;
+    last = y;
+}
+#endif
+
+// Lines from the first read on, frame after frame: the time says about where, the VDP's line exactly. A read that is
+// out of turn (a PICO9918 says 255 for only part of the time between frames) moves it a line or so, never a frame.
+static uint64_t picTrackAt;                                     // When line picTrackLine was.
+static int32_t  picTrackLine;
 static int8_t   picRasterOk;                                    // 1 it counts, -1 it does not (no register 3): as before.
 
 static int32_t picLineNow(t_Z80CPU *cpu)
 {
     int      y   = picRaster(cpu);
     uint64_t now = PIC_NOW_US();
-    if (y < PIC_LINES)
+#ifndef NABU_HOST
+    if (y >= 0)
+        picRasterSeen(y, now);
+#endif
+    int32_t guess = picTrackLine + (int32_t)((int64_t)(now - picTrackAt) * PIC_TV_LINES / PIC_VDP_US);
+    if (y < 0)                                                  // Not to be trusted: the time.
+        return guess;
+    if (y < PIC_LINES)                                          // Far from the time: not to be trusted either.
     {
-        if (picTrackLast >= 0 && (picTrackLast == 255 || y < picTrackLast))
-            picTrackBase += PIC_TV_LINES;
-        picTrackLast = y;
-        return picTrackBase + y;
+        int d = ((y - guess) % PIC_TV_LINES + PIC_TV_LINES) % PIC_TV_LINES;
+        if (d > 20 && d < PIC_TV_LINES - 20)
+        {
+#ifndef NABU_HOST
+            picMeas.odd++;
+#endif
+            return guess;
+        }
     }
-    if (picTrackLast != 255)                                    // Just now; or, the first read, as late as can be.
-        picTrackBlankAt = picTrackLast < 0 ? now - (uint64_t)(PIC_TV_LINES - PIC_LINES - 1) * PIC_VDP_US / PIC_TV_LINES : now;
-    picTrackLast = 255;
-    int32_t in = (int32_t)((now - picTrackBlankAt) * PIC_TV_LINES / PIC_VDP_US);
-    return picTrackBase + PIC_LINES + (in > PIC_TV_LINES - PIC_LINES - 1 ? PIC_TV_LINES - PIC_LINES - 1 : in);
+    if (y >= PIC_LINES)                                         // Between frames: the time, but not before the last line.
+    {
+        int32_t at = guess - ((guess % PIC_TV_LINES) + PIC_TV_LINES) % PIC_TV_LINES;
+        return guess < at + PIC_LINES ? at + PIC_LINES : guess;
+    }
+    int32_t k = guess - y;                                      // The frame whose line y is nearest the time.
+    k = (k >= 0 ? k + PIC_TV_LINES / 2 : k - PIC_TV_LINES / 2) / PIC_TV_LINES;
+    picTrackLine = k * PIC_TV_LINES + y;
+    picTrackAt   = now;
+    return picTrackLine;
 }
 
 static int32_t picTrackStart(t_Z80CPU *cpu)
 {
-    picTrackBase = 0;
-    picTrackLast = -1;
+    uint64_t until = PIC_NOW_US() + PIC_VDP_US;
+    int      y;
+    picTrackAt = PIC_NOW_US();
+#ifdef NABU_HOST
+    y = picRaster(cpu);
+    picTrackLine = y >= 0 && y < PIC_LINES ? y : PIC_TV_LINES - 1;
+#else
+    while (((y = picRaster(cpu)) < 0 || y >= PIC_LINES) && time_us_64() < until)  // A line to go by: not between frames.
+        ;
+    picTrackAt   = time_us_64();
+    picTrackLine = y >= 0 && y < PIC_LINES ? y : PIC_TV_LINES - 1;
+#endif
+    (void)until;
     return picLineNow(cpu);
 }
 
@@ -2683,11 +2748,11 @@ static bool picRasterCounts(t_Z80CPU *cpu)
 {
     if (picRasterOk == 0)
     {
-        int      y0    = picRaster(cpu);
+        int      y0    = picRaster(cpu), y;
         uint64_t until = time_us_64() + PIC_VDP_US;
         picRasterOk    = -1;
         while (time_us_64() < until)
-            if (picRaster(cpu) != y0)
+            if ((y = picRaster(cpu)) >= 0 && y0 >= 0 && y != y0)
             {
                 picRasterOk = 1;
                 break;
@@ -2700,14 +2765,17 @@ static bool picRasterCounts(t_Z80CPU *cpu)
 // On the board, all of it now: piece after piece as the screen is drawn.
 static void picGrpRun(t_Z80CPU *cpu)
 {
-    picGrpPlan(picTrackStart(cpu));
+    int32_t  a0   = picTrackStart(cpu);
+    picGrpPlan(a0);
     uint64_t give = time_us_64() + 4 * PIC_VDP_US;              // Never so long: the rest at once.
+    bool     gave = false;
     for (;;)
     {
         int32_t next;
         int     g = picGrpPick(picLineNow(cpu), &next);
         if (g < 0)
         {
+            gave = time_us_64() >= give;
             if (picGrpFirst >= picGrpN)
                 break;
             if (time_us_64() < give)
@@ -2717,6 +2785,18 @@ static void picGrpRun(t_Z80CPU *cpu)
                 g = picGrp[g].after != 0xFFFF && !picGrpGone(picGrp[g].after) ? picGrp[g].after : g + 1;
         }
         picGrpSend(cpu, g);
+        int32_t over = picLineNow(cpu) - picGrpBy(g);           // For the log: out after the new picture's line.
+        if (over > 0)
+        {
+            static uint32_t told;                               // The first few each 10 s, all of it.
+            if (picMeas.late < 3 && told != picMeas.frames + picMeas.n * 1000)
+                debugf("NabuPic: late %d lines: piece %d of %d, old %d now %d, %u bytes, after %d, plan from %d (frame +%d)%s\r\n", (int)over, g, picGrpN,
+                       picGrp[g].old, picGrp[g].now, (unsigned)picGrpBytes(g), picGrp[g].after == 0xFFFF ? -1 : picGrp[g].after,
+                       (int)(a0 - picSchedN), (int)((picSchedN - (a0 - (a0 % PIC_TV_LINES))) / PIC_TV_LINES), gave ? ", given up" : "");
+            told = picMeas.frames + picMeas.n * 1000;
+            picMeas.late++;
+            picMeas.lateMax = (uint32_t)over > picMeas.lateMax ? (uint32_t)over : picMeas.lateMax;
+        }
     }
     f18QLen = f18QAt = 0;
 }
@@ -2816,6 +2896,9 @@ static bool __func_in_RAM(picOutDue)(void)
         if (picMeas.n != 0)
             debugf("NabuPic: %u pictures in 10 s, made in %u us (%u at most), up to %u bytes sent in %u us, %u with the screen, %d palettes, %u taken, %d far\r\n", (unsigned)picMeas.n,
                    (unsigned)(picMeas.make / picMeas.n), (unsigned)picMeas.makeMax, (unsigned)picMeas.lenMax, (unsigned)picMeas.outMax, (unsigned)picMeas.sched, picDesigns, (unsigned)picTaken, picFar);
+        if (picMeas.sched != 0)
+            debugf("NabuPic: %u pieces late, by up to %u lines; VDP lines %d-%d, then 255 for %u us; %u lines far off\r\n", (unsigned)picMeas.late,
+                   (unsigned)picMeas.lateMax, picMeas.yMin, picMeas.yMax, (unsigned)picMeas.blankMax, (unsigned)picMeas.odd);
         picTaken = 0;
         memset(&picMeas, 0, sizeof(picMeas));
     }
