@@ -497,6 +497,9 @@ write(os.path.join(out, 'index.html'), page('NABU-RP: plugins for the NABU PC', 
 keyboard and joysticks. It also has one of the RP2350B's two cores to itself, and the SD card and WiFi through the ESP32. The kit and its examples are in C, but any language that compiles for that processor can make one.</p>
 <p class="buttons"><a class="button" href="%s/README.md">Read the guide</a><a class="button second" href="%s/hello/hello.c">See the smallest one</a></p>
 </section>
+<section class="wrap" id="more">
+<p>If you're interested in a similar cool project for the ColecoVision, check out <a href="https://parrotcart.com">parrotcart.com</a>.</p>
+</section>
 </main>
 <script>
 (function () {
