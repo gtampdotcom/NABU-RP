@@ -3,6 +3,7 @@
 // menu takes to be Doom (manifest.txt: kind=doom): a .wad (the user's), the game in it.
 // Copyright (c) 2026 NABU persona contributors. GNU General Public License v3.0.
 #define NAPP_PLUGIN
+#define NFW_QUEUE                                       // The driver has PIC_OUT: what is seen changes in the blank.
 #include "napp_fw.h"
 #include "NabuDoom.c"
 

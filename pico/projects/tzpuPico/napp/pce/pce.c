@@ -2,6 +2,7 @@
 // napp_fw.h as the firmware, and napp_cart.inl. In the menu's plugins/ folder it opens what manifest.txt names.
 // Copyright (c) 2026 NABU persona contributors. GNU General Public License v3.0.
 #define NAPP_PLUGIN
+#define NFW_QUEUE                                       // The driver has PIC_OUT: what is seen changes in the blank.
 #include "napp_fw.h"
 // Its own names: the firmware's driver is in the DLL too.
 #define NabuPce_Line           pcepLine

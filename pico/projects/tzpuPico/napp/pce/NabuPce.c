@@ -38,6 +38,10 @@
 #include "drivers/NABU/NabuPce.h"
 #endif
 #include <string.h>
+#ifdef NFW_QUEUE
+#define PIC_DEFER                                       // What is seen changes in the blank (NabuPic.inl picCommit, picOut).
+#define PIC_OUT
+#endif
 #include "NabuPic.inl"
 
 #define PCE_LINE_CLOCKS     455
@@ -1276,6 +1280,7 @@ void __func_in_RAM(NabuPce_Line)(t_Z80CPU *cpu)
 {
     if (!pceOn || !picStep(cpu))
         return;
+    PIC_LINE(cpu);
     int v = picY + PCE_V0;
 
     if (v >= PIC_TV_LINES)
@@ -1319,8 +1324,8 @@ void __func_in_RAM(NabuPce_Line)(t_Z80CPU *cpu)
             picRgbNew = true;
         }
         picBorder = 0x100;
-        if (picDue())
-            picShow(cpu);
+        if (PIC_DUE())
+            PIC_SHOW(cpu);
 #ifdef NABU_HOST
         char text[160];
         snprintf(text, sizeof(text), "pc %04X cr %04X mwr %02X width %d ram %02X%02X%02X%02X%02X%02X%02X%02X", hPC, vCr, vMwr, picWidth,
@@ -1461,6 +1466,7 @@ void NabuPce_Start(t_Z80CPU *cpu, uint8_t *rom, uint32_t size, uint8_t *work)
     mprSet(1, 0xF8);
     mprSet(7, 0x00);
     hPC = (uint16_t)(rd8(0xFFFE) | (rd8(0xFFFF) << 8));
+    PIC_BEGIN();
     picTimeStart();
     picStart(cpu);
     pceOn      = true;

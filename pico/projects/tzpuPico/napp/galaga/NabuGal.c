@@ -38,6 +38,10 @@
 
 #define PIC_COLOURS     128
 #define PIC_PIX         uint8_t
+#ifdef NFW_QUEUE
+#define PIC_DEFER                                       // What is seen changes in the blank (NabuPic.inl picCommit, picOut).
+#define PIC_OUT
+#endif
 #include "NabuPic.inl"
 #include "NabuZip.inl"
 
@@ -277,6 +281,7 @@ void GG_HOT NabuGal_Line(t_Z80CPU *cpu)
 {
     if (!galOn || !picStep(cpu))
         return;
+    PIC_LINE(cpu);
     galCycles += GAL_LINE_Q8;
     gg_run_to(galCycles >> 8);
     if (picY == 0)
@@ -285,10 +290,10 @@ void GG_HOT NabuGal_Line(t_Z80CPU *cpu)
         galSound(cpu);
     if (picY == 240)
     {
-        if (picDue())
+        if (PIC_DUE())
         {
             galPicture();
-            picShow(cpu);
+            PIC_SHOW(cpu);
         }
 #ifdef NABU_HOST
         NabuHost_GalFrame();
@@ -337,6 +342,7 @@ void NabuGal_Start(t_Z80CPU *cpu, const uint8_t *set)
     galNarrow = galKey = false;
     galCycles = 256;
     galWidth();
+    PIC_BEGIN();
     picTimeStart();
     picStart(cpu);
     for (int y = 0; y < PIC_LINES; y++)

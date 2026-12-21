@@ -69,6 +69,10 @@
 
 #define PIC_COLOURS     256
 #define PIC_PIX         uint8_t
+#ifdef NFW_QUEUE
+#define PIC_DEFER                                       // What is seen changes in the blank (NabuPic.inl picCommit, picOut).
+#define PIC_OUT
+#endif
 #include "NabuPic.inl"
 #include "NabuAgiFont.h"
 
@@ -1014,6 +1018,7 @@ void __func_in_RAM(NabuVideo_Line)(t_Z80CPU *cpu)
 #endif
     if (!picStep(cpu))
         return;
+    PIC_LINE(cpu);
     if (picY == 0)
     {
         vidFrames++;
@@ -1048,9 +1053,9 @@ void __func_in_RAM(NabuVideo_Line)(t_Z80CPU *cpu)
     }
     if (picY == 240)
     {
-        if (picDue())
+        if (PIC_DUE())
         {
-            picShow(cpu);
+            PIC_SHOW(cpu);
             vidShown++;
         }
 #ifdef NABU_HOST
@@ -1121,6 +1126,7 @@ void NabuVideo_Start(t_Z80CPU *cpu, const char *path)
     }
 
     picRgbNew = true;
+    PIC_BEGIN();
     picTimeStart();
     picStart(cpu);
     memset(picBuf, vidBlack, sizeof(picBuf));           // After picStart, which clears it.

@@ -81,6 +81,10 @@
 #define PIC_PIX         uint8_t
 #define PIC_KEEP                                        // Tiles that must have names of their own: the intermission's text.
 #define PIC_REUSE                                       // Tiles of one pattern share a name: a frame has more tiles than there are names.
+#ifdef NFW_QUEUE
+#define PIC_DEFER                                       // What is seen changes in the blank (NabuPic.inl picCommit, picOut).
+#define PIC_OUT
+#endif
 #include "NabuPic.inl"
 
 #define DOOM_W          320
@@ -1651,12 +1655,13 @@ void DOOM_HOT NabuDoom_Line(t_Z80CPU *cpu)
 #endif
     if (!picStep(cpu))
         return;
+    PIC_LINE(cpu);
     if (picY == 0)
         doomFrame();
     if (picY == 240)
     {
-        if (picDue())
-            picShow(cpu);
+        if (PIC_DUE())
+            PIC_SHOW(cpu);
 #ifdef NABU_HOST
         NabuHost_DoomFrame();
 #endif
@@ -1713,6 +1718,7 @@ void NabuDoom_Start(t_Z80CPU *cpu, const char *path)
     memset(picRgb, 0, sizeof(picRgb));
     picRgbNew = true;
     memset(picBuf, 0, sizeof(picBuf));
+    PIC_BEGIN();
     picTimeStart();
     picStart(cpu);
     for (int y = 0; y < PIC_LINES; y++)

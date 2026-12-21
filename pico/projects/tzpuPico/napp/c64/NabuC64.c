@@ -50,6 +50,10 @@
 
 #define PIC_COLOURS     16
 #define PIC_PIX         uint8_t
+#ifdef NFW_QUEUE
+#define PIC_DEFER                                       // What is seen changes in the blank (NabuPic.inl picCommit, picOut).
+#define PIC_OUT
+#endif
 #include "NabuPic.inl"
 #include "NabuZip.inl"
 
@@ -1985,12 +1989,13 @@ void C64_HOT NabuC64_Line(t_Z80CPU *cpu)
 {
     if (!c64On || !picStep(cpu))
         return;
+    PIC_LINE(cpu);
     c64Line();
     if (picY == 232)
         c64Sound(cpu);
     if (picY == 240)
     {
-        bool due = picDue();
+        bool due = PIC_DUE();
         if (c64Ready && due)
         {
             memcpy(picBuf, c64Pic, sizeof(picBuf));
@@ -1999,7 +2004,7 @@ void C64_HOT NabuC64_Line(t_Z80CPU *cpu)
         }
         c64Frames++;
         if (due)
-            picShow(cpu);
+            PIC_SHOW(cpu);
 #ifdef NABU_HOST
         NabuHost_C64Frame();
 #endif
@@ -2103,6 +2108,7 @@ void NabuC64_Start(t_Z80CPU *cpu, const uint8_t *roms, const uint8_t *file, uint
     for (int i = 0; i < 16; i++)
         picRgb[i] = pepto[i];
     picRgbNew = true;
+    PIC_BEGIN();
     picTimeStart();
     picStart(cpu);
     for (int y = 0; y < PIC_LINES; y++)

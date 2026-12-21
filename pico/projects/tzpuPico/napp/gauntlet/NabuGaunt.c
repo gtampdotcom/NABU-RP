@@ -44,6 +44,10 @@
 #define PIC_PIX         uint16_t
 #define PIC_BIG
 #define PIC_HEAL        256                             // VRAM written again a picture (NabuPic.inl picHeal).
+#ifdef NFW_QUEUE
+#define PIC_DEFER                                       // What is seen changes in the blank (NabuPic.inl picCommit, picOut).
+#define PIC_OUT
+#endif
 #include "NabuPic.inl"
 #include "NabuZip.inl"
 
@@ -1075,6 +1079,7 @@ void GT_HOT NabuGaunt_Line(t_Z80CPU *cpu)
 {
     if (!gtOn || !picStep(cpu))
         return;
+    PIC_LINE(cpu);
     if (picY == 0)
     {
         gtVblank = false;
@@ -1084,7 +1089,7 @@ void GT_HOT NabuGaunt_Line(t_Z80CPU *cpu)
         s6Irq = true;
     if (picY == 240)
     {
-        bool due = picDue();
+        bool due = PIC_DUE();
         if (due)
             gtPicture();
         gtVblank = true;
@@ -1092,7 +1097,7 @@ void GT_HOT NabuGaunt_Line(t_Z80CPU *cpu)
         gtFrames++;
         if (due)
         {
-            picShow(cpu);
+            PIC_SHOW(cpu);
             picHeal(cpu);
         }
 #ifdef NABU_HOST
@@ -1158,6 +1163,7 @@ void NabuGaunt_Start(t_Z80CPU *cpu, const uint8_t *img)
     gtNarrow = gtKey = false;
     gtWidth();
     gtPalette();
+    PIC_BEGIN();
     picTimeStart();
     picStart(cpu);
     for (int y = 0; y < PIC_LINES; y++)

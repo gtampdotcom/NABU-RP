@@ -55,6 +55,10 @@ void NabuHost_Core0(void);
 
 #define PIC_COLOURS     16
 #define PIC_PIX         uint8_t
+#ifdef NFW_QUEUE
+#define PIC_DEFER                                       // What is seen changes in the blank (NabuPic.inl picCommit, picOut).
+#define PIC_OUT
+#endif
 #include "NabuPic.inl"
 #include "NabuZip.inl"
 static t_Z80CPU  *agiCpu;
@@ -363,15 +367,16 @@ void AGI_HOT NabuAgi_Line(t_Z80CPU *cpu)
 {
     if (!agiOn || !picStep(cpu))
         return;
+    PIC_LINE(cpu);
     if (picY == 0)
         agiFrame();
     if (picY == 240)
     {
-        if (picDue())
+        if (PIC_DUE())
         {
             if (agiDirty)
                 agiDraw(picBuf);
-            picShow(cpu);
+            PIC_SHOW(cpu);
         }
 #ifdef NABU_HOST
         NabuHost_AgiFrame();
@@ -452,6 +457,7 @@ void AGI_HOT NabuAgi_Start(t_Z80CPU *cpu, const uint8_t *zip, uint32_t size)
     for (int i = 0; i < 16; i++)
         picRgb[i] = ega[i];
     picRgbNew = true;
+    PIC_BEGIN();
     picTimeStart();
     picStart(cpu);
     for (int y = 0; y < PIC_LINES; y++)

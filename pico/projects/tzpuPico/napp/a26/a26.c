@@ -4,6 +4,7 @@
 // firmware's. Everything else (the controls, the screens, the bank switching) is as NabuA26.c says.
 // Copyright (c) 2026 NABU persona contributors. GNU General Public License v3.0.
 #define NAPP_PLUGIN
+#define NFW_QUEUE                                       // The driver has PIC_OUT: what is seen changes in the blank.
 #include "napp_fw.h"
 
 // The cartridge (A26_CART_MAX), its two frames (A26_FRAMES), the TMS9918A's patterns and colours: NabuA26.c keeps

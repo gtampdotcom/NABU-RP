@@ -62,6 +62,10 @@
 #include <string.h>
 #define PIC_COLOURS     96                  // 0-15: the screen's four palettes. 16-79: the border's. 80: around it.
 #define PIC_PIX         uint8_t
+#ifdef NFW_QUEUE
+#define PIC_DEFER                                       // What is seen changes in the blank (NabuPic.inl picCommit, picOut).
+#define PIC_OUT
+#endif
 #include "NabuPic.inl"
 
 #define GB_DOTS         456
@@ -2224,14 +2228,15 @@ static void __func_in_RAM(gbFrame)(t_Z80CPU *cpu)
         picLine[GB_Y0 + 144 + y].v += (int16_t)(y + 1);
     }
     picBorder = GB_BORDER;
-    if (picDue() && sgbMask != 1)                       // Frozen: the F18A keeps what it has.
-        picShow(cpu);
+    if (PIC_DUE() && sgbMask != 1)                       // Frozen: the F18A keeps what it has.
+        PIC_SHOW(cpu);
 }
 
 void __func_in_RAM(NabuGb_Line)(t_Z80CPU *cpu)
 {
     if (!gbOn || !picStep(cpu))
         return;
+    PIC_LINE(cpu);
     if (gbLoadDue)                                      // Before the game looks at its RAM.
     {
         gbLoadDue = false;
@@ -2455,6 +2460,8 @@ void NabuGb_Start(t_Z80CPU *cpu, uint8_t *romIn, uint32_t size, uint8_t *work)
     ppuLine   = 0;
     ppuStage  = 0;
     ppuAt     = ppuLineAt = 0;
+
+    PIC_BEGIN();
 
     picTimeStart();
     picStart(cpu);

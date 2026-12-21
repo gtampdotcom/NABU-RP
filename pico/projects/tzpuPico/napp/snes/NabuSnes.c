@@ -50,6 +50,10 @@
 #include <math.h>
 #define PIC_COLOURS     256                 // CGRAM.
 #define PIC_PIX         uint8_t
+#ifdef NFW_QUEUE
+#define PIC_DEFER                                       // What is seen changes in the blank (NabuPic.inl picCommit, picOut).
+#define PIC_OUT
+#endif
 #include "NabuPic.inl"
 
 #define SN_LINE         1364                // Master clocks.
@@ -2666,8 +2670,8 @@ static void __func_in_RAM(snFrame)(t_Z80CPU *cpu)
     }
     black128  = false;
     picBorder = k;
-    if (picDue())
-        picShow(cpu);
+    if (PIC_DUE())
+        PIC_SHOW(cpu);
 }
 
 static void __func_in_RAM(snLine)(t_Z80CPU *cpu, int v)
@@ -2745,6 +2749,7 @@ void __func_in_RAM(NabuSnes_Line)(t_Z80CPU *cpu)
 {
     if (!snOn || !picStep(cpu))
         return;
+    PIC_LINE(cpu);
     if (snLoadDue)                                      // Before the game looks at its RAM.
     {
         snLoadDue = false;
@@ -2964,6 +2969,8 @@ void NabuSnes_Start(t_Z80CPU *cpu, uint8_t *romIn, uint32_t size, uint8_t *work)
     pN  = pV = pD = pZ = pC = 0;
     cWai = cStop = nmiPend = nmiFlag = irqFlag = false;
     cPC = (uint16_t)(rom[romMirror(hiRom ? 0xFFFC : 0x7FFC)] | (rom[romMirror(hiRom ? 0xFFFD : 0x7FFD)] << 8));
+
+    PIC_BEGIN();
 
     picTimeStart();
     picStart(cpu);

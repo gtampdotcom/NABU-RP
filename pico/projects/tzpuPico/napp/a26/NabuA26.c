@@ -68,6 +68,10 @@
 
 #define PIC_COLOURS     128                     // The TIA's, a colour register's value / 2.
 #define PIC_PIX         uint8_t
+#ifdef NFW_QUEUE
+#define PIC_DEFER                                       // What is seen changes in the blank (NabuPic.inl picCommit, picOut).
+#define PIC_OUT
+#endif
 #include "NabuPic.inl"
 
 #if defined(__arm__)
@@ -1374,6 +1378,7 @@ void A26_HOT NabuA26_Line(t_Z80CPU *cpu)
     }
     if (!a26On || !picStep(cpu))
         return;
+    PIC_LINE(cpu);
     a26Scanline();
     if (sndDirty && (picY & 31) == 0)
     {
@@ -1382,7 +1387,7 @@ void A26_HOT NabuA26_Line(t_Z80CPU *cpu)
     }
     if (picY == 240)
     {
-        bool due = picDue();
+        bool due = PIC_DUE();
         if (frReady && due)
         {
             a26Show();
@@ -1390,7 +1395,7 @@ void A26_HOT NabuA26_Line(t_Z80CPU *cpu)
         }
         a26Frames++;
         if (due)
-            picShow(cpu);
+            PIC_SHOW(cpu);
 #ifdef NABU_HOST
         NabuHost_A26Frame();
 #endif
@@ -1710,6 +1715,7 @@ void NabuA26_Start(t_Z80CPU *cpu, const uint8_t *romIn, uint32_t size, uint8_t *
         a26TmsStart(cpu);
     else
     {
+        PIC_BEGIN();
         picTimeStart();
         picStart(cpu);
         for (int y = 0; y < PIC_LINES; y++)
@@ -1744,6 +1750,7 @@ static void __attribute__((unused)) a26Redraw(t_Z80CPU *cpu)
         picBase  = time_us_64() - (uint32_t)((from < 0 ? from + PIC_TV_LINES : from) * PIC_FRAME_US / PIC_TV_LINES);
     }
 #endif
+    PIC_BEGIN();
     picStart(cpu);
     for (int y = 0; y < PIC_LINES; y++)
     {

@@ -4,6 +4,7 @@
 // (irq(): firmware 0.239 on). The joysticks are the arrows, the button a pause.
 // Copyright (c) 2026 NABU persona contributors. GNU General Public License v3.0.
 #define NAPP_PLUGIN
+#define NFW_QUEUE                                       // The driver has PIC_OUT: what is seen changes in the blank.
 #include "napp_fw.h"
 #include "NabuVideo.c"
 

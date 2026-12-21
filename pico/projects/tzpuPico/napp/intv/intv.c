@@ -24,10 +24,15 @@
 //   pixel for pixel: a card's line has the two colours it has there).
 // Copyright (c) 2026 NABU persona contributors. GNU General Public License v3.0.
 #define NAPP_PLUGIN
+#define NFW_QUEUE                                       // The driver has PIC_OUT: what is seen changes in the blank.
 #include "napp_fw.h"
 
 #define PIC_COLOURS     16
 #define PIC_PIX         uint8_t
+#ifdef NFW_QUEUE
+#define PIC_DEFER                                       // What is seen changes in the blank (NabuPic.inl picCommit, picOut).
+#define PIC_OUT
+#endif
 #include "../../src/drivers/NABU/NabuPic.inl"
 
 #if defined(__arm__)
@@ -1265,10 +1270,11 @@ static void IV_HOT ivLine(t_Z80CPU *cpu)
     ivProf(PR_SYNC);
     if (!step)
         return;
+    PIC_LINE(cpu);
     ivScan();
     if (picY == 240)
     {
-        bool due = picDue();
+        bool due = PIC_DUE();
         if (frReady && due)
         {
             ivShow();
@@ -1277,7 +1283,7 @@ static void IV_HOT ivLine(t_Z80CPU *cpu)
         ivProf(PR_SHOW);
         if (due)
         {
-            picShow(cpu);
+            PIC_SHOW(cpu);
             ivProf(PR_PIC);
         }
         static t_IvProf since;
@@ -1588,6 +1594,7 @@ static void ivPicColours(void)
 
 static void ivPicStart(t_Z80CPU *cpu)
 {
+    PIC_BEGIN();
     picStart(cpu);
     for (int y = 0; y < PIC_LINES; y++)
     {

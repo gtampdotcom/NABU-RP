@@ -2294,6 +2294,8 @@ static void picOutStart(void)
     memset(&picMeas, 0, sizeof(picMeas));
 #endif
     f18Q        = queue;
+    f18QLen     = f18QAt = 0;
+    f18QOn      = false;
     picFlagHeld = false;
     picFlagAt   = picPollAt = 0;
 }
@@ -2324,7 +2326,8 @@ static void __func_in_RAM(picOut)(t_Z80CPU *cpu)
 #endif
 }
 
-static void __func_in_RAM(picOutShow)(t_Z80CPU *cpu)
+// A picture is to be made now (once a frame, at line 240): it is due, and the one before is out.
+static bool __func_in_RAM(picOutDue)(void)
 {
 #ifndef NABU_HOST
     if (++picMeas.frames >= 600)
@@ -2335,10 +2338,16 @@ static void __func_in_RAM(picOutShow)(t_Z80CPU *cpu)
         picTaken = 0;
         memset(&picMeas, 0, sizeof(picMeas));
     }
+#endif
+    return f18QLen == 0 && picDue();                            // Not out yet, the one before: the next.
+}
+
+// It, into the queue (picShow), when picOutDue() said so.
+static void __func_in_RAM(picOutPut)(t_Z80CPU *cpu)
+{
+#ifndef NABU_HOST
     uint32_t t0 = (uint32_t)time_us_64();
 #endif
-    if (!picDue() || f18QLen != 0)                              // Not out yet, the one before: the next.
-        return;
     f18QOn = true;
     picShow(cpu);
     f18QOn = false;
@@ -2356,6 +2365,26 @@ static void __func_in_RAM(picOutShow)(t_Z80CPU *cpu)
     }
 #endif
 }
+
+static void __func_in_RAM(picOutShow)(t_Z80CPU *cpu)
+{
+    if (picOutDue())
+        picOutPut(cpu);
+}
+#endif
+
+// A driver's, the same with PIC_OUT and without: PIC_BEGIN() before picStart(), PIC_LINE() after each picStep(),
+// PIC_DUE() and PIC_SHOW() at line 240 for picDue() and picShow().
+#ifdef PIC_OUT
+#define PIC_BEGIN()         picOutStart()
+#define PIC_LINE(cpu)       picOut(cpu)
+#define PIC_DUE()           picOutDue()
+#define PIC_SHOW(cpu)       picOutPut(cpu)
+#else
+#define PIC_BEGIN()         ((void)0)
+#define PIC_LINE(cpu)       ((void)0)
+#define PIC_DUE()           picDue()
+#define PIC_SHOW(cpu)       picShow(cpu)
 #endif
 
 #endif  // NABUPIC_INL

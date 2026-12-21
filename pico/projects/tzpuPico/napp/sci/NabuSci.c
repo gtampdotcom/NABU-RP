@@ -61,6 +61,10 @@
 #define PIC_COLOURS     256
 #define PIC_PIX         uint8_t
 #define PIC_OVER_LAST
+#ifdef NFW_QUEUE
+#define PIC_DEFER                                       // What is seen changes in the blank (NabuPic.inl picCommit, picOut).
+#define PIC_OUT
+#endif
 #include "NabuPic.inl"
 #include "NabuSci.inl"
 
@@ -716,6 +720,7 @@ void SCI_HOT NabuSci_Line(t_Z80CPU *cpu)
 #endif
     if (!picStep(cpu))
         return;
+    PIC_LINE(cpu);
     if (picY == 0)
     {
         sciFrame();
@@ -724,11 +729,11 @@ void SCI_HOT NabuSci_Line(t_Z80CPU *cpu)
     }
     if (picY == 240)
     {
-        if (picDue())
+        if (PIC_DUE())
         {
             if (sciOk)
                 sciDraw();
-            picShow(cpu);
+            PIC_SHOW(cpu);
         }
 #ifdef NABU_HOST
         NabuHost_SciFrame();
@@ -775,6 +780,7 @@ void NabuSci_Start(t_Z80CPU *cpu, const char *folder)
     memset(picRgb, 0, sizeof(picRgb));
     picRgbNew = true;
     memset(picBuf, 0, sizeof(picBuf));
+    PIC_BEGIN();
     picTimeStart();
     picStart(cpu);
     for (int y = 0; y < PIC_LINES; y++)
