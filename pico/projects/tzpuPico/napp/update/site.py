@@ -117,18 +117,21 @@ if os.path.exists(hero):
 
 # The boot menu: menu-<name>.png here (MAME's snapshots, cropped to 480 x 400), what each shows.
 MENUSHOTS = [
-    ('main', 'The boot menu', 'The SD card, the network, the motherboard\'s ROM and the settings.'),
     ('files', 'The SD card', 'A folder for each machine\'s games. Choose a file and its plugin opens it.'),
     ('plugins', 'Plugins', 'The emulators and tools in nabu/plugins.'),
     ('settings', 'Settings', '40 or 80 columns, autoboot, the screensaver.'),
+    ('update', 'update.nap', 'Gets the plugins and screensavers over WiFi.'),
 ]
 mcards = ''
 for n, title, text in MENUSHOTS:
-    shot = os.path.join(HERE, 'menu-%s.png' % n)
+    shot = hero if n == 'update' else os.path.join(HERE, 'menu-%s.png' % n)
     if os.path.exists(shot):
         shutil.copyfile(shot, os.path.join(out, 'img', 'menu-%s.png' % n))
         mcards += '<li><img src="img/menu-%s.png" width="480" height="400" alt="%s on the NABU\'s screen"><h3>%s</h3><p>%s</p></li>\n' % (
             n, E(title), E(title), E(text))
+main = os.path.join(HERE, 'menu-main.png')            # The top of the page: the boot menu.
+if os.path.exists(main):
+    shutil.copyfile(main, os.path.join(out, 'img', 'menu-main.png'))
 menusec = '<section class="wrap" id="menu">\n<h2>The boot menu</h2>\n<ul class="savers shots">\n%s</ul>\n</section>\n' % mcards if mcards else ''
 
 # The screensavers: a file, its name on the page and what is said of it; one that is not named here gets its file's name.
@@ -518,8 +521,8 @@ keyboard and joysticks. It also has one of the RP2350B's two cores to itself, an
   });
   q.oninput = show;
 })();
-</script>''' % ('''<figure class="crt"><img src="img/update.png" width="480" height="400" alt="update.nap on the NABU, with a list of plugins">
-<figcaption>update.nap gets them over WiFi</figcaption></figure>''' if os.path.exists(hero) else '', chips, cards, menusec, saversec, zsize, ztip, fwtext,
+</script>''' % ('''<figure class="crt"><img src="img/menu-main.png" width="480" height="400" alt="The NABU-RP boot menu on the NABU">
+<figcaption>The boot menu: the SD card, the network, the motherboard's ROM and the settings</figcaption></figure>''' if os.path.exists(main) else '', chips, cards, menusec, saversec, zsize, ztip, fwtext,
                SRC.replace('/tree/', '/blob/'), SRC.replace('/tree/', '/blob/')), ''))
 print('%d plugins in %s' % (len(lines), plug))
 print('%d screensavers in %s' % (nsav, sav))
