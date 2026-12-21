@@ -59,6 +59,7 @@ nav a:hover, nav a[aria-current] { color: var(--text); }
 .savers img { display: block; width: 100%; height: auto; background: #000; border: 1px solid var(--line); border-radius: 12px; image-rendering: pixelated; }
 .savers h3 { margin-top: 12px; }
 .savers p { margin: .3rem 0 0; color: var(--soft); font-size: .97rem; }
+.savers.shots { grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); }
 .icon { width: 56px; height: 56px; background: #000; border-radius: 8px; fill: currentColor; flex: none; }
 .t-consoles { color: var(--red); } .t-computers { color: var(--cyan); } .t-arcade { color: var(--yellow); }
 .t-games { color: var(--magenta); } .t-tools { color: var(--green); }
