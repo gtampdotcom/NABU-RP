@@ -202,7 +202,8 @@ static int        gtTmsWait;                            // Slices that /READY is
 static int32_t    gt6Until;
 static int        gt6Lines;
 static uint32_t   gtFrames, gtSpFrac;
-static bool       gtSpLevel;
+static int32_t    gtSpOwed;                             // The 5220C's samples to make, by its own time (< 0: ahead).
+static bool       gtSpLevel;                            // Speech has channel C (its tone and noise off).
 static uint8_t    gtYm[256], gtYmAddr, gtYmKey[8];
 static uint8_t    gtPokey[16];
 static uint16_t   gtRng = 1;
@@ -813,7 +814,8 @@ static GT_HOT void gtSound(t_Z80CPU *cpu)
     bool      noiseSet = false;
 
     n += gtPokeyVoices(v + n);
-    for (int k = 0; k < 3; k++)
+    int chans = gtSpLevel ? 2 : 3;                      // Channel C is the speech's while it talks.
+    for (int k = 0; k < chans; k++)
     {
         int best = -1;
         for (int i = 0; i < n; i++)
@@ -845,42 +847,190 @@ static GT_HOT void gtSound(t_Z80CPU *cpu)
         used++;
     }
     NabuConsole_Psg(cpu, 7, mixer);
-    for (int k = 0; k < 3; k++)
+    for (int k = 0; k < chans; k++)
         NabuConsole_Psg(cpu, (uint8_t)(8 + k), vol[k]);
 }
 
-// The 5220C's samples, at its rate, as channel C's volume. Silent, the tones have it again.
+#ifdef NAPP_PLUGIN
+// The samples are made with the lines, and those come in bursts on the board: none while a picture is made and sent,
+// then many at once. So they wait in a queue, and a timer plays them (as intv.nap's Intellivoice).
+#define GT_SP_RING      2048                            // 206 ms at the faster rate.
+#define GT_SP_AHEAD     384                             // 39 ms, more than two frames, before the first.
+static uint8_t           gtSpRing[GT_SP_RING];
+static volatile uint32_t gtSpIn, gtSpOut;
+static volatile bool     gtSpGo, gtSpEnd, gtSpDry;
+static uint32_t          gtSpSkip, gtSpGaps, gtSpMade, gtSpHz, gtSpHeld;
+static int               gtSpTimer = -1;
+static uint64_t          gtSpT0;
+
+static GT_HOT void gtSpTick(void *ctx)                  // In the timer's interrupt.
+{
+    (void)ctx;
+    if (!gtSpGo)
+        return;
+    uint32_t at = gtSpOut;
+    if (at == gtSpIn)
+    {
+        gtSpDry = true;                                 // The level stays; some ahead again first.
+        gtSpGo  = false;
+        return;
+    }
+    uint8_t  v    = gtSpRing[at % GT_SP_RING];
+    uint32_t left = gtSpIn - at;
+    uint32_t each = gtSpEnd || left >= GT_SP_AHEAD / 2 ? 0 : 16;   // Little left: a sample in 16 lasts twice as long.
+    if (each != 0 && ++gtSpSkip >= each)
+        gtSpSkip = 0;
+    else
+        gtSpOut = at + 1;
+    napp->out(NABU_IO_PSG_ADDR, 10);                    // (An interrupt's register is its own: NabuNative.c.)
+    napp->out(NABU_IO_PSG_DATA, v);
+}
+#endif
+
+// A sample to be heard: now, or (the plugin) in the queue.
+static void GT_HOT gtSpPut(t_Z80CPU *cpu, int vol)
+{
+#ifdef NAPP_PLUGIN
+    uint32_t hz = (gtCtl & 8) ? 9943u : 8135u;
+    if (gtSpTimer >= 0 && hz != gtSpHz)
+    {
+        napp->timerStop(gtSpTimer);
+        gtSpTimer = -1;
+    }
+    if (gtSpTimer < 0 && NAPP_HAS(napp, timerStart))
+    {
+        gtSpTimer = napp->timerStart(hz, gtSpTick, NULL);
+        gtSpHz    = hz;
+    }
+    if (gtSpTimer >= 0)
+    {
+        if (gtSpDry)
+        {
+            gtSpDry = false;
+            gtSpGaps++;
+        }
+        gtSpEnd = false;
+        uint32_t in = gtSpIn;
+        if (in - gtSpOut < GT_SP_RING)
+        {
+            gtSpRing[in % GT_SP_RING] = (uint8_t)vol;
+            gtSpIn = ++in;
+        }
+        if (!gtSpGo && in - gtSpOut >= GT_SP_AHEAD)
+            gtSpGo = true;
+        return;
+    }
+#endif
+    NabuConsole_Psg(cpu, 10, (uint8_t)vol);
+}
+
+static void GT_HOT gtSpOne(t_Z80CPU *cpu, int32_t s);
+
+// The 5220C's samples, at its rate, as channel C's volume (its tone and noise off). Silent, the tones have it again.
 static void GT_HOT gtSpeech(t_Z80CPU *cpu)
 {
-    static const uint8_t edge[15] = { 1, 2, 4, 6, 8, 11, 16, 23, 33, 46, 65, 92, 130, 184, 220 };
-
     gtTmsTry();
     if (!tmsBusy())
     {
         if (gtSpLevel)
         {
-            NabuConsole_Talk(cpu, -1);
+#ifdef NAPP_PLUGIN
+            if (gtSpTimer >= 0 && gtSpOut != gtSpIn)    // Not all played yet (a short word: not begun).
+            {
+                gtSpEnd = true;
+                gtSpGo  = true;
+                return;
+            }
+            gtSpGo = false;
+            gtSpDry = false;
+            uint32_t ms = (uint32_t)((napp->micros() - gtSpT0) / 1000);
+            if (gtSpTimer >= 0)
+            {
+                char text[80];
+                snprintf(text, sizeof(text), "NabuGaunt: speech %u ms long took %u ms, %u gaps, %u%% held, %u bits short",
+                         (unsigned)(gtSpMade * 1000u / gtSpHz), (unsigned)ms, (unsigned)gtSpGaps,
+                         (unsigned)(gtSpMade ? (uint64_t)gtSpHeld * 100u / gtSpMade : 0), (unsigned)spStarved);
+                napp->log(text);
+            }
+#endif
             gtSpLevel = false;
+            gtSpOwed  = 0;
+            NabuConsole_PsgForget(10);
+            gtSound(cpu);                               // The tones have channel C again.
         }
         return;
     }
-    gtSpFrac += ((gtCtl & 8) ? 9943u : 8135u) * 65536u / 15720u;
-    if (gtSpFrac < 65536)
-        return;
-    int32_t s = 0;
+    uint32_t hz = (gtCtl & 8) ? 9943u : 8135u;
+    gtSpFrac += hz * 65536u / 15720u;                   // The chip's own time: with the lines, as on the board.
     while (gtSpFrac >= 65536)
     {
         gtSpFrac -= 65536;
-        s = tmsSample();
+        gtSpOwed++;
     }
+#if defined(NAPP_PLUGIN) && !defined(NABU_HOST)
+    // The sound: by the clock. The emulation may be slower than the arcade board (57% while it talks): then samples
+    // that hold the chip's time (tmsHold) between its own, the same voice, slower; the 6502 and the chip keep their
+    // board's pace. Faster (after a stop): more of its own at once. Up to 8 a line.
+    if (gtSpTimer >= 0 && gtSpLevel)
+    {
+        uint64_t due = (napp->micros() - gtSpT0) * hz / 1000000u;
+        if (due > (uint64_t)gtSpMade + GT_SP_RING / 2)          // Far behind (a long stop): not all of it.
+            gtSpMade = (uint32_t)due - GT_SP_RING / 4;
+        uint32_t need  = due > gtSpMade ? (uint32_t)(due - gtSpMade) : 0;
+        uint32_t ahead = gtSpOwed > 128 ? (uint32_t)gtSpOwed - 128 : 0;
+        uint32_t n     = need > ahead ? need : ahead;
+        n = n > 8 ? 8 : n;
+        for (uint32_t i = 0; i < n; i++)
+        {
+            if (gtSpOwed > -(int32_t)(hz / 25))         // Up to 40 ms ahead of the 6502: a short slow time is not heard.
+            {
+                gtSpOwed--;
+                gtSpOne(cpu, tmsSample());
+            }
+            else
+            {
+                gtSpHeld++;
+                gtSpOne(cpu, tmsHold());
+            }
+        }
+        return;
+    }
+#endif
+    while (gtSpOwed > 0)
+    {
+        gtSpOwed--;
+        gtSpOne(cpu, tmsSample());
+    }
+}
+
+// A sample of the 5220C's.
+static void GT_HOT gtSpOne(t_Z80CPU *cpu, int32_t s)
+{
+    static const uint8_t edge[15] = { 1, 2, 4, 6, 8, 11, 16, 23, 33, 46, 65, 92, 130, 184, 220 };
+
     gtTmsTry();
     s = ((s * (gtMixer >> 5) / 7) >> 3) + 128;
     s = s < 0 ? 0 : s > 255 ? 255 : s;
-    int vol = 0;
+    int vol = 1;
     while (vol < 15 && s >= edge[vol])
         vol++;
-    NabuConsole_Talk(cpu, vol);
-    gtSpLevel = true;
+    if (!gtSpLevel)                                     // It begins: channel C its own, tone and noise off.
+    {
+        gtSpLevel = true;
+        gtSound(cpu);
+        NabuConsole_Psg(cpu, 10, (uint8_t)vol);
+#ifdef NAPP_PLUGIN
+        gtSpIn = gtSpOut = 0;
+        gtSpGo = gtSpEnd = gtSpDry = false;
+        gtSpGaps = gtSpMade = gtSpHeld = 0;
+        spStarved = 0;
+        gtSpT0 = napp->micros();
+#endif
+    }
+#ifdef NAPP_PLUGIN
+    gtSpMade++;
+#endif
+    gtSpPut(cpu, vol);
 }
 
 // ---------------------------------------------------------------------------
@@ -1089,7 +1239,12 @@ void GT_HOT NabuGaunt_Line(t_Z80CPU *cpu)
         s6Irq = true;
     if (picY == 240)
     {
+        static uint8_t talkPics;
         bool due = PIC_DUE();
+        // While it talks, a picture in six: the board is slower than the arcade's, and the time a picture takes is
+        // the speech's (else it is slowed, or hurried out of step with the 6502).
+        if (due && gtSpLevel && ++talkPics % 6 != 0)
+            due = false;
         if (due)
             gtPicture();
         gtVblank = true;
@@ -1147,7 +1302,7 @@ void NabuGaunt_Start(t_Z80CPU *cpu, const uint8_t *img)
     gtCoinHeld[0] = gtCoinHeld[1] = 0;
     gtCoinFrames[0] = gtCoinFrames[1] = 0;
     gtFrames = 0;
-    gtSpFrac = 0;
+    gtSpFrac = gtSpOwed = 0;
     gtSpLevel = false;
     gtTmsWait = 0;
     gt6Until = 0;

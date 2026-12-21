@@ -20,6 +20,7 @@ static uint16_t        spRng, spPitchCount;
 static uint8_t         spIP, spPC, spSub;
 static bool            spInhibit, spOldE, spOldP, spZpar, spUvZpar, spPitchZero;
 static uint32_t        spFrames;
+static uint32_t        spStarved;                       // Bits wanted from an empty FIFO while talking (for the log).
 
 static const uint8_t spEnergyTab[16] = { 0, 1, 2, 3, 4, 6, 8, 11, 16, 23, 33, 47, 63, 85, 114, 0 };
 static const uint8_t spPitchTab[64] = {
@@ -84,6 +85,8 @@ static int TMS_HOT spBits(int n)
                 spFCount--;
             }
         }
+        else if (spDdis)
+            spStarved++;
         v = (v << 1) | b;
     }
     return v;
@@ -126,6 +129,41 @@ static inline int32_t TMS_HOT spMul(int32_t a, int32_t b)
     return (a * b) >> 9;
 }
 
+// The sound of a sample, from the parameters as they are: the excitation and the lattice filter.
+static int32_t TMS_HOT spSynth(void)
+{
+    int32_t exc, out;
+    if (spOldP)
+        exc = (spRng & 1) ? ~0x3F : 0x40;
+    else
+        exc = spChirp[spPitchCount >= 51 ? 51 : spPitchCount];
+    for (int i = 0; i < 20; i++)
+        spRng = (uint16_t)((spRng << 1) | (((spRng >> 12) ^ (spRng >> 3) ^ (spRng >> 2) ^ spRng) & 1));
+    spU[10] = spMul(spPrevE, exc << 6);
+    for (int i = 9; i >= 0; i--)
+        spU[i] = spU[i + 1] - spMul(spK[i], spX[i]);
+    for (int i = 9; i >= 1; i--)
+        spX[i] = spX[i - 1] + spMul(spK[i - 1], spU[i - 1]);
+    spX[0]  = spU[0];
+    spPrevE = spE;
+    out = spU[0];
+    while (out > 16383) out -= 32768;
+    while (out < -16384) out += 32768;
+    return out > 2047 ? 2047 : out < -2048 ? -2048 : out;
+}
+
+// A sample more of the sound as it is, the chip's time not on (no interpolation, no frame, no FIFO): to stretch
+// speech when the emulation is slower than the board. Its pitch goes on, so it is the same voice, slower.
+static int32_t TMS_HOT __attribute__((unused)) tmsHold(void)
+{
+    int32_t out = spTalkd ? spSynth() : 0;
+    spPitchCount++;
+    if (spPitchCount >= spP || spPitchZero)
+        spPitchCount = 0;
+    spPitchCount &= 0x1FF;
+    return out;
+}
+
 // -2048 to 2047.
 static int32_t TMS_HOT tmsSample(void)
 {
@@ -160,24 +198,7 @@ static int32_t TMS_HOT tmsSample(void)
                 spK[k] = (spK[k] + (((spKTab[k][spKIdx[k]] - spK[k]) * keep) >> sh)) * !(k < 4 ? spZpar : spUvZpar);
             }
         }
-        int32_t exc;
-        if (spOldP)
-            exc = (spRng & 1) ? ~0x3F : 0x40;
-        else
-            exc = spChirp[spPitchCount >= 51 ? 51 : spPitchCount];
-        for (int i = 0; i < 20; i++)
-            spRng = (uint16_t)((spRng << 1) | (((spRng >> 12) ^ (spRng >> 3) ^ (spRng >> 2) ^ spRng) & 1));
-        spU[10] = spMul(spPrevE, exc << 6);
-        for (int i = 9; i >= 0; i--)
-            spU[i] = spU[i + 1] - spMul(spK[i], spX[i]);
-        for (int i = 9; i >= 1; i--)
-            spX[i] = spX[i - 1] + spMul(spK[i - 1], spU[i - 1]);
-        spX[0]  = spU[0];
-        spPrevE = spE;
-        out = spU[0];
-        while (out > 16383) out -= 32768;
-        while (out < -16384) out += 32768;
-        out = out > 2047 ? 2047 : out < -2048 ? -2048 : out;
+        out = spSynth();
     }
     spSub++;
     if (spSub == 2 && spPC == 12)

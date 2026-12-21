@@ -557,7 +557,9 @@ static __attribute__((unused)) void NabuConsole_PsgForget(uint8_t reg)
 // ---------------------------------------------------------------------------
 // The controls, as NabuConsole.c's own consoles have them: the joysticks (SYM swaps them), the keyboard's arrows
 // on the first, its >>> and NO button 1 (A), <<< and YES button 2; the space bar A, RETURN or PAUSE START, TAB or
-// ESC SELECT, the digits (keys without a release: held for 10 frames). The keys are read by NesPad(0).
+// ESC SELECT, the digits (keys without a release: held for 10 frames). The keys are read by NesPad(0). A Master
+// System pad's button 2 on joystick 1 (pin 9: 84h and four bytes when it is let go): a tap of B (NES; SNES A), as
+// NabuConsole.c's consoles have it; more of it meanwhile is the same tap.
 // ---------------------------------------------------------------------------
 #define NFW_HOLD_US     167000
 #define NFW_UP          0x01
@@ -569,7 +571,7 @@ static __attribute__((unused)) void NabuConsole_PsgForget(uint8_t reg)
 static const uint8_t nfwSpecial[8] = { NFW_RIGHT, NFW_LEFT, NFW_UP, NFW_DOWN, NFW_BTN_R, NFW_BTN_L, NFW_BTN_R, NFW_BTN_L };
 static uint8_t   nfwKeys;
 static int       nfwSwap, nfwDigit;
-static uint64_t  nfwDigitUntil, nfwStartUntil, nfwSelectUntil, nfwAUntil, nfwSnesUntil[6];
+static uint64_t  nfwDigitUntil, nfwStartUntil, nfwSelectUntil, nfwAUntil, nfwSnesUntil[6], nfwB2Until;
 // A plugin menu's Buttons: 0 as above; NES pad 1: A and B swapped; SNES pad 1: B and Y, 2: B and A (the joystick's
 // button and the space bar are then that one). Set by the plugin (napp_cfg's swapbuttons).
 static int       nfwFire;
@@ -590,6 +592,8 @@ static void nfwKeyPoll(void)
             nfwSelectUntil = now + NFW_HOLD_US;
         else if (b == ' ')
             nfwAUntil = now + NFW_HOLD_US;
+        else if (b == 0x84 && now >= nfwB2Until)        // Button 2 let go.
+            nfwB2Until = now + NFW_HOLD_US;
         else if (b < 0x80)                              // A SNES pad's a b x y l r.
         {
             static const char letter[6] = { 'a', 'b', 'x', 'y', 'l', 'r' };
@@ -639,6 +643,7 @@ static __attribute__((unused)) uint8_t NabuConsole_NesPad(int player)
     uint64_t now = napp->micros();
     if ((s & NFW_BTN_L) || (k & NFW_BTN_R)) v |= 0x01;
     if (k & NFW_BTN_L) v |= 0x02;
+    if (n == 0 && now < nfwB2Until) v |= 0x02;
     if (player == 0)
     {
         if (now < nfwAUntil)      v |= 0x01;
@@ -668,6 +673,7 @@ static __attribute__((unused)) uint16_t NabuConsole_SnesPad(int player)
     if (s & NFW_BTN_L) v |= 0x8000;
     if (k & NFW_BTN_L) v |= 0x4000;
     if (k & NFW_BTN_R) v |= 0x0080;
+    if (n == 0 && now < nfwB2Until) v |= 0x0080;
     if (player == 0)
     {
         static const uint16_t bit[6] = { 0x0080, 0x8000, 0x0040, 0x4000, 0x0020, 0x0010 };

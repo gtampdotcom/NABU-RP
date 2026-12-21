@@ -1592,6 +1592,10 @@ static void __func_in_RAM(picHeal)(t_Z80CPU *cpu)
     if (picBig)
         return;
 #endif
+#ifdef PIC_DEFER
+    if (f18QLen != 0)                                   // phys[] has the new picture, VRAM not yet: not now.
+        return;
+#endif
     uint32_t at = picHealAt;
     f18Ctl(cpu, (uint8_t)at);
     f18Ctl(cpu, (uint8_t)(0x40 | (at >> 8)));
@@ -1774,8 +1778,14 @@ static void __attribute__((noinline)) picQFirst(uint32_t from)
 #ifdef PIC_OUT
 // The lines that show a name's pattern (part, name), a row of names (page, row): first and last, 0xFF none (picSched).
 // [0] the picture being made, [1] the one before it, on the screen.
-static uint8_t picNameLo[2][PIC_PARTS][256], picNameHi[2][PIC_PARTS][256];
-static uint8_t picRowLo[2][2][30], picRowHi[2][2][30];
+// Not in SRAM (a plugin with a far part has them there: Gauntlet, C64 fit in SRAM only so). All set before they are read.
+#ifdef NABU_HOST
+#define PIC_FAR_DATA
+#else
+#define PIC_FAR_DATA        __attribute__((section(".psram.picsched")))
+#endif
+static uint8_t picNameLo[2][PIC_PARTS][256] PIC_FAR_DATA, picNameHi[2][PIC_PARTS][256] PIC_FAR_DATA;
+static uint8_t picRowLo[2][2][30] PIC_FAR_DATA, picRowHi[2][2][30] PIC_FAR_DATA;
 static bool    picSched;                                         // NABU_HOST: going, a line at a time.
 
 static void picMapsNone(int k)
@@ -2357,11 +2367,11 @@ static int picMarginFrom = 2, picMarginBy = 2;                  // NABU_SCHEDMAR
 typedef struct { uint16_t at, after; uint8_t old, now; } t_PicGroup;    // The old picture's last line of it, the new one's
                                                                         // first, 0xFF none; after: the piece that wrote some
                                                                         // of the same before it, 0xFFFF none.
-static uint16_t   picBlock[0x4000 / 8];                         // Whose piece last wrote these 8 bytes of VRAM, this picture.
+static uint16_t   picBlock[0x4000 / 8] PIC_FAR_DATA;                         // Whose piece last wrote these 8 bytes of VRAM, this picture.
 static int        picOverlaps;
-static t_PicGroup picGrp[PIC_GROUPS + 1];
-static uint16_t   picOrd[PIC_GROUPS];                           // By when they must be out.
-static uint32_t   picGrpDone[PIC_GROUPS / 32];
+static t_PicGroup picGrp[PIC_GROUPS + 1] PIC_FAR_DATA;
+static uint16_t   picOrd[PIC_GROUPS] PIC_FAR_DATA;              // By when they must be out.
+static uint32_t   picGrpDone[PIC_GROUPS / 32] PIC_FAR_DATA;
 static int        picGrpN, picGrpFirst;
 static int32_t    picSchedN;                                    // Line 0 of the frame that shows the old picture last.
 
@@ -2724,7 +2734,7 @@ static int32_t picLineNow(t_Z80CPU *cpu)
     return picTrackLine;
 }
 
-static int32_t picTrackStart(t_Z80CPU *cpu)
+static int32_t picTrackStart(t_Z80CPU *cpu, bool wait)
 {
     uint64_t until = PIC_NOW_US() + PIC_VDP_US;
     int      y;
@@ -2733,7 +2743,7 @@ static int32_t picTrackStart(t_Z80CPU *cpu)
     y = picRaster(cpu);
     picTrackLine = y >= 0 && y < PIC_LINES ? y : PIC_TV_LINES - 1;
 #else
-    while (((y = picRaster(cpu)) < 0 || y >= PIC_LINES) && time_us_64() < until)  // A line to go by: not between frames.
+    while (((y = picRaster(cpu)) < 0 || y >= PIC_LINES) && wait && time_us_64() < until)   // A line to go by: not between frames.
         ;
     picTrackAt   = time_us_64();
     picTrackLine = y >= 0 && y < PIC_LINES ? y : PIC_TV_LINES - 1;
@@ -2762,44 +2772,79 @@ static bool picRasterCounts(t_Z80CPU *cpu)
     return picRasterOk > 0;
 }
 
-// On the board, all of it now: piece after piece as the screen is drawn.
+static uint64_t picSchedGive, picSchedFrom;                    // Never later than this: the rest at once. When it began.
+static int32_t  picSchedA0;
+
+// For the log: a piece out after the new picture's first line of it.
+static void picGrpLate(t_Z80CPU *cpu, int g, bool gave)
+{
+    int32_t over = picLineNow(cpu) - picGrpBy(g);
+    if (over <= 0)
+        return;
+    if (picMeas.late < 3)
+        debugf("NabuPic: late %d lines: piece %d of %d, old %d now %d, %u bytes, after %d, plan from %d (frame +%d)%s\r\n", (int)over, g, picGrpN,
+               picGrp[g].old, picGrp[g].now, (unsigned)picGrpBytes(g), picGrp[g].after == 0xFFFF ? -1 : picGrp[g].after,
+               (int)(picSchedA0 - picSchedN), (int)((picSchedN - (picSchedA0 - (picSchedA0 % PIC_TV_LINES))) / PIC_TV_LINES), gave ? ", given up" : "");
+    picMeas.late++;
+    picMeas.lateMax = (uint32_t)over > picMeas.lateMax ? (uint32_t)over : picMeas.lateMax;
+}
+
+// The next piece to go now: -1 none yet, -2 none left. After the time to give up, the first left.
+static int picGrpNext(t_Z80CPU *cpu, bool *gave)
+{
+    int32_t next;
+    int     g = picGrpPick(picLineNow(cpu), &next);
+    *gave = false;
+    if (g >= 0)
+        return g;
+    if (picGrpFirst >= picGrpN)
+        return -2;
+    if (time_us_64() < picSchedGive)
+        return -1;
+    *gave = true;
+    g     = picOrd[picGrpFirst];
+    while (picGrp[g].after != 0xFFFF && !picGrpGone(picGrp[g].after))
+        g = picGrp[g].after;
+    return g;
+}
+
+static void picGrpBegin(t_Z80CPU *cpu, bool wait)
+{
+    picSchedA0   = picTrackStart(cpu, wait);
+    picGrpPlan(picSchedA0);
+    picSchedFrom = time_us_64();
+    picSchedGive = picSchedFrom + 4 * PIC_VDP_US;
+    picMeas.sched++;
+}
+
+static void picGrpEnd(void)
+{
+    uint32_t t = (uint32_t)(time_us_64() - picSchedFrom);
+    picMeas.outMax = t > picMeas.outMax ? t : picMeas.outMax;
+    f18QLen = f18QAt = 0;
+    picSched = false;
+}
+
+// PIC_SCHED_WAIT (Doom: it keeps its own time): all of it now, piece after piece as the screen is drawn. Else a line at a
+// time (picOut), between the lines of a machine that is emulated.
+#ifdef PIC_SCHED_WAIT
 static void picGrpRun(t_Z80CPU *cpu)
 {
-    int32_t  a0   = picTrackStart(cpu);
-    picGrpPlan(a0);
-    uint64_t give = time_us_64() + 4 * PIC_VDP_US;              // Never so long: the rest at once.
-    bool     gave = false;
+    picGrpBegin(cpu, true);
     for (;;)
     {
-        int32_t next;
-        int     g = picGrpPick(picLineNow(cpu), &next);
+        bool gave;
+        int  g = picGrpNext(cpu, &gave);
+        if (g == -2)
+            break;
         if (g < 0)
-        {
-            gave = time_us_64() >= give;
-            if (picGrpFirst >= picGrpN)
-                break;
-            if (time_us_64() < give)
-                continue;
-            g = picOrd[picGrpFirst];
-            while (picGrpGone(g) || (picGrp[g].after != 0xFFFF && !picGrpGone(picGrp[g].after)))
-                g = picGrp[g].after != 0xFFFF && !picGrpGone(picGrp[g].after) ? picGrp[g].after : g + 1;
-        }
+            continue;
         picGrpSend(cpu, g);
-        int32_t over = picLineNow(cpu) - picGrpBy(g);           // For the log: out after the new picture's line.
-        if (over > 0)
-        {
-            static uint32_t told;                               // The first few each 10 s, all of it.
-            if (picMeas.late < 3 && told != picMeas.frames + picMeas.n * 1000)
-                debugf("NabuPic: late %d lines: piece %d of %d, old %d now %d, %u bytes, after %d, plan from %d (frame +%d)%s\r\n", (int)over, g, picGrpN,
-                       picGrp[g].old, picGrp[g].now, (unsigned)picGrpBytes(g), picGrp[g].after == 0xFFFF ? -1 : picGrp[g].after,
-                       (int)(a0 - picSchedN), (int)((picSchedN - (a0 - (a0 % PIC_TV_LINES))) / PIC_TV_LINES), gave ? ", given up" : "");
-            told = picMeas.frames + picMeas.n * 1000;
-            picMeas.late++;
-            picMeas.lateMax = (uint32_t)over > picMeas.lateMax ? (uint32_t)over : picMeas.lateMax;
-        }
+        picGrpLate(cpu, g, gave);
     }
-    f18QLen = f18QAt = 0;
+    picGrpEnd();
 }
+#endif
 #endif
 
 static void picOutStart(void)
@@ -2856,9 +2901,32 @@ static void __func_in_RAM(picOut)(t_Z80CPU *cpu)
                 break;
             credit -= (int)picGrpBytes(g);
             if (getenv("NABU_SCHEDLOG"))
-                debugf("NabuPic: %d at %d (y %d) old %d now %d, %u bytes, from %d by %d%s\r\n", g, a - picSchedN, picY, picGrp[g].old, picGrp[g].now,
+                debugf("NabuPic: %d at %d (y %d) old %d now %d after %d at %04X, %u bytes, from %d by %d%s\r\n", g, a - picSchedN, picY, picGrp[g].old, picGrp[g].now, picGrp[g].after == 0xFFFF ? -1 : picGrp[g].after,
+                       (f18Q[picGrp[g].at] & 0x3F) << 8 | f18Q[picGrp[g].at + 1],
                        (unsigned)picGrpBytes(g), picGrpFrom(g) - picSchedN, picGrpBy(g) - picSchedN, a + (int)picGrpBytes(g) / 62 > picGrpBy(g) ? " LATE" : "");
             picGrpSend(cpu, g);
+        }
+        return;
+    }
+#else
+    if (picSched)                                               // What has come, for up to 200 us a line.
+    {
+        uint64_t t0 = time_us_64();
+        for (;;)
+        {
+            bool gave;
+            int  g = picGrpNext(cpu, &gave);
+            if (g == -2)
+            {
+                picGrpEnd();
+                break;
+            }
+            if (g < 0)
+                break;
+            picGrpSend(cpu, g);
+            picGrpLate(cpu, g, gave);
+            if (time_us_64() - t0 > 200)
+                break;
         }
         return;
     }
@@ -2925,7 +2993,7 @@ static void __func_in_RAM(picOutPut)(t_Z80CPU *cpu)
         f18QFlush(cpu);
     else if ((picOutHow == 1 || picOutHow == 2) && picGrpWanted())
     {
-        int32_t a = picTrackStart(cpu);
+        int32_t a = picTrackStart(cpu, false);
         picGrpPlan(a);
         picSched = true;
         if (getenv("NABU_SCHEDLOG"))
@@ -2935,11 +3003,12 @@ static void __func_in_RAM(picOutPut)(t_Z80CPU *cpu)
     uint32_t len = f18QLen, made = (uint32_t)time_us_64() - t0;
     if (f18QLen != 0 && picRasterCounts(cpu) && picGrpWanted())
     {
-        uint32_t t1 = (uint32_t)time_us_64();
+#ifdef PIC_SCHED_WAIT
         picGrpRun(cpu);
-        t1 = (uint32_t)time_us_64() - t1;
-        picMeas.outMax = t1 > picMeas.outMax ? t1 : picMeas.outMax;
-        picMeas.sched++;
+#else
+        picGrpBegin(cpu, false);
+        picSched = true;
+#endif
     }
     if (len != 0)
     {

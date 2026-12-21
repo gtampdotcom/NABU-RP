@@ -84,6 +84,7 @@
 #ifdef NFW_QUEUE
 #define PIC_DEFER                                       // What is seen changes in the blank (NabuPic.inl picCommit, picOut).
 #define PIC_OUT
+#define PIC_SCHED_WAIT                                  // Its own time: a big picture goes out all at once, with the screen.
 #endif
 #include "NabuPic.inl"
 
