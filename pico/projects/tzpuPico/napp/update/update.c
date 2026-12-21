@@ -602,11 +602,13 @@ static void draw(void)
 {
     static const char *const act[ACTS] = { "Get all new and updated", "Get the marked", NULL, "Check again", NULL, "The PC's address", "Back to the menu" };
     static const char *const next[SRCS] = { "Use the website", "Use the HCCA", "Use a PC on the WiFi" };
-    int  w = con_cols();
+    static const uint8_t stCol[] = { CON_GREEN, CON_BLUE, CON_TITLE, CON_GREY, CON_MAGENTA, CON_RED, CON_RED };
+    int  w = con_cols(), col = con_colour(CON_TITLE);      // As the boot menu: the title yellow, the bar cyan.
     char line[120];
-    con_inverse(1);
+    con_inverse(!col);
     con_text(0, 0, w, " Plugin Update");
     con_inverse(0);
+    con_colour(CON_GREY);
     snprintf(line, sizeof(line), "From: %s", n == 0 ? "" : srcText());
     con_text(0, 1, w, line);
     for (int i = 0; i < ACTS; i++)
@@ -614,10 +616,12 @@ static void draw(void)
         snprintf(line, sizeof(line), "  %s", i == ACT_SOURCE ? next[from] : i == ACT_KIND ? (kind == KIND_SAVERS ? "Show the plugins" : "Show the screensavers") : act[i]);
         if (i <= ACT_MARKED)
             snprintf(line + strlen(line), sizeof(line) - strlen(line), " (%d)", count(i == ACT_ALL));
+        con_colour(i == sel ? CON_SELECT : CON_NORMAL);
         con_inverse(i == sel);
         con_text(0, UP_ACT + i, w, line);
         con_inverse(0);
     }
+    con_colour(CON_TITLE);
     con_text(0, UP_TOP - 2, w, "");
     con_text(0, UP_TOP - 1, w, kind == KIND_SAVERS ? "   Screensaver" : "   Plugin       Card   Store  ");
     int at = sel >= ACTS ? sel - ACTS : 0;
@@ -643,12 +647,15 @@ static void draw(void)
                 snprintf(line, sizeof(line), "%c%c %-12s %-6.6s %-6.6s %s", i + ACTS == sel ? '>' : ' ', p->mark ? '*' : ' ', nm,
                          p->have[0] != 0 ? p->have : "?", p->ver[0] != 0 ? p->ver : "?", stName[p->st]);
         }
+        con_colour(i + ACTS == sel && i < n ? CON_SELECT : i < n ? stCol[plug[i].st] : CON_NORMAL);
         con_inverse(i + ACTS == sel && i < n);
         con_text(0, UP_TOP + r, w, line);
         con_inverse(0);
     }
+    con_colour(CON_NORMAL);
     con_text(0, 21, w, "");
     con_text(0, 22, w, msg);
+    con_colour(CON_GREY);
     con_text(0, 23, w, sel >= ACTS ? "RETURN or button: mark  Left: to the top" : "Arrows, joystick: choose  RETURN, button");
     con_show();
 }

@@ -102,6 +102,18 @@ void con_inverse(int on);                   // What is written after it.
 void con_fill(int x, int y, int w, int c);  // w characters c from (x, y).
 void con_text(int x, int y, int w, const char *s);  // s at (x, y), cut or filled with spaces to w.
 void con_show(void);
+// Colours, as the boot menu's, on an F18A or a PICO9918 (each position its own: R50 bit 1, from the first call):
+// foreground << 4 | background for what is written after it. True if the screen has them; a TMS9918A has not
+// (its text mode has one pair), and what is written is white on black as before.
+int  con_colour(int c);
+#define CON_NORMAL  0xF1                    // white on black
+#define CON_SELECT  0x71                    // cyan: with con_inverse(1), the menu's selection bar
+#define CON_TITLE   0xB1                    // light yellow
+#define CON_GREY    0xE1
+#define CON_RED     0x91                    // light red
+#define CON_GREEN   0x31                    // light green
+#define CON_BLUE    0x51                    // light blue
+#define CON_MAGENTA 0xD1
 
 // ---------------------------------------------------------------------------
 // Keys: K_x for the arrows and those like them, else the character. 0: none.

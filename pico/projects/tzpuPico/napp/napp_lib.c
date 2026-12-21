@@ -512,8 +512,11 @@ void napp_init(const t_NappApi *api)
 #define NAMES80     0x1000
 #define PATS        0x0800
 #define MARK        0x3FFE
+#define COLT        0x2000                  // The colours of the positions (con_colour), as the boot menu's.
 
 static uint8_t conBuf[80 * CON_ROWS], conSent[80 * CON_ROWS];
+static uint8_t conCol[80 * CON_ROWS], conColSent[80 * CON_ROWS], conAttr = CON_NORMAL;
+static bool    conColOn;
 static int     conW = 40, conX, conY, conInv;
 static uint16_t conNames = NAMES40;
 
@@ -561,6 +564,8 @@ void con_init(int cols)
     memset(conBuf, ' ', sizeof(conBuf));
     memset(conSent, ' ', sizeof(conSent));
     conX = conY = conInv = 0;
+    conColOn = false;
+    conAttr  = CON_NORMAL;
     vdpReg(1, 0xD0);                        // The display on.
 }
 
@@ -569,9 +574,29 @@ int con_cols(void)
     return conW;
 }
 
+int con_colour(int c)
+{
+    if (napp->vdp == NAPP_VDP_TMS)
+        return 0;
+    if (!conColOn)                          // From now on: each position its colours, all as they were.
+    {
+        conColOn = true;
+        memset(conCol, CON_NORMAL, sizeof(conCol));
+        memset(conColSent, CON_NORMAL, sizeof(conColSent));
+        vdpAt(COLT);
+        for (int i = 0; i < conW * CON_ROWS; i++)
+            napp->out(VDP_DATA, CON_NORMAL);
+        vdpReg(3, COLT / 0x40);
+        vdpReg(50, 0x02);
+    }
+    conAttr = (uint8_t)(c != 0 ? c : CON_NORMAL);
+    return 1;
+}
+
 void con_clear(void)
 {
     memset(conBuf, ' ', sizeof(conBuf));
+    memset(conCol, CON_NORMAL, sizeof(conCol));
     conX = conY = 0;
 }
 
@@ -595,7 +620,10 @@ void con_putc(int c)
         return;
     }
     if (conX >= 0 && conX < conW && conY >= 0 && conY < CON_ROWS)
+    {
         conBuf[conY * 80 + conX] = (uint8_t)((c & 0x7F) | conInv);
+        conCol[conY * 80 + conX] = conAttr;
+    }
     conX++;
 }
 
@@ -645,6 +673,24 @@ void con_show(void)
                 continue;
             }
             vdpAt((uint16_t)(conNames + y * conW + x));
+            while (x < conW && b[x] != s[x])
+            {
+                napp->out(VDP_DATA, b[x]);
+                s[x] = b[x];
+                x++;
+            }
+        }
+        if (!conColOn)
+            continue;
+        b = &conCol[y * 80], s = &conColSent[y * 80];
+        for (x = 0; x < conW;)
+        {
+            if (b[x] == s[x])
+            {
+                x++;
+                continue;
+            }
+            vdpAt((uint16_t)(COLT + y * conW + x));
             while (x < conW && b[x] != s[x])
             {
                 napp->out(VDP_DATA, b[x]);
