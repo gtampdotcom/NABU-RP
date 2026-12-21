@@ -467,8 +467,12 @@ write(os.path.join(out, 'index.html'), page('NABU-RP: plugins for the NABU PC', 
 <section class="hero"><div class="wrap top">
 <div>
 <h1>The <a href="https://eaw.app/picoz80/">picoZ80</a> with NABU-RP firmware adds SD and RAM expansion to NABU PC but it can also do so much more.</h1>
-<p class="lead">Emulators, games and tools for a NABU PC with a picoZ80 board. They use the NABU's own screen, keyboard, joysticks and sound chip.</p>
-<p class="small">NABU-RP has a triple meaning: RP2350, roleplay (it pretends to be other systems) and the best one, it makes the word (na)BURP!</p>
+<p class="lead">The RP in NABU-RP has a triple meaning:</p>
+<ol class="rp">
+<li>Raspberry Pi (RP2350B)</li>
+<li>Roleplay (it can play the role of other systems)</li>
+<li>BURP!</li>
+</ol>
 <p class="buttons"><a class="button" href="#plugins">See the plugins</a><a class="button second" href="NABU-RP-sdcard.zip" download>Download them all</a></p>
 </div>
 %s
