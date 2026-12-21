@@ -74,6 +74,7 @@ def page(title, body, up, here=''):
 <header><div class="wrap"><a class="logo" href="%sindex.html">NABU<b>-RP</b></a><nav>%s<a href="%s">Source code</a></nav></div></header>
 %s
 <footer><div class="wrap">
+<p>If you're interested in a similar cool project for the ColecoVision, check out <a href="https://parrotcart.com">parrotcart.com</a>.</p>
 <p>NABU-RP is a modified derivative of the <a href="https://eaw.app">picoZ80 project</a> by Philip Smart, engineers@work (eaw.app). It is
 not the original project, and its author has not endorsed it. GNU GPL v3; <a href="%s#licences-and-credits">licences and credits</a>.</p>
 <p>No games and no system ROMs are included. The names of computers, consoles and games belong to their owners.</p>
@@ -496,9 +497,6 @@ write(os.path.join(out, 'index.html'), page('NABU-RP: plugins for the NABU PC', 
 <p>A <code>.nap</code> is a program for the board's own processor, an ARM Cortex-M33. It can use the NABU's VDP, PSG,
 keyboard and joysticks. It also has one of the RP2350B's two cores to itself, and the SD card and WiFi through the ESP32. The kit and its examples are in C, but any language that compiles for that processor can make one.</p>
 <p class="buttons"><a class="button" href="%s/README.md">Read the guide</a><a class="button second" href="%s/hello/hello.c">See the smallest one</a></p>
-</section>
-<section class="wrap" id="more">
-<p>If you're interested in a similar cool project for the ColecoVision, check out <a href="https://parrotcart.com">parrotcart.com</a>.</p>
 </section>
 </main>
 <script>
