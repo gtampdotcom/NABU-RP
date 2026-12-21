@@ -70,6 +70,7 @@ typedef struct { uint16_t idx; uint8_t pal, k; uint32_t weight; } t_PicMember;
 
 #if defined(PIC_OUT) && defined(NABU_HOST)
 static int        picOutHow;                                    // A test's (picOut).
+static int        picOutEvery;                                  // NABU_PICEVERY: a picture each so many frames.
 #define PIC_OLD_WAY         (picOutHow == 3)
 #else
 #define PIC_OLD_WAY         0
@@ -1770,6 +1771,30 @@ static void __attribute__((noinline)) picQFirst(uint32_t from)
 }
 #endif
 
+#ifdef PIC_OUT
+// The lines that show a name's pattern (part, name), a row of names (page, row): first and last, 0xFF none (picSched).
+// [0] the picture being made, [1] the one before it, on the screen.
+static uint8_t picNameLo[2][PIC_PARTS][256], picNameHi[2][PIC_PARTS][256];
+static uint8_t picRowLo[2][2][30], picRowHi[2][2][30];
+static bool    picSched;                                         // NABU_HOST: going, a line at a time.
+
+static void picMapsNone(int k)
+{
+    memset(picNameLo[k], 0xFF, sizeof(picNameLo[k]));
+    memset(picNameHi[k], 0, sizeof(picNameHi[k]));
+    memset(picRowLo[k], 0xFF, sizeof(picRowLo[k]));
+    memset(picRowHi[k], 0, sizeof(picRowHi[k]));
+}
+
+static inline void picMapAdd(uint8_t *lo, uint8_t *hi, int y)
+{
+    if (y < *lo)
+        *lo = (uint8_t)y;
+    if (y > *hi)
+        *hi = (uint8_t)y;
+}
+#endif
+
 static void __func_in_RAM(picShow)(t_Z80CPU *cpu)
 {
     static t_PicSeg seg[PIC_SPLITS];
@@ -1875,6 +1900,13 @@ static void __func_in_RAM(picShow)(t_Z80CPU *cpu)
 #endif
 
     // The names. If there are too many, it is the middle of the picture that shows it.
+#ifdef PIC_OUT
+    memcpy(picNameLo[1], picNameLo[0], sizeof(picNameLo[0]));
+    memcpy(picNameHi[1], picNameHi[0], sizeof(picNameHi[0]));
+    memcpy(picRowLo[1], picRowLo[0], sizeof(picRowLo[0]));
+    memcpy(picRowHi[1], picRowHi[0], sizeof(picRowHi[0]));
+    picMapsNone(0);
+#endif
     int part = 0;
     memset(picCount, 0, sizeof(picCount));
     memset(linePart, 0, sizeof(linePart));
@@ -2032,14 +2064,34 @@ static void __func_in_RAM(picShow)(t_Z80CPU *cpu)
             }
             f18Put(cpu, base + row * 32u, name, 32);
             f18Put(cpu, base + 0x400 + row * 32u, attr, 32);
+#ifdef PIC_OUT
+            uint8_t rowLo = 0xFF, rowHi = 0;
+#endif
             for (int l = 0; l < 8; l++)
             {
                 int y = row * 8 + l - s->vs;
                 if (y < 0)
                     y += 240;
                 if (y >= s->from && y < s->from + s->count)
+                {
                     linePart[y] = (uint8_t)part;
+#ifdef PIC_OUT
+                    picMapAdd(&rowLo, &rowHi, y);
+#endif
+                }
             }
+#ifdef PIC_OUT
+            if (rowLo != 0xFF)
+            {
+                picMapAdd(&picRowLo[0][s->page][row], &picRowHi[0][s->page][row], rowLo);
+                picMapAdd(&picRowLo[0][s->page][row], &picRowHi[0][s->page][row], rowHi);
+                for (int c = 0; c < 32; c++)
+                {
+                    picMapAdd(&picNameLo[0][part][name[c]], &picNameHi[0][part][name[c]], rowLo);
+                    picMapAdd(&picNameLo[0][part][name[c]], &picNameHi[0][part][name[c]], rowHi);
+                }
+            }
+#endif
         }
     }
     if (picErr < picErr0)
@@ -2264,6 +2316,11 @@ static void __attribute__((unused)) picRedraw(t_Z80CPU *cpu)
     f18QOn  = false;
 #endif
     memset(phys, 0, 0x4000);
+#ifdef PIC_OUT
+    picMapsNone(0);
+    picMapsNone(1);
+    picSched = false;
+#endif
 #ifdef PIC_HEAL
     picHealAt = 0;
 #endif
@@ -2281,13 +2338,397 @@ static void __attribute__((unused)) picRedraw(t_Z80CPU *cpu)
 // NABU_DEFER, a test's: 1, by the frame flag as on the board; 2, 56 writes a line (the board's speed) from 25 lines before
 // MAME's flag on (a real VDP's comes up that long before its first line); 3, as they are made, 20 a line, as without PIC_DEFER.
 #else
-static struct { uint32_t n, make, makeMax, lenMax, outMax, frames; } picMeas;   // For the log: pictures that changed (us, bytes).
+static struct { uint32_t n, make, makeMax, lenMax, outMax, frames, sched; } picMeas;   // For the log: pictures that changed (us, bytes).
+#endif
+
+// More than the blank has time for (where everything moves: Doom's 16 KB take a frame) goes out as the screen is drawn: a
+// table of patterns, a row of names, once the old picture's last line of it has been drawn and before the new one's first
+// is, a frame later. Registers, the palette, what changes at which line: in the blank. So the next frame is all of the new
+// picture, the one before all of the old.
+#define PIC_GROUPS          512
+#ifdef NABU_HOST
+static int picMarginFrom = 2, picMarginBy = 2;                  // NABU_SCHEDMARGIN: a test's.
+#define PIC_MARGIN_FROM     picMarginFrom
+#define PIC_MARGIN_BY       picMarginBy
+#else
+#define PIC_MARGIN_FROM     2                                   // The line is read between pieces.
+#define PIC_MARGIN_BY       2
+#endif
+typedef struct { uint16_t at, after; uint8_t old, now; } t_PicGroup;    // The old picture's last line of it, the new one's
+                                                                        // first, 0xFF none; after: the piece that wrote some
+                                                                        // of the same before it, 0xFFFF none.
+static uint16_t   picBlock[0x4000 / 8];                         // Whose piece last wrote these 8 bytes of VRAM, this picture.
+static int        picOverlaps;
+static t_PicGroup picGrp[PIC_GROUPS + 1];
+static uint16_t   picOrd[PIC_GROUPS];                           // By when they must be out.
+static uint32_t   picGrpDone[PIC_GROUPS / 32];
+static int        picGrpN, picGrpFirst;
+static int32_t    picSchedN;                                    // Line 0 of the frame that shows the old picture last.
+
+static inline void picSpanOne(uint8_t lo, uint8_t hi, uint8_t lo0, int k, int *old, int *now)
+{
+    if (k == 1 && hi != 0xFF && lo != 0xFF && (*old == 0xFF || hi > *old))
+        *old = hi;
+    if (k == 0 && lo0 != 0xFF && (*now == 0xFF || lo0 < *now))
+        *now = lo0;
+}
+
+static void picSpanNames(int p, int from, int to, int *old, int *now)
+{
+    for (int n = from; n <= to; n++)
+    {
+        picSpanOne(picNameLo[1][p][n], picNameHi[1][p][n], 0xFF, 1, old, now);
+        picSpanOne(0xFF, 0xFF, picNameLo[0][p][n], 0, old, now);
+    }
+}
+
+static void picSpanRow(int page, int row, int *old, int *now)
+{
+    picSpanOne(picRowLo[1][page][row], picRowHi[1][page][row], 0xFF, 1, old, now);
+    picSpanOne(0xFF, 0xFF, picRowLo[0][page][row], 0, old, now);
+}
+
+// VRAM a to e: the old picture's last line that shows it, the new one's first. What is not patterns or names: all.
+static void picSpan(uint32_t a, uint32_t e, int *old, int *now)
+{
+    if (a >= PF_PAT && e < 0x4000)
+    {
+        int p = (int)((a - PF_PAT) >> 12);
+        if (p != (int)((e - PF_PAT) >> 12) || p >= PIC_PARTS)
+            p = -1;
+#ifdef PIC_SPRITES
+        if (p == 2)                                             // The sprites' patterns are there too.
+            p = -1;
+#endif
+        if (p < 0)
+        {
+            *old = PIC_LINES - 1;
+            *now = 0;
+            return;
+        }
+        uint32_t o = (a - PF_PAT) & 0xFFF, oe = (e - PF_PAT) & 0xFFF;  // A plane's names, or both planes' all.
+        if ((o & 0x800) == (oe & 0x800))
+            picSpanNames(p, (int)(o & 0x7FF) >> 3, (int)(oe & 0x7FF) >> 3, old, now);
+        else
+            picSpanNames(p, 0, 255, old, now);
+        return;
+    }
+    int  page = (int)(a >> 11) & 1, rows = page ? 22 : 30, off = (int)(a & 0x7FF), offe = (int)(e - (a & ~0x7FFu));
+    int  base = off >= 0x400 ? 0x400 : 0;
+    bool ok   = e < PF_PAT && offe < 0x800 && off >= base && offe < base + rows * 32;
+#ifdef PIC_MARGIN
+    ok = ok && e < PF_MASK;
+#endif
+    if (!ok)
+    {
+        *old = PIC_LINES - 1;
+        *now = 0;
+        return;
+    }
+    for (int r = (off - base) >> 5; r <= (offe - base) >> 5; r++)
+        picSpanRow(page, r, old, now);
+}
+
+// A piece's time, in lines from the old frame's line 0: from, by.
+static inline int picWinFrom(int old)
+{
+    return old == 0xFF ? -1000 : old + 1 + PIC_MARGIN_FROM;
+}
+
+static inline int picWinBy(int now)
+{
+    return now == 0xFF ? 1000 : PIC_TV_LINES + now - PIC_MARGIN_BY;
+}
+
+// The queue in pieces, each with its lines; one after another are one if that leaves them as much time, and is short.
+// Bytes of piece g: if a piece before it wrote some of them, it goes after that one.
+static void picGrpAfter(int g, uint32_t addr, uint32_t count)
+{
+    for (uint32_t b = addr >> 3; count > 0 && b <= ((addr + count - 1) & 0x3FFF) >> 3; b++)
+    {
+        uint16_t w = picBlock[b];
+        if (w != 0xFFFF && w != g && (picGrp[g].after == 0xFFFF || w > picGrp[g].after))
+        {
+            picGrp[g].after = w;
+            picOverlaps++;
+        }
+        picBlock[b] = (uint16_t)g;
+    }
+}
+
+static bool picGroups(void)
+{
+    int      n  = 0;
+    uint32_t at = 0;
+    memset(picBlock, 0xFF, sizeof(picBlock));
+    picOverlaps = 0;
+    while (at < f18QLen)
+    {
+        uint32_t start = at, addr = 0, count = 0;
+        uint8_t  k     = f18Q[at++];
+        int      old   = 0xFF, now = 0xFF;
+        if ((k & 0xC0) == 0x40)                                 // An address, its bytes.
+        {
+            addr  = ((uint32_t)(k & 0x3F) << 8) | f18Q[at];
+            count = f18Q[at + 1];
+            at += 2 + count;
+            picSpan(addr, addr + (count ? count : 1) - 1, &old, &now);
+        }
+        else                                                    // Registers, the palette: with all that follow them.
+        {
+            at += (k & 0x80) ? 1 : 1 + f18Q[at];
+            while (at < f18QLen && (f18Q[at] & 0xC0) != 0x40)
+                at += (f18Q[at] & 0x80) ? 2 : 2 + f18Q[at + 1];
+            old = PIC_LINES - 1;
+            now = 0;
+        }
+        if (n > 0)                                              // The blank's only with the blank's.
+        {
+            t_PicGroup *b    = &picGrp[n - 1];
+            bool        all  = old == PIC_LINES - 1 && now == 0, ball = b->old == PIC_LINES - 1 && b->now == 0;
+            int         uold = b->old == 0xFF ? old : old == 0xFF ? b->old : (old > b->old ? old : b->old);
+            int         unow = b->now == 0xFF ? now : now == 0xFF ? b->now : (now < b->now ? now : b->now);
+            int         wa   = picWinBy(b->now) - picWinFrom(b->old), wb = picWinBy(now) - picWinFrom(old);
+            int         wu   = picWinBy(unow) - picWinFrom(uold);
+            bool        few  = at - b->at <= 384;                   // Small enough to go between others.
+            if (all == ball && ((few && wu >= (wa < wb ? wa : wb) - 4) || n >= PIC_GROUPS))
+            {
+                b->old = (uint8_t)uold;
+                b->now = (uint8_t)unow;
+                picGrpAfter(n - 1, addr, count);
+                continue;
+            }
+        }
+        picGrp[n].at    = (uint16_t)start;
+        picGrp[n].after = 0xFFFF;
+        picGrp[n].old   = (uint8_t)old;
+        picGrp[n].now   = (uint8_t)now;
+        picGrpAfter(n, addr, count);
+        n++;
+    }
+    picGrp[n].at = (uint16_t)f18QLen;
+    picGrpN      = n;
+    uint16_t count[PIC_LINES + 3];                              // By when: by the new picture's first line, none last.
+    memset(count, 0, sizeof(count));
+    for (int g = 0; g < n; g++)
+        count[(picGrp[g].now == 0xFF ? PIC_LINES : picGrp[g].now) + 1]++;
+    for (int i = 1; i < PIC_LINES + 3; i++)
+        count[i] += count[i - 1];
+    for (int g = 0; g < n; g++)
+        picOrd[count[picGrp[g].now == 0xFF ? PIC_LINES : picGrp[g].now]++] = (uint16_t)g;
+    return true;
+}
+
+static inline bool picGrpGone(int g)
+{
+    return (picGrpDone[g >> 5] >> (g & 31)) & 1;
+}
+
+static inline uint32_t picGrpBytes(int g)
+{
+    return (uint32_t)(picGrp[g + 1].at - picGrp[g].at);
+}
+
+static inline int32_t picGrpFrom(int g)                         // Not before: the old picture's last line of it is drawn.
+{
+    return picSchedN + picWinFrom(picGrp[g].old);
+}
+
+static inline int32_t picGrpBy(int g)                           // Out before the new one's first line of it.
+{
+    return picSchedN + picWinBy(picGrp[g].now);
+}
+
+static void picGrpStart(void)
+{
+    memset(picGrpDone, 0, sizeof(picGrpDone));
+    picGrpFirst = 0;
+}
+
+// The next to go at line a: of those whose time has come, the one needed first. -1: none yet (next: when one is), or
+// none left (picGrpFirst == picGrpN).
+static int picGrpPick(int32_t a, int32_t *next)
+{
+    while (picGrpFirst < picGrpN && picGrpGone(picOrd[picGrpFirst]))
+        picGrpFirst++;
+    *next = INT32_MAX;
+    for (int i = picGrpFirst; i < picGrpN; i++)
+    {
+        int g = picOrd[i];
+        if (picGrpGone(g) || (picGrp[g].after != 0xFFFF && !picGrpGone(picGrp[g].after)))
+            continue;
+        int32_t from = picGrpFrom(g);
+        if (from <= a)
+            return g;
+        if (from < *next)
+            *next = from;
+    }
+    return -1;
+}
+
+static void __func_in_RAM(picGrpSend)(t_Z80CPU *cpu, int g)
+{
+    uint32_t at = picGrp[g].at, end = picGrp[g + 1].at;
+    while (at < end)
+    {
+        uint8_t k = f18Q[at++];
+        if (k & 0xC0)
+        {
+            f18Ctl(cpu, f18Q[at++]);
+            f18Ctl(cpu, k);
+            if (k & 0x80)
+                continue;
+        }
+        int n = f18Q[at++];
+        while (n-- > 0)
+            napp->out(NABU_IO_VDP_DATA, f18Q[at++]);
+    }
+    picGrpDone[g >> 5] |= 1u << (g & 31);
+}
+
+// Does it all go out in time from line a, with frame n the old picture's last? In 1/64 lines: a byte is the board's 1 us.
+static bool picGrpFits(int32_t n, int32_t a)
+{
+    picSchedN = n;
+    picGrpStart();
+    int64_t t = (int64_t)a * 64;
+    for (;;)
+    {
+        int32_t next;
+        int     g = picGrpPick((int32_t)(t >> 6), &next);
+        if (g < 0)
+        {
+            if (picGrpFirst >= picGrpN)
+                return true;
+            t = (int64_t)next * 64;
+            continue;
+        }
+        uint32_t b = picGrpBytes(g);
+        t += b + b / 8 + 8;                                     // The board's 1 us a byte, and some to spare.
+        picGrpDone[g >> 5] |= 1u << (g & 31);
+        if (t > (int64_t)picGrpBy(g) * 64)
+            return false;
+    }
+}
+
+// Which frame, from line a: this one if it fits, else the next.
+static void picGrpPlan(int32_t a)
+{
+    int32_t n = a - (a % PIC_TV_LINES);
+    if (!picGrpFits(n, a))
+        n += PIC_TV_LINES;
+    picSchedN = n;
+    picGrpStart();
+}
+
+// Too much for the blank, and it can be cut up.
+static bool picGrpWanted(void)
+{
+    uint32_t takes = f18QLen + f18QLen / 8;
+    return takes + 400 > PIC_BLANK_US && picGroups();
+}
+
+#ifdef NABU_HOST
+static int32_t picHostLine;                                     // The plugin's lines, one after another: for the time.
+#define PIC_NOW_US()        ((uint64_t)picHostLine * PIC_VDP_US / PIC_TV_LINES)
+#else
+#define PIC_NOW_US()        time_us_64()
+#endif
+
+// The line the VDP draws: the F18A's status register 3 (0-239, 255 between frames).
+static int picRaster(t_Z80CPU *cpu)
+{
+    f18Ctl(cpu, 3);
+    f18Ctl(cpu, 0x80 | 15);
+    int y = Z80CPU_readPhysicalIO(cpu, NABU_IO_VDP_CTRL);
+    f18Ctl(cpu, 0);
+    f18Ctl(cpu, 0x80 | 15);
+    return y;
+}
+
+// Lines from the first read on, frame after frame: read often (never a frame apart). Between frames, the time since.
+static int32_t  picTrackBase;
+static int      picTrackLast = -1;
+static uint64_t picTrackBlankAt;
+static int8_t   picRasterOk;                                    // 1 it counts, -1 it does not (no register 3): as before.
+
+static int32_t picLineNow(t_Z80CPU *cpu)
+{
+    int      y   = picRaster(cpu);
+    uint64_t now = PIC_NOW_US();
+    if (y < PIC_LINES)
+    {
+        if (picTrackLast >= 0 && (picTrackLast == 255 || y < picTrackLast))
+            picTrackBase += PIC_TV_LINES;
+        picTrackLast = y;
+        return picTrackBase + y;
+    }
+    if (picTrackLast != 255)                                    // Just now; or, the first read, as late as can be.
+        picTrackBlankAt = picTrackLast < 0 ? now - (uint64_t)(PIC_TV_LINES - PIC_LINES - 1) * PIC_VDP_US / PIC_TV_LINES : now;
+    picTrackLast = 255;
+    int32_t in = (int32_t)((now - picTrackBlankAt) * PIC_TV_LINES / PIC_VDP_US);
+    return picTrackBase + PIC_LINES + (in > PIC_TV_LINES - PIC_LINES - 1 ? PIC_TV_LINES - PIC_LINES - 1 : in);
+}
+
+static int32_t picTrackStart(t_Z80CPU *cpu)
+{
+    picTrackBase = 0;
+    picTrackLast = -1;
+    return picLineNow(cpu);
+}
+
+#ifndef NABU_HOST
+// Does register 3 count? Once: it must change within a frame.
+static bool picRasterCounts(t_Z80CPU *cpu)
+{
+    if (picRasterOk == 0)
+    {
+        int      y0    = picRaster(cpu);
+        uint64_t until = time_us_64() + PIC_VDP_US;
+        picRasterOk    = -1;
+        while (time_us_64() < until)
+            if (picRaster(cpu) != y0)
+            {
+                picRasterOk = 1;
+                break;
+            }
+        debugf("NabuPic: the VDP's line %s\r\n", picRasterOk > 0 ? "is read: pictures go out with the screen" : "is not known: pictures go out in the blank");
+    }
+    return picRasterOk > 0;
+}
+
+// On the board, all of it now: piece after piece as the screen is drawn.
+static void picGrpRun(t_Z80CPU *cpu)
+{
+    picGrpPlan(picTrackStart(cpu));
+    uint64_t give = time_us_64() + 4 * PIC_VDP_US;              // Never so long: the rest at once.
+    for (;;)
+    {
+        int32_t next;
+        int     g = picGrpPick(picLineNow(cpu), &next);
+        if (g < 0)
+        {
+            if (picGrpFirst >= picGrpN)
+                break;
+            if (time_us_64() < give)
+                continue;
+            g = picOrd[picGrpFirst];
+            while (picGrpGone(g) || (picGrp[g].after != 0xFFFF && !picGrpGone(picGrp[g].after)))
+                g = picGrp[g].after != 0xFFFF && !picGrpGone(picGrp[g].after) ? picGrp[g].after : g + 1;
+        }
+        picGrpSend(cpu, g);
+    }
+    f18QLen = f18QAt = 0;
+}
 #endif
 
 static void picOutStart(void)
 {
 #ifdef NABU_HOST
-    picOutHow = getenv("NABU_DEFER") != NULL ? atoi(getenv("NABU_DEFER")) : 0;
+    picOutHow   = getenv("NABU_DEFER") != NULL ? atoi(getenv("NABU_DEFER")) : 0;
+    picOutEvery = getenv("NABU_PICEVERY") != NULL ? atoi(getenv("NABU_PICEVERY")) : 0;
+    if (getenv("NABU_SCHEDMARGIN") != NULL)
+        sscanf(getenv("NABU_SCHEDMARGIN"), "%d,%d", &picMarginFrom, &picMarginBy);
     static uint8_t queue[F18_QUEUE];
 #else
     static uint8_t queue[F18_QUEUE] __attribute__((section(".psram.f18q")));
@@ -2298,10 +2739,50 @@ static void picOutStart(void)
     f18QOn      = false;
     picFlagHeld = false;
     picFlagAt   = picPollAt = 0;
+    picSched    = false;
+    picMapsNone(0);
+    picMapsNone(1);
 }
 
 static void __func_in_RAM(picOut)(t_Z80CPU *cpu)
 {
+#ifdef NABU_HOST
+    static int     lastY, credit;
+    static int32_t base;
+    if (picY < lastY)                                           // A frame: its line 0 a frame's lines on.
+        base += PIC_TV_LINES;
+    lastY       = picY;
+    picHostLine = base + picY;
+    if (picSched)
+    {
+        credit += 62;                                           // The board's bytes a line.
+        for (;;)
+        {
+            int32_t next, a = picLineNow(cpu);
+            int     g = picGrpPick(a, &next);
+            if (g < 0 && picGrpFirst >= picGrpN)
+            {
+                picSched = false;
+                f18QLen  = f18QAt = 0;
+                credit   = 0;
+                break;
+            }
+            if (g < 0)
+            {
+                credit = credit > 62 ? 62 : credit;
+                break;
+            }
+            if ((int)picGrpBytes(g) > credit)
+                break;
+            credit -= (int)picGrpBytes(g);
+            if (getenv("NABU_SCHEDLOG"))
+                debugf("NabuPic: %d at %d (y %d) old %d now %d, %u bytes, from %d by %d%s\r\n", g, a - picSchedN, picY, picGrp[g].old, picGrp[g].now,
+                       (unsigned)picGrpBytes(g), picGrpFrom(g) - picSchedN, picGrpBy(g) - picSchedN, a + (int)picGrpBytes(g) / 62 > picGrpBy(g) ? " LATE" : "");
+            picGrpSend(cpu, g);
+        }
+        return;
+    }
+#endif
     if (f18QLen == 0)
         return;
 #ifdef NABU_HOST
@@ -2333,11 +2814,16 @@ static bool __func_in_RAM(picOutDue)(void)
     if (++picMeas.frames >= 600)
     {
         if (picMeas.n != 0)
-            debugf("NabuPic: %u pictures in 10 s, made in %u us (%u at most), up to %u bytes sent in %u us, %d palettes, %u taken, %d far\r\n", (unsigned)picMeas.n,
-                   (unsigned)(picMeas.make / picMeas.n), (unsigned)picMeas.makeMax, (unsigned)picMeas.lenMax, (unsigned)picMeas.outMax, picDesigns, (unsigned)picTaken, picFar);
+            debugf("NabuPic: %u pictures in 10 s, made in %u us (%u at most), up to %u bytes sent in %u us, %u with the screen, %d palettes, %u taken, %d far\r\n", (unsigned)picMeas.n,
+                   (unsigned)(picMeas.make / picMeas.n), (unsigned)picMeas.makeMax, (unsigned)picMeas.lenMax, (unsigned)picMeas.outMax, (unsigned)picMeas.sched, picDesigns, (unsigned)picTaken, picFar);
         picTaken = 0;
         memset(&picMeas, 0, sizeof(picMeas));
     }
+#endif
+#ifdef NABU_HOST
+    static int every;
+    if (picOutEvery > 1 && ++every % picOutEvery != 0)          // The board's: a picture takes some frames to make.
+        return false;
 #endif
     return f18QLen == 0 && picDue();                            // Not out yet, the one before: the next.
 }
@@ -2354,19 +2840,35 @@ static void __func_in_RAM(picOutPut)(t_Z80CPU *cpu)
 #ifdef NABU_HOST
     if (picOutHow == 0)                                         // At once, as ever: no time passes.
         f18QFlush(cpu);
-#else
-    if (f18QLen != 0)
+    else if ((picOutHow == 1 || picOutHow == 2) && picGrpWanted())
     {
-        t0 = (uint32_t)time_us_64() - t0;
+        int32_t a = picTrackStart(cpu);
+        picGrpPlan(a);
+        picSched = true;
+        if (getenv("NABU_SCHEDLOG"))
+            debugf("NabuPic: plan at %d (y %d), %d pieces, %u bytes, %d overlaps\r\n", a - picSchedN, picY, picGrpN, (unsigned)f18QLen, picOverlaps);
+    }
+#else
+    uint32_t len = f18QLen, made = (uint32_t)time_us_64() - t0;
+    if (f18QLen != 0 && picRasterCounts(cpu) && picGrpWanted())
+    {
+        uint32_t t1 = (uint32_t)time_us_64();
+        picGrpRun(cpu);
+        t1 = (uint32_t)time_us_64() - t1;
+        picMeas.outMax = t1 > picMeas.outMax ? t1 : picMeas.outMax;
+        picMeas.sched++;
+    }
+    if (len != 0)
+    {
         picMeas.n++;
-        picMeas.make += t0;
-        picMeas.makeMax = t0 > picMeas.makeMax ? t0 : picMeas.makeMax;
-        picMeas.lenMax  = f18QLen > picMeas.lenMax ? f18QLen : picMeas.lenMax;
+        picMeas.make += made;
+        picMeas.makeMax = made > picMeas.makeMax ? made : picMeas.makeMax;
+        picMeas.lenMax  = len > picMeas.lenMax ? len : picMeas.lenMax;
     }
 #endif
 }
 
-static void __func_in_RAM(picOutShow)(t_Z80CPU *cpu)
+static void __attribute__((unused)) __func_in_RAM(picOutShow)(t_Z80CPU *cpu)
 {
     if (picOutDue())
         picOutPut(cpu);

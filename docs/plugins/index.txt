@@ -1,20 +1,20 @@
-a26.nap	85372	2	18E2A7DB	0.6	Atari 2600
-agi.nap	76796	2	807D5701	0.5	AGI
+a26.nap	91360	2	AFA778A2	0.6	Atari 2600
+agi.nap	81448	2	068809C3	0.5	AGI
 apple2e.nap	39088	3	620867F4	0.5	Apple IIe
-awe.nap	66308	2	72AFA7F8	0.5	Another World
-c64.nap	95508	3	618E5B40	0.7	C64
-doom.nap	428612	3	7AADDD6C	0.5	Doom
-galaga.nap	167112	3	733CE12C	0.5	Galaga
-gauntlet.nap	464624	3	9AC89DD6	0.5	Gauntlet
-gb.nap	70260	2	07E4184E	0.6	Game Boy
-intv.nap	58304	2	2E7D2C24	1.1	Intellivision
+awe.nap	70996	2	1FE6A4FA	0.6	Another World
+c64.nap	101032	3	30A4285C	0.7	C64
+doom.nap	434396	3	B082E690	0.5	Doom
+galaga.nap	171908	3	A80EB9C1	0.5	Galaga
+gauntlet.nap	469912	3	084EE182	0.5	Gauntlet
+gb.nap	74620	2	035C9630	0.6	Game Boy
+intv.nap	62900	2	90723943	1.1	Intellivision
 nes.nap	94092	2	33DA83F5	0.5	NES
 pc.nap	165188	2	DB0A23EB	0.9	PC
-pce.nap	61964	3	5B7C5695	0.6	PC Engine
-sci.nap	190088	3	544F922F	0.5	SCI
-snes.nap	113396	3	E546B51F	0.6	SNES
+pce.nap	66872	3	5359863B	0.6	PC Engine
+sci.nap	194760	3	10F71B68	0.5	SCI
+snes.nap	118860	3	A12CE952	0.6	SNES
 text.nap	14128	2	E2CC3F74	0.4	Text
 ti99.nap	42504	2	C2E8BE9F	0.5	TI-99/4A
 vectrex.nap	57268	2	2D991602	0.5	Vectrex
-video.nap	75156	3	21B28732	0.5	Video
+video.nap	80116	3	0B500B29	0.5	Video
 web.nap	259552	3	9E22278B	0.6	Web
