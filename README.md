@@ -65,6 +65,7 @@ What several plugins share is in `napp/` itself (`napp.h` and `napp_*`) and in `
 | [`gauntlet`](pico/projects/tzpuPico/napp/gauntlet) | Gauntlet | `NabuGaunt.c`, `m68k.inl`, `tms5220.inl` |
 | [`gb`](pico/projects/tzpuPico/napp/gb) | Game Boy and Game Boy Color | `NabuGb.c` |
 | [`intv`](pico/projects/tzpuPico/napp/intv) | Intellivision | `intv.c`, `sp0256.inl` |
+| [`lynx`](pico/projects/tzpuPico/napp/lynx) | Atari Lynx | `lynx.c`, `handy/` |
 | [`nes`](pico/projects/tzpuPico/napp/nes) | NES | `NabuNes.c`, `NabuNesMap.inl` |
 | [`pc`](pico/projects/tzpuPico/napp/pc) | PC: XT or 386, VGA, AdLib, Sound Blaster | `NabuXt.c`, `NabuXt*.inl` |
 | [`pce`](pico/projects/tzpuPico/napp/pce) | PC Engine | `NabuPce.c` |
@@ -160,6 +161,7 @@ the [Z80 library](https://github.com/redcode/Z80) (Manuel Sainz de Baranda y Go√
 [doomgeneric](https://github.com/ozkl/doomgeneric) and Chocolate Doom (id Software, Simon Howard and others),
 [MAME](https://github.com/mamedev/mame) (Galaga's and Gauntlet's boards, and how many chips behave), Musashi (Karl Stenerud),
 [ScummVM](https://www.scummvm.org) (what is known of AGI, SCI and Another World), the Parrot Cart plugins,
+[Handy](https://github.com/libretro/libretro-handy) (K. Wilkins, zlib; the Atari Lynx, by way of [parrot-plugin-lynx](https://github.com/plasticbugs/parrot-plugin-lynx)),
 [C-BIOS](http://cbios.sourceforge.net/), [BearSSL](https://bearssl.org) (Thomas Pornin),
 [DigiRain](https://github.com/eej/nabudigirain) (Erik E. Johnson, with emutyworks' fonts and a random routine by way of ARTRAG, John Hassink and
 Huey of Trilobyte), [pl_mpeg](https://github.com/phoboslab/pl_mpeg) and the Raspberry Pi Pico SDK.

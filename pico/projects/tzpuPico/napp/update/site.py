@@ -172,6 +172,8 @@ ROMS = [
         ('AppleIIe.rom', 16384, 'b8ea90abe135a0031065e01697c4a3a20d51198b', 'The computer\'s ROM (Platinum, enhanced)'),
         ('apple2e-character.rom', 4096, 'b2b5d87f52693817fc747df087a4aa1ddcdb1f10', 'Its characters (342-0265-A)'),
         ('AppleIIe_DiskII.rom', 256, 'd4181c9f046aafc3fb326b381baac809d9e38d16', 'The Disk II\'s')]),
+    ('Atari Lynx', 'lynx', '', [
+        ('lynxboot.img', 512, 'e4ed47fae31693e016b081c6bda48da5b70d7ccb', 'The Lynx\'s boot ROM')]),
     ('ColecoVision', 'coleco', 'The ColecoVision is part of the firmware, so there is no plugin for it.', [
         ('coleco.rom', 8192, '45bedc4cbdeac66c7df59e9e599195c778d86a92', 'The console\'s BIOS')]),
     ('Commodore 64', 'c64', 'MAME\'s <code>c64.zip</code> in the same folder works in place of the three files.', [
@@ -199,6 +201,7 @@ ROMS = [
 GAMES = [
     ('Apple IIe', ['apple2e', 'apple2', 'appleii', 'appleiie'], '.do .po .nib .hdv .2mg', '.dsk .zip'),
     ('Atari 2600', ['atari2600', 'atari 2600', 'atari-2600', 'a2600', '2600', 'vcs', 'atari vcs'], '.a26', '.bin .rom'),
+    ('Atari Lynx', ['lynx', 'atarilynx', 'atari-lynx'], '.lnx .lyx', '.o .zip'),
     ('ColecoVision', ['coleco', 'colecovision', 'cv'], '.col', '.bin .rom'),
     ('Game Boy and Game Boy Color', ['gb', 'gbc', 'gameboy', 'game boy', 'gameboy color', 'game boy color', 'dmg', 'cgb'], '.gb .gbc', '.bin .rom'),
     ('Game Gear', ['gg', 'gamegear', 'game gear'], '.gg', '.bin .rom'),
@@ -300,7 +303,7 @@ saversec = '' if not nsav else '''<section class="wrap" id="screensavers">
 
 all_.sort(key=lambda a: a['name'].lower())
 # A plugin that has a game folder: what it opens, from GAMES, with every name of that folder.
-PLUGDIR = {'a26': 'atari2600', 'apple2e': 'apple2e', 'gb': 'gb', 'intv': 'intv', 'nes': 'nes', 'pc': 'pc', 'pce': 'pce',
+PLUGDIR = {'a26': 'atari2600', 'apple2e': 'apple2e', 'lynx': 'lynx', 'gb': 'gb', 'intv': 'intv', 'nes': 'nes', 'pc': 'pc', 'pce': 'pce',
            'snes': 'snes', 'ti99': 'ti99', 'vectrex': 'vectrex'}
 for a in all_:
     g = next((x for x in GAMES if a['id'] in PLUGDIR and x[1][0] == PLUGDIR[a['id']]), None)
@@ -331,7 +334,7 @@ for a in all_:
 </section>
 <dl class="facts">%s</dl>%s
 </main>''' % (icon(a), E(a['name']), E(a['short']), E(a.get('more', '')), a['file'], a['file'], SRC, a['id'], E(a['ver']), a['size'], pic, facts,
-               ('<p><a href="../../roms.html#%s">Its ROMs: names, hashes and where they go</a></p>' % a['id'] if a['id'] in ('apple2e', 'c64', 'intv', 'ti99', 'vectrex') else '') + ('<p><a href="../../games.html#%s">Where its games go</a></p>' % a['gamedir'] if a.get('gamedir') else '')), '../../', 'Plugins'))
+               ('<p><a href="../../roms.html#%s">Its ROMs: names, hashes and where they go</a></p>' % a['id'] if a['id'] in ('apple2e', 'c64', 'intv', 'lynx', 'ti99', 'vectrex') else '') + ('<p><a href="../../games.html#%s">Where its games go</a></p>' % a['gamedir'] if a.get('gamedir') else '')), '../../', 'Plugins'))
 
 FW = 'NabuZ80_0x10020000.bin'
 top = os.path.normpath(os.path.join(NAPP, '..', '..', '..', '..'))

@@ -1,0 +1,6 @@
+# What the Atari Lynx opens when it is in the menu's plugins/ folder (see NabuApp.h).
+version=0.1
+ext=.lnx .lyx
+folder=lynx atarilynx atari-lynx
+folderext=.lnx .lyx .o .zip
+kind=lynx

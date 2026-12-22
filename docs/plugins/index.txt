@@ -8,6 +8,7 @@ galaga.nap	172996	3	D824E867	0.5	Galaga
 gauntlet.nap	472280	3	92150104	0.6	Gauntlet
 gb.nap	75736	2	58311EDE	0.6	Game Boy
 intv.nap	64264	2	B81273AC	1.1	Intellivision
+lynx.nap	177160	3	D922EAED	0.1	Atari Lynx
 nes.nap	94372	2	0E862638	0.6	NES
 pc.nap	165188	2	DB0A23EB	0.9	PC
 pce.nap	67964	3	1BCE83C1	0.6	PC Engine

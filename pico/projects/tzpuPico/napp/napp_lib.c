@@ -474,6 +474,7 @@ int sprintf(char *out, const char *fmt, ...)
 // The heap.
 // ---------------------------------------------------------------------------
 static uint8_t *heapAt, *heapEnd, *heapStart;
+static uint8_t *conCol, *conColSent;                    // The console's colours (con_init), in the heap.
 
 void *napp_alloc(size_t n)
 {
@@ -494,6 +495,7 @@ size_t napp_left(void)
 void napp_free_all(void)
 {
     heapAt = heapStart;
+    conCol = conColSent = NULL;                         // con_init's again.
 }
 
 void napp_init(const t_NappApi *api)
@@ -501,6 +503,7 @@ void napp_init(const t_NappApi *api)
     napp      = api;
     heapStart = heapAt = (uint8_t *)(((uintptr_t)api->mem + 7) & ~(uintptr_t)7);
     heapEnd   = api->mem + api->memLen;
+    conCol    = conColSent = NULL;
 }
 
 // ---------------------------------------------------------------------------
@@ -515,7 +518,7 @@ void napp_init(const t_NappApi *api)
 #define COLT        0x2000                  // The colours of the positions (con_colour), as the boot menu's.
 
 static uint8_t conBuf[80 * CON_ROWS], conSent[80 * CON_ROWS];
-static uint8_t conCol[80 * CON_ROWS], conColSent[80 * CON_ROWS], conAttr = CON_NORMAL;
+static uint8_t conAttr = CON_NORMAL;
 static bool    conColOn;
 static int     conW = 40, conX, conY, conInv;
 static uint16_t conNames = NAMES40;
@@ -566,6 +569,12 @@ void con_init(int cols)
     conX = conY = conInv = 0;
     conColOn = false;
     conAttr  = CON_NORMAL;
+    if (conCol == NULL)                     // For con_colour(): in the program's memory (PSRAM), not its SRAM.
+    {
+        conCol = napp_alloc(2 * 80 * CON_ROWS);
+        if (conCol != NULL)
+            conColSent = conCol + 80 * CON_ROWS;
+    }
     vdpReg(1, 0xD0);                        // The display on.
 }
 
@@ -580,9 +589,11 @@ int con_colour(int c)
         return 0;
     if (!conColOn)                          // From now on: each position its colours, all as they were.
     {
+        if (conCol == NULL)
+            return 0;
         conColOn = true;
-        memset(conCol, CON_NORMAL, sizeof(conCol));
-        memset(conColSent, CON_NORMAL, sizeof(conColSent));
+        memset(conCol, CON_NORMAL, 80 * CON_ROWS);
+        memset(conColSent, CON_NORMAL, 80 * CON_ROWS);
         vdpAt(COLT);
         for (int i = 0; i < conW * CON_ROWS; i++)
             napp->out(VDP_DATA, CON_NORMAL);
@@ -596,7 +607,8 @@ int con_colour(int c)
 void con_clear(void)
 {
     memset(conBuf, ' ', sizeof(conBuf));
-    memset(conCol, CON_NORMAL, sizeof(conCol));
+    if (conCol != NULL)
+        memset(conCol, CON_NORMAL, 80 * CON_ROWS);
     conX = conY = 0;
 }
 
@@ -622,7 +634,8 @@ void con_putc(int c)
     if (conX >= 0 && conX < conW && conY >= 0 && conY < CON_ROWS)
     {
         conBuf[conY * 80 + conX] = (uint8_t)((c & 0x7F) | conInv);
-        conCol[conY * 80 + conX] = conAttr;
+        if (conCol != NULL)
+            conCol[conY * 80 + conX] = conAttr;
     }
     conX++;
 }
@@ -680,7 +693,7 @@ void con_show(void)
                 x++;
             }
         }
-        if (!conColOn)
+        if (!conColOn || conCol == NULL)
             continue;
         b = &conCol[y * 80], s = &conColSent[y * 80];
         for (x = 0; x < conW;)
