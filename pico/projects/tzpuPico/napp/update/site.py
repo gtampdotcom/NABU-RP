@@ -157,13 +157,17 @@ if os.path.isdir(ssrc):
         shutil.copyfile(os.path.join(ssrc, n), os.path.join(sav, n))
         base = os.path.splitext(n)[0]
         name, text = SAVERS.get(base, (base, ''))
+        src = 'savers/digirain' if base.startswith('DigiRain') else base        # Its source's folder in napp/, linked if it is there.
+        source = ''
+        if os.path.isdir(os.path.join(NAPP, src)):
+            source = ' &middot; <a href="https://github.com/gtampdotcom/NABU-RP/tree/main/pico/projects/tzpuPico/napp/%s" aria-label="Source code of %s">Source</a>' % (src, E(name))
         pic, shot = '', os.path.join(NAPP, 'savers', base + '.png')
         if os.path.exists(shot):
             to = 'saver-%s.png' % base.replace(' ', '-').lower()
             shutil.copyfile(shot, os.path.join(out, 'img', to))
             pic = '<img src="img/%s" width="512" height="384" alt="%s on the NABU\'s screen">' % (to, E(name))
-        scards += '<li>%s<h3>%s</h3><p>%s</p><p><a href="screensavers/%s" download>Download</a> <span class="small">%d KB</span></p></li>\n' % (
-            pic, E(name), E(text), quote(n), (os.path.getsize(os.path.join(ssrc, n)) + 1023) // 1024)
+        scards += '<li>%s<h3>%s</h3><p>%s</p><p><a href="screensavers/%s" download>Download</a>%s <span class="small">%d KB</span></p></li>\n' % (
+            pic, E(name), E(text), quote(n), source, (os.path.getsize(os.path.join(ssrc, n)) + 1023) // 1024)
         nsav += 1
     for n in os.listdir(ssrc):
         if n.upper().endswith('LICENSE.TXT'):
