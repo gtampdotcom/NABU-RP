@@ -1,0 +1,20 @@
+name: CoCo 3
+type: Computers
+short: Tandy Color Computer 3 cartridges and disks, and those of the CoCo 1 and 2.
+needs: Any NABU; the picture is better with an F18A or a PICO9918
+roms: coco3.rom, or MAME's coco3.zip, in nabu/plugins/coco3/; for disks also disk11.rom, or MAME's coco_fdc_v11.zip
+opens: .dsk disks, .vhd hard disks, .ccc and .rom cartridges and zips of them, in a folder named coco3
+more: Without a cartridge it is the CoCo 3 with BASIC. 512K of memory (or 128K: its menu, TV/NABU). When a game asks for your monitor choose composite or TV, or RGB after setting the menu's Monitor to RGB. A disk's program starts by itself; the menu has the disk's other programs. What is written to a disk or a hard disk is saved in its own file, so keep a copy of it; a zip's goes to a .sav file beside it. A hard disk's image starts its OS-9, on a 6309 (a CoCo SDC's image with NitrOS-9 works); its BASIC floppies are in the menu (Hard disk: the part). Tapes do not work.
+icon:
+............
+............
+.##########.
+.#........#.
+.#.##.###.#.
+.#.#....#.#.
+.#.##.###.#.
+.#........#.
+.##########.
+.#.#.#.#.#..
+.##########.
+............

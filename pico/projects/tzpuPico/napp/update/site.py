@@ -192,6 +192,9 @@ ROMS = [
         ('ataribas.rom', 8192, '3693c9cb9bf3b41bae1150f7a8264992468fc8c0', 'Optional: BASIC, revision C')]),
     ('Atari Lynx', 'lynx', '', [
         ('lynxboot.img', 512, 'e4ed47fae31693e016b081c6bda48da5b70d7ccb', 'The Lynx\'s boot ROM')]),
+    ('CoCo 3', 'coco3', 'MAME\'s <code>coco3.zip</code> and <code>coco_fdc_v11.zip</code> in the same folder work in place of the two files.', [
+        ('coco3.rom', 32768, 'e0d82953fb6fd03768604933df1ce8bc51fc427d', 'The Color Computer 3\'s BASIC (NTSC)'),
+        ('disk11.rom', 8192, '10bdc5aa2d7d7f205f67b47b19003a4bd89defd1', 'For disks and hard disks: Disk BASIC 1.1')]),
     ('ColecoVision', 'coleco', 'The ColecoVision is part of the firmware, so there is no plugin for it.', [
         ('coleco.rom', 8192, '45bedc4cbdeac66c7df59e9e599195c778d86a92', 'The console\'s BIOS')]),
     ('Commodore 64', 'c64', 'MAME\'s <code>c64.zip</code> in the same folder works in place of the three files.', [
@@ -213,6 +216,11 @@ ROMS = [
         ('spchrom.bin', 32768, '382292295c00dff348d7e17c5ce4da12a1d87763', 'Optional: the speech synthesizer\'s')]),
     ('Vectrex', 'vectrex', '', [
         ('vectrex.rom', 8192, '77a220d5d98846b606dff608f7b5d00183ec3bab', 'The console\'s ROM (284001-1)')]),
+    ('VIC-20', 'vic20', 'MAME\'s <code>vic20.zip</code> and <code>vic20p.zip</code> in the same folder work in place of the files. One of the two KERNALs is enough: with both, NTSC and PAL games run at their own speed.', [
+        ('basic.901486-01.bin', 8192, '587d1e90950675ab6b12d91248a3f0d640d02e8d', 'BASIC'),
+        ('kernal.901486-06.bin', 8192, '06de7ec017a5e78bd6746d89c2ecebb646efeb19', 'The KERNAL of the NTSC machine'),
+        ('kernal.901486-07.bin', 8192, 'ce0137ed69f003a299f43538fa9eee27898e621e', 'The KERNAL of the PAL machine'),
+        ('characters.901460-03.bin', 4096, '4fd85ab6647ee2ac7ba40f729323f2472d35b9b4', 'The characters')]),
 ]
 # Where games go: folders whose name says what a .bin or .rom in them is (NabuMenu.c menuFolders, and the plugins'
 # folder= and kind= in their manifests). The first name is the zip's folder. Names, files anywhere, files only there.
@@ -221,6 +229,7 @@ GAMES = [
     ('Atari 2600', ['atari2600', 'atari 2600', 'atari-2600', 'a2600', '2600', 'vcs', 'atari vcs'], '.a26', '.bin .rom'),
     ('Atari 800XL', ['atari8bit', 'atari8', 'atari800', 'atari800xl', 'atarixl', 'a8bit', 'a800', 'atari-8bit'], '.atr .xex .xfd .car', '.com .rom .bin'),
     ('Atari Lynx', ['lynx', 'atarilynx', 'atari-lynx'], '.lnx .lyx', '.o .zip'),
+    ('CoCo 3', ['coco3', 'coco', 'coco2', 'trs80coco'], '', '.ccc .rom .dsk .vdk .jvc .vhd .zip'),
     ('ColecoVision', ['coleco', 'colecovision', 'cv'], '.col', '.bin .rom'),
     ('Game Boy and Game Boy Color', ['gb', 'gbc', 'gameboy', 'game boy', 'gameboy color', 'game boy color', 'dmg', 'cgb'], '.gb .gbc', '.bin .rom'),
     ('Game Gear', ['gg', 'gamegear', 'game gear'], '.gg', '.bin .rom'),
@@ -235,6 +244,7 @@ GAMES = [
     ('SNES', ['snes', 'sfc', 'super nintendo', 'super famicom'], '.sfc .smc', '.bin .rom'),
     ('TI-99/4A', ['ti99', 'ti-99', 'ti994a', 'ti-994a', 'ti99_4a', 'ti-99_4a', 'ti-99-4a', 'ti99-4a'], '.ctg', '.zip .bin .c .d .g'),
     ('Vectrex', ['vectrex', 'vec'], '.vec .gam', '.bin .rom'),
+    ('VIC-20', ['vic20', 'vic-20', 'vic1001', 'vc20'], '', '.crt .prg .tap .d64 .t64 .a0 .b0 .20 .40 .60 .70 .bin .rom .zip'),
 ]
 ANYWHERE = [
     ('Commodore 64', '.d64 .t64 .prg'), ('Doom', 'a .wad'), ('Sierra AGI games', 'a folder with LOGDIR, or a .zip of it'),
@@ -245,7 +255,7 @@ ANYWHERE = [
 def gameread(n, names, any_, only):
     w = lambda x, pad='': '\n'.join(textwrap.wrap(x, 39, initial_indent=pad, subsequent_indent=pad, break_on_hyphens=False)) + '\n'
     x = n + ' games\n\n' + w('Put your own %s games in this folder. None are included.' % n) + '\n'
-    x += w('Anywhere in the nabu folder: %s' % any_) + w('Only in a folder like this one: %s' % only) + '\n'
+    x += (w('Anywhere in the nabu folder: %s' % any_) if any_ else '') + w('Only in a folder like this one: %s' % only) + '\n'
     x += w('This folder can have any of these names. Upper and lower case do not matter, but spaces and dashes do: use one exactly as it is here.') + '\n'
     x += ''.join('  %s\n' % k for k in names) + '\n'
     x += w('It can be inside another folder, for example nabu/games/%s, and have folders of its own. A .zip with one game in it works too.' % names[0])
@@ -277,6 +287,7 @@ zips += [('NABU-RP licences/' + to, os.path.join(*at)) for to, at in (
     ('NABU-RP and picoZ80 - NOTICE.txt', (ROOT, 'NOTICE')), ('NABU-RP and picoZ80 - GPL.txt', (ROOT, 'LICENSE-SOFTWARE.txt')),
     ('BearSSL (update.nap).txt', (NAPP, 'bearssl', 'LICENSE.txt')), ('Doom.txt', (NAPP, 'doom', 'doom', 'COPYING')),
     ('Galaga.txt', (NAPP, 'galaga', 'galaga', 'LICENSE')), ('Vectrex (Parrot Cart).txt', (NAPP, 'vectrex', 'LICENSE.parrot-vectrex')),
+    ('CoCo 3 characters (MAME).txt', (NAPP, 'coco3', 'LICENSE.mame')),
     ('DigiRain.txt', (sav, 'DigiRain-LICENSE.txt'))) if os.path.exists(os.path.join(*at))]
 ztext = '''NABU-RP: the plugins and screensavers for the SD card of a picoZ80 in a NABU PC
 %s
@@ -328,13 +339,13 @@ saversec = '' if not nsav else '''<section class="wrap" id="screensavers">
 
 all_.sort(key=lambda a: a['name'].lower())
 # A plugin that has a game folder: what it opens, from GAMES, with every name of that folder.
-PLUGDIR = {'a26': 'atari2600', 'apple2e': 'apple2e', 'atari8': 'atari8bit', 'lynx': 'lynx', 'gb': 'gb', 'intv': 'intv', 'nes': 'nes', 'pc': 'pc', 'pce': 'pce',
-           'snes': 'snes', 'ti99': 'ti99', 'vectrex': 'vectrex'}
+PLUGDIR = {'a26': 'atari2600', 'apple2e': 'apple2e', 'atari8': 'atari8bit', 'coco3': 'coco3', 'lynx': 'lynx', 'gb': 'gb', 'intv': 'intv', 'nes': 'nes', 'pc': 'pc', 'pce': 'pce',
+           'snes': 'snes', 'ti99': 'ti99', 'vectrex': 'vectrex', 'vic20': 'vic20'}
 for a in all_:
     g = next((x for x in GAMES if a['id'] in PLUGDIR and x[1][0] == PLUGDIR[a['id']]), None)
     if g is not None:
         q = ['"%s"' % k if ' ' in k else k for k in g[1][1:]]
-        a['opens'] = '%s anywhere%s; %s in a folder such as nabu/%s%s' % (g[2], ', also zipped' if 'also zipped' in a.get('opens', '') else '', g[3], g[1][0],
+        a['opens'] = '%s%s in a folder such as nabu/%s%s' % (g[2] + ' anywhere%s; ' % (', also zipped' if 'also zipped' in a.get('opens', '') else '') if g[2] else '', g[3], g[1][0],
                      ', whose name can also be ' + (' or '.join(q) if len(q) < 3 else ', '.join(q[:-1]) + ' or ' + q[-1]) if q else '')
         a['gamedir'] = g[1][0]
 for a in all_:
@@ -359,7 +370,7 @@ for a in all_:
 </section>
 <dl class="facts">%s</dl>%s
 </main>''' % (icon(a), E(a['name']), E(a['short']), E(a.get('more', '')), a['file'], a['file'], SRC, a['id'], E(a['ver']), a['size'], pic, facts,
-               ('<p><a href="../../roms.html#%s">Its ROMs: names, hashes and where they go</a></p>' % a['id'] if a['id'] in ('apple2e', 'atari8', 'c64', 'intv', 'lynx', 'ti99', 'vectrex') else '') + ('<p><a href="../../games.html#%s">Where its games go</a></p>' % a['gamedir'] if a.get('gamedir') else '')), '../../', 'Plugins'))
+               ('<p><a href="../../roms.html#%s">Its ROMs: names, hashes and where they go</a></p>' % a['id'] if a['id'] in ('apple2e', 'atari8', 'c64', 'coco3', 'intv', 'lynx', 'ti99', 'vectrex', 'vic20') else '') + ('<p><a href="../../games.html#%s">Where its games go</a></p>' % a['gamedir'] if a.get('gamedir') else '')), '../../', 'Plugins'))
 
 FW = 'NabuZ80_0x10020000.bin'
 top = os.path.normpath(os.path.join(NAPP, '..', '..', '..', '..'))
@@ -505,7 +516,7 @@ write(os.path.join(out, 'sdcard.html'), page('Filling the SD card: NABU-RP', '''
 
 tree = 'nabu\n  plugins\n' + ''.join('    %s\n%s' % (k, ''.join('      %s\n' % f[0] for f in fs)) for _, k, _, fs in sorted(ROMS, key=lambda r: r[1]))
 gamerows = ''.join('<tr id="%s"><th>%s</th><td><code>nabu/%s</code></td><td>%s</td><td>%s</td><td>%s</td></tr>\n' % (
-    E(ns[0]), E(n), E(ns[0]), ', '.join('<code>%s</code>' % E(k) for k in ns[1:]) or '-', E(a), E(o)) for n, ns, a, o in GAMES)
+    E(ns[0]), E(n), E(ns[0]), ', '.join('<code>%s</code>' % E(k) for k in ns[1:]) or '-', E(a) or '-', E(o)) for n, ns, a, o in GAMES)
 write(os.path.join(out, 'games.html'), page('Where games go: NABU-RP', '''<main class="wrap guide">
 <p><a href="index.html#install">Back to Install</a></p>
 <h1>Where games go</h1>

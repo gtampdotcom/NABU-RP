@@ -1253,6 +1253,23 @@ int key_wait(void)
     }
 }
 
+void key_any(void)
+{
+    key_menu(true);
+    key_wait();
+    key_menu(false);
+}
+
+void napp_say(const char *title, const char *line1, const char *line2)
+{
+    const char *const part[] = { "\n ", title, "\n\n ", line1, "\n ", line2, "\n\n Press a key or the fire button\n for the menu." };
+    con_init(0);
+    for (unsigned i = 0; i < sizeof(part) / sizeof(part[0]); i++)      // (Not con_printf(): a file's name can be long.)
+        con_puts(part[i]);
+    con_show();
+    key_any();
+}
+
 // ---------------------------------------------------------------------------
 // The SD card.
 // ---------------------------------------------------------------------------

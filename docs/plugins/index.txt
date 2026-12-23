@@ -4,6 +4,7 @@ apple2e.nap	39088	3	620867F4	0.5	Apple IIe
 atari8.nap	94548	3	4FCFB26B	0.3	Atari 800XL
 awe.nap	75296	2	89AE89BD	0.7	Another World
 c64.nap	106156	3	5192F0B3	0.9	C64
+coco3.nap	129960	3	B32EEDA2	0.3	CoCo 3
 doom.nap	440508	3	41008C37	0.6	Doom
 galaga.nap	176160	3	892FF68A	0.6	Galaga
 gauntlet.nap	475648	3	E7E6220D	0.7	Gauntlet
@@ -18,5 +19,6 @@ snes.nap	124736	3	6A04B964	0.7	SNES
 text.nap	14128	2	E2CC3F74	0.4	Text
 ti99.nap	42548	2	FEC0722F	0.6	TI-99/4A
 vectrex.nap	57528	2	7033F20A	0.6	Vectrex
+vic20.nap	115336	3	617F98F0	0.1	VIC-20
 video.nap	85080	3	D16391B3	0.6	Video
 web.nap	259552	3	9E22278B	0.6	Web

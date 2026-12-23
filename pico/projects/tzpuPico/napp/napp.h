@@ -126,6 +126,8 @@ enum { K_UP = 0x100, K_DOWN, K_LEFT, K_RIGHT, K_YES, K_NO, K_FWD, K_BACK };
 #define K_BS        8
 int  key_get(void);                         // Calls idle().
 int  key_wait(void);                        // Until there is one.
+void key_any(void);                         // Until any key, or joystick 1 or its button (one held before does not count).
+void napp_say(const char *title, const char *line1, const char *line2);     // Why it ends: a screen of it, and key_any().
 // ---------------------------------------------------------------------------
 // The joysticks: n 0 or 1, NAPP_JOY_x (0 with firmware older than the call). key_joy(true): key_get() gives
 // joystick 1 too, its directions as K_LEFT/K_RIGHT/K_UP/K_DOWN and the button as K_ENTER, held ones again

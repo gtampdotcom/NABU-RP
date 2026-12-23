@@ -1,0 +1,4 @@
+# What the CoCo 3 opens when it is in the menu's plugins/ folder (see NabuApp.h).
+version=0.3
+folder=coco3 coco coco2 trs80coco
+folderext=.zip .dsk .ccc .rom .vdk .jvc .vhd

@@ -24,10 +24,7 @@ static int napdSay(const char *line1, const char *line2)
     char line[200];
     snprintf(line, sizeof(line), "NabuConsole: %s plugin: %s %s", NAPD_TITLE, line1, line2);
     napp->log(line);
-    con_init(0);
-    con_printf("\n %s\n\n %s\n %s\n\n Press a key for the menu.", NAPD_TITLE, line1, line2);
-    con_show();
-    key_wait();
+    napp_say(NAPD_TITLE, line1, line2);
     return 0;
 }
 

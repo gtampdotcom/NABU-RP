@@ -27,6 +27,9 @@
       basic.901226-01.bin
       kernal.901227-03.bin
       characters.901225-01.bin
+    coco3
+      coco3.rom
+      disk11.rom
     coleco
       coleco.rom
     intv
@@ -46,6 +49,11 @@
       spchrom.bin
     vectrex
       vectrex.rom
+    vic20
+      basic.901486-01.bin
+      kernal.901486-06.bin
+      kernal.901486-07.bin
+      characters.901460-03.bin
 </pre>
 <p>You only need the folders of the machines you use. The older places still work: the <code>nabu</code> folder or the top of the card, and for the C64 and the TI-99/4A also next to the games.</p>
 <p class="small">The <code>coleco</code> and <code>msx</code> folders need firmware 0.313 or later. The <code>c64</code>, <code>ti99</code> and <code>vectrex</code> folders need version 0.5 or later of those plugins.</p>
@@ -69,6 +77,13 @@
 <div class="wide"><table class="roms">
 <tr><th>File</th><th>Bytes</th><th>What it is</th><th>SHA-1</th></tr>
 <tr><td><code>lynxboot.img</code></td><td>512</td><td>The Lynx&#x27;s boot ROM</td><td><code>e4ed47fae31693e016b081c6bda48da5b70d7ccb</code></td></tr>
+</table></div>
+<h3 id="coco3">CoCo 3: <code>nabu/plugins/coco3</code></h3>
+<p>MAME's <code>coco3.zip</code> and <code>coco_fdc_v11.zip</code> in the same folder work in place of the two files.</p>
+<div class="wide"><table class="roms">
+<tr><th>File</th><th>Bytes</th><th>What it is</th><th>SHA-1</th></tr>
+<tr><td><code>coco3.rom</code></td><td>32,768</td><td>The Color Computer 3&#x27;s BASIC (NTSC)</td><td><code>e0d82953fb6fd03768604933df1ce8bc51fc427d</code></td></tr>
+<tr><td><code>disk11.rom</code></td><td>8,192</td><td>For disks and hard disks: Disk BASIC 1.1</td><td><code>10bdc5aa2d7d7f205f67b47b19003a4bd89defd1</code></td></tr>
 </table></div>
 <h3 id="coleco">ColecoVision: <code>nabu/plugins/coleco</code></h3>
 <p>The ColecoVision is part of the firmware, so there is no plugin for it.</p>
@@ -111,6 +126,15 @@
 <div class="wide"><table class="roms">
 <tr><th>File</th><th>Bytes</th><th>What it is</th><th>SHA-1</th></tr>
 <tr><td><code>vectrex.rom</code></td><td>8,192</td><td>The console&#x27;s ROM (284001-1)</td><td><code>77a220d5d98846b606dff608f7b5d00183ec3bab</code></td></tr>
+</table></div>
+<h3 id="vic20">VIC-20: <code>nabu/plugins/vic20</code></h3>
+<p>MAME's <code>vic20.zip</code> and <code>vic20p.zip</code> in the same folder work in place of the files. One of the two KERNALs is enough: with both, NTSC and PAL games run at their own speed.</p>
+<div class="wide"><table class="roms">
+<tr><th>File</th><th>Bytes</th><th>What it is</th><th>SHA-1</th></tr>
+<tr><td><code>basic.901486-01.bin</code></td><td>8,192</td><td>BASIC</td><td><code>587d1e90950675ab6b12d91248a3f0d640d02e8d</code></td></tr>
+<tr><td><code>kernal.901486-06.bin</code></td><td>8,192</td><td>The KERNAL of the NTSC machine</td><td><code>06de7ec017a5e78bd6746d89c2ecebb646efeb19</code></td></tr>
+<tr><td><code>kernal.901486-07.bin</code></td><td>8,192</td><td>The KERNAL of the PAL machine</td><td><code>ce0137ed69f003a299f43538fa9eee27898e621e</code></td></tr>
+<tr><td><code>characters.901460-03.bin</code></td><td>4,096</td><td>The characters</td><td><code>4fd85ab6647ee2ac7ba40f729323f2472d35b9b4</code></td></tr>
 </table></div>
 <h2>Check your files</h2>
 <p>On Windows, in PowerShell, this shows the SHA-1 of every file in a folder:</p>

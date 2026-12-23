@@ -1,4 +1,5 @@
-// Nabu6809.inl: m6809.h and m6809_core.h of the Parrot Cart's Vectrex plugin 0.1.8, unchanged but for the include.
+// Nabu6809.inl: m6809.h and m6809_core.h of the Parrot Cart's Vectrex plugin 0.1.8, unchanged but for the include
+// and M6809_HD: defined, it says whether the CPU is a 6309 now (coco3/Nabu6309.inl has what that adds).
 //
 // License:         BSD 3-Clause, see LICENSE.parrot-vectrex
 //
@@ -192,6 +193,10 @@ static inline uint8_t M_FN(_rmw)(m6809_t *c, unsigned op, uint8_t m) {
     }
 }
 
+#ifdef M6809_HD
+#include "coco3/Nabu6309.inl"
+#endif
+
 // ---- indexed addressing: the effective address, with the bytes it took after
 // the postbyte (<< 16) and its extra cycles (<< 24) -----------------------------------
 static uint32_t M6809_HOT M_FN(_indexed)(m6809_t *c, uint16_t pc) {
@@ -211,6 +216,9 @@ static uint32_t M6809_HOT M_FN(_indexed)(m6809_t *c, uint16_t pc) {
     }
     uint16_t ea;
     uint32_t cyc = 0, bytes = 0;
+#ifdef M6809_HD
+    if (M6809_HD && ((0xC480u >> (pb & 15) & 1) || (pb & 0x1F) == 0x10) && M_FN(_hdidx)(c, pc, pb, *r, &cyc)) return cyc;
+#endif
     switch (pb & 15) {
     case 0x0: ea = *r; *r += 1; cyc = 2; DA(0); DV(2); break;
     case 0x1: ea = *r; *r += 2; cyc = 3; DA(0); DV(3); break;
@@ -278,12 +286,24 @@ static inline void M_FN(_setreg)(m6809_t *c, unsigned r, uint16_t v) {
 // ---- stacking --------------------------------------------------------------------
 static inline void M_FN(_push_all)(m6809_t *c) {
     PUSHS16(c->pc); PUSHS16(c->u); PUSHS16(c->y); PUSHS16(c->x);
-    PUSHS8(c->dp); PUSHS8(c->b); PUSHS8(c->a); PUSHS8(c->cc);
+    PUSHS8(c->dp);
+#ifdef M6809_HD
+    if (HD_NATIVE) { PUSHS8(hd.f); PUSHS8(hd.e); }
+#endif
+    PUSHS8(c->b); PUSHS8(c->a); PUSHS8(c->cc);
 }
+
+#ifdef M6809_HD
+#define HD_REST
+#include "coco3/Nabu6309.inl"
+#endif
 
 static void __attribute__((unused)) M_FN(_reset)(m6809_t *c) {
     c->dp = 0;
     c->cc = CC_I | CC_F;
+#ifdef M6809_HD
+    hd.md = 0;
+#endif
     c->pending = 0;
     c->pc = RD16(0xFFFE);
     c->end += 4;                        // (MAME's count for the reset's vector fetch)
@@ -403,7 +423,11 @@ static inline int M_FN(_interrupts)(m6809_t *c) {
         return 19;
     }
     if (c->firq && !(c->cc & CC_F)) {
-        if (c->wait != 2) { DA(0); DA(0); DV(1); c->cc &= (uint8_t)~CC_E; PUSHS16(c->pc); PUSHS8(c->cc); }
+        if (c->wait != 2) { DA(0); DA(0); DV(1); 
+#ifdef M6809_HD
+            if (M6809_HD && (hd.md & 2)) { c->cc |= CC_E; M_FN(_push_all)(c); } else
+#endif
+            { c->cc &= (uint8_t)~CC_E; PUSHS16(c->pc); PUSHS8(c->cc); } }
         c->wait = 0;
         c->cc |= CC_I | CC_F;
         DV(1);
@@ -424,6 +448,11 @@ static inline int M_FN(_interrupts)(m6809_t *c) {
     return 0;
 }
 
+#ifdef M6809_HD
+#define HD_OP(n) if (M6809_HD) { c->pc = pc; cyc += M_FN(_hdop)(c, pc, n); pc = c->pc; recheck = true; break; }
+#else
+#define HD_OP(n)
+#endif
 static void M6809_HOT M_FN(_run)(m6809_t *c, int cycles) {
     c->end = m6809_now(c) + (uint64_t)(int64_t)cycles;
     c->icount = cycles;
@@ -464,26 +493,58 @@ static void M6809_HOT M_FN(_run)(m6809_t *c, int cycles) {
         switch (op) {
         // ---- $00-$0F direct, $60-$6F indexed, $70-$7F extended: read-modify-write
         case 0x00: case 0x03: case 0x04: case 0x06: case 0x07: case 0x08: case 0x09: case 0x0A: case 0x0C: case 0x0F:
+#ifndef M6809_HD
         case 0x01: case 0x02: case 0x05: case 0x0B:
+#endif
+#ifdef M6809_HD
+        rmw_dir:
+#endif
             ea = EA_DIR(); m = M_FN(_rmw)(c, op, RD(ea)); DA(0); WR(ea, m); cyc += 6; break;
+#ifdef M6809_HD
+        case 0x01: case 0x02: case 0x05: case 0x0B: HD_OP(op) goto rmw_dir;
+        case 0x61: case 0x62: case 0x65: case 0x6B: HD_OP(op) goto rmw_idx;
+        case 0x71: case 0x72: case 0x75: case 0x7B: HD_OP(op) goto rmw_ext;
+        case 0x41: case 0x42: case 0x45: case 0x4B: case 0x4E: HD_OP(op) goto rmw_a;
+        case 0x51: case 0x52: case 0x55: case 0x5B: case 0x5E: HD_OP(op) goto rmw_b;
+#endif
         case 0x0D: ea = EA_DIR(); M_FN(_nz8)(c, RD(ea)); DV(2); cyc += 6; break;
         case 0x0E: ea = EA_DIR(); pc = ea; cyc += 3; break;
         case 0x60: case 0x63: case 0x64: case 0x66: case 0x67: case 0x68: case 0x69: case 0x6A: case 0x6C: case 0x6F:
+#ifndef M6809_HD
         case 0x61: case 0x62: case 0x65: case 0x6B:
+#endif
+#ifdef M6809_HD
+        rmw_idx:
+#endif
             ea = EA_IDX(); m = M_FN(_rmw)(c, op, RD(ea)); DA(0); WR(ea, m); cyc += 6; break;
         case 0x6D: ea = EA_IDX(); M_FN(_nz8)(c, RD(ea)); DV(2); cyc += 6; break;
         case 0x6E: ea = EA_IDX(); pc = ea; cyc += 3; break;
         case 0x70: case 0x73: case 0x74: case 0x76: case 0x77: case 0x78: case 0x79: case 0x7A: case 0x7C: case 0x7F:
+#ifndef M6809_HD
         case 0x71: case 0x72: case 0x75: case 0x7B:
+#endif
+#ifdef M6809_HD
+        rmw_ext:
+#endif
             ea = EA_EXT(); m = M_FN(_rmw)(c, op, RD(ea)); DA(0); WR(ea, m); cyc += 7; break;
         case 0x7D: ea = EA_EXT(); M_FN(_nz8)(c, RD(ea)); DV(2); cyc += 7; break;
         case 0x7E: ea = EA_EXT(); pc = ea; cyc += 4; break;
         // ---- $40-$5F: the same on A and B
         case 0x40: case 0x43: case 0x44: case 0x46: case 0x47: case 0x48: case 0x49: case 0x4A: case 0x4C: case 0x4D: case 0x4F:
+#ifndef M6809_HD
         case 0x41: case 0x42: case 0x45: case 0x4B: case 0x4E:
+#endif
+#ifdef M6809_HD
+        rmw_a:
+#endif
             c->a = M_FN(_rmw)(c, op, c->a); if ((op & 15) == 0xD) { DV(1); } else { DA(0); } cyc += 2; break;
         case 0x50: case 0x53: case 0x54: case 0x56: case 0x57: case 0x58: case 0x59: case 0x5A: case 0x5C: case 0x5D: case 0x5F:
+#ifndef M6809_HD
         case 0x51: case 0x52: case 0x55: case 0x5B: case 0x5E:
+#endif
+#ifdef M6809_HD
+        rmw_b:
+#endif
             c->b = M_FN(_rmw)(c, op, c->b); if ((op & 15) == 0xD) { DV(1); } else { DA(0); } cyc += 2; break;
 
         // ---- $10-$1F
@@ -512,6 +573,17 @@ static void M6809_HOT M_FN(_run)(m6809_t *c, int cycles) {
         case 0x1E: {                                                // EXG
             uint8_t pb = IMM8();
             c->pc = pc;
+#ifdef M6809_HD
+            if (M6809_HD) {
+                uint16_t h1 = M_FN(_hdget)(c, pb >> 4), h2 = M_FN(_hdget)(c, pb & 15);
+                M_FN(_hdset)(c, pb >> 4, h2);
+                M_FN(_hdset)(c, pb & 15, h1);
+                pc = c->pc;
+                recheck = true;
+                cyc += HD_NATIVE ? 5 : 8;
+                break;
+            }
+#endif
             uint16_t t1 = M_FN(_getreg)(c, pb >> 4), t2 = M_FN(_getreg)(c, pb & 15);
             M_FN(_setreg)(c, pb >> 4, t2);
             M_FN(_setreg)(c, pb & 15, t1);
@@ -524,6 +596,15 @@ static void M6809_HOT M_FN(_run)(m6809_t *c, int cycles) {
         case 0x1F: {                                                // TFR
             uint8_t pb = IMM8();
             c->pc = pc;
+#ifdef M6809_HD
+            if (M6809_HD) {
+                M_FN(_hdset)(c, pb & 15, M_FN(_hdget)(c, pb >> 4));
+                pc = c->pc;
+                recheck = true;
+                cyc += HD_NATIVE ? 4 : 6;
+                break;
+            }
+#endif
             M_FN(_setreg)(c, pb & 15, M_FN(_getreg)(c, pb >> 4));
             pc = c->pc;
             DV(4);
@@ -550,7 +631,11 @@ static void M6809_HOT M_FN(_run)(m6809_t *c, int cycles) {
             DA(0);
             c->cc = PULLS8();
             if (c->cc & CC_E) {
-                c->a = PULLS8(); c->b = PULLS8(); c->dp = PULLS8();
+                c->a = PULLS8(); c->b = PULLS8();
+#ifdef M6809_HD
+                if (HD_NATIVE) { hd.e = PULLS8(); hd.f = PULLS8(); cyc += 2; }
+#endif
+                c->dp = PULLS8();
                 c->x = PULLS16(); c->y = PULLS16(); c->u = PULLS16();
                 cyc += 9;
             }
@@ -647,7 +732,7 @@ static void M6809_HOT M_FN(_run)(m6809_t *c, int cycles) {
             ST16(0x8F, c->y, 6, 6, 7)
             ALU16(0xCE, c->s = w; M_FN(_nz16)(c, w), 4, 6, 6, 7)
             ST16(0xCF, c->s, 6, 6, 7)
-            default: cyc += 2; break;
+            default: HD_OP(0x100 | op2) cyc += 2; break;
             }
             break;
         }
@@ -664,12 +749,15 @@ static void M6809_HOT M_FN(_run)(m6809_t *c, int cycles) {
                 break;
             ALU16(0x83, (void)M_FN(_sub16)(c, c->u, w); DA(0), 5, 7, 7, 8)
             ALU16(0x8C, (void)M_FN(_sub16)(c, c->s, w); DA(0), 5, 7, 7, 8)
-            default: cyc += 2; break;
+            default: HD_OP(0x200 | op2) cyc += 2; break;
             }
             break;
         }
-        default: cyc += 2; break;
+        default: HD_OP(op) cyc += 2; break;
         }
+#ifdef M6809_HD
+        if (HD_NATIVE && ((op & 0xC0) == 0x40 || op < 0x20 || (op & 0xB0) > 0x80) && cyc > 1) cyc--;     // (Nearly: most of these take one less.)
+#endif
         c->icount -= cyc;
         } while (c->icount > 0 && !recheck);
     }
@@ -717,6 +805,8 @@ static void M6809_HOT M_FN(_run)(m6809_t *c, int cycles) {
 #undef F_N
 #undef F_NXV
 #undef M_FN
+#undef HD_OP
+#undef M6809_HD
 #undef M_CAT
 #undef M_CAT2
 #undef M6809_NAME
