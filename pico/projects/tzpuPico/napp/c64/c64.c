@@ -1,7 +1,7 @@
 // c64.c - the Commodore 64 for the NABU picoZ80 as a native program (.nap): the firmware's own driver, NabuC64.c,
 // built with napp_fw.h as the firmware, and napp_drv.inl. In the menu's plugins/ folder it opens what the menu takes
 // to be a C64 disk, tape or program (manifest.txt: kind=c64; zipped ones are the firmware's). Its ROMs are the user's,
-// found as the firmware finds them.
+// found as the firmware finds them. Started on its own it is the C64 with BASIC, no disk in its drive.
 // Copyright (c) 2026 NABU persona contributors. GNU General Public License v3.0.
 #define NAPP_PLUGIN
 #define NFW_QUEUE                                       // The driver has PIC_OUT: what is seen changes in the blank.
@@ -13,11 +13,15 @@ static const char *c64Plug(t_Z80CPU *cpu, const char *file)
     uint8_t *roms = napp_alloc(0x10000);
     if (roms == NULL)
         return "Not enough memory for";
-    int size = nfwRead(file, NMSX_CART(cpu), NABU_CON_CART_BANKS * MEMORY_PAGE_SIZE);
-    if (size < 0)
-        return "Cannot read it, or over 1M:";
-    if (!NabuC64_IsFile(NMSX_CART(cpu), (uint32_t)size))
-        return "Not a C64 disk, tape or program:";
+    int size = 0;
+    if (file[0] != 0)
+    {
+        size = nfwRead(file, NMSX_CART(cpu), NABU_CON_CART_BANKS * MEMORY_PAGE_SIZE);
+        if (size < 0)
+            return "Cannot read it, or over 1M:";
+        if (!NabuC64_IsFile(NMSX_CART(cpu), (uint32_t)size))
+            return "Not a C64 disk, tape or program:";
+    }
     const char *why = NabuC64_Roms(cpu, roms, file, file, NabuMenu_StartDir());
     if (why != NULL)
         return why;
@@ -50,6 +54,7 @@ static const t_NappSetting c64pSet[] = {
 #define NAPD_REDRAW         picRedraw
 #define NAPD_TITLE          "C64"
 #define NAPD_HINT           ".d64 .t64 .prg"
+#define NAPD_NOFILE                                     // On its own: BASIC.
 #define NAPD_KEEP           0x20000
 #define NAPD_BEFORE         (nfwKeyMode = NFW_KEYS_NOJOY)
 #define NAPD_START(c, f)    c64Plug(c, f)

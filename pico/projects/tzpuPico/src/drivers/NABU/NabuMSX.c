@@ -295,7 +295,12 @@ void __func_in_RAM(NabuMSX_Idle)(t_Z80CPU *cpu)
         return;
     msxPolled = now;
     if (Z80CPU_readPhysicalIO(cpu, NABU_IO_KBD_CTRL) & 0x02)
-        msxKeyByte(Z80CPU_readPhysicalIO(cpu, NABU_IO_KBD_DATA), now);
+    {
+        uint8_t b = Z80CPU_readPhysicalIO(cpu, NABU_IO_KBD_DATA);
+        if (NabuMenu_HoldLook && NabuMenu_Held(b))
+            return;
+        msxKeyByte(b, now);
+    }
     msxRelease(now);
     msxMoonTick(cpu, now);                          // From flash, as the rest of the MoonSound's.
 }

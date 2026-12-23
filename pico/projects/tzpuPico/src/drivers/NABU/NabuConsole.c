@@ -864,7 +864,13 @@ void __func_in_RAM(NabuConsole_Idle)(t_Z80CPU *cpu)
         return;
     conPolled = now;
     if (Z80CPU_readPhysicalIO(cpu, NABU_IO_KBD_CTRL) & 0x02)
-        conKeyByte(cpu, Z80CPU_readPhysicalIO(cpu, NABU_IO_KBD_DATA), now);
+    {
+        uint8_t b = Z80CPU_readPhysicalIO(cpu, NABU_IO_KBD_DATA);
+        if (NabuMenu_HoldLook && NabuMenu_Held(b))
+            conExitAsk = conOn == NCON_NATIVE;
+        else
+            conKeyByte(cpu, b, now);
+    }
     if (conRepKey != 0)
         conRepeat(now);
     if (now >= conHeldUntil[0])

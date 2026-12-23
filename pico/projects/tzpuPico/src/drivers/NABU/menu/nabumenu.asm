@@ -149,6 +149,7 @@ idle    DW 0            ; seconds without a key
 svsec   DW 0            ; the screensaver starts after so many, 0 = none
 svmin   DB 0            ; its minutes, as the Settings show them
 inbr    DB 0            ; 1: in the browser
+tvk     DB 0            ; TV/NABU was pressed before the menu: 1, 2 = and C_NAP was told
 varend:
 
         ORG 0000h
@@ -168,19 +169,59 @@ start:  di
         call kbdinit
         call getcfg
         call vdpinit
-napgo:  ld a,C_NAP              ; menu.nap, or what it asked for: booted (after a job from before the reset)
+        jp napgo
+        DS 66h-$
+nmi:    jp start                ; a program done goes back to the menu by an NMI (mame/picoz80fw.c)
+
+; menu.nap, or what it asked for, the next screensaver of All, or the last choice (autoboot: instant): booted (after a job
+; from before the reset). TV/NABU meanwhile: asked for again, the menu this time.
+napgo:  ld a,(tvk)
+        ld l,a
+        ld h,0
+        call arg
+        ld a,C_NAP
         out (P_CMD),a
-        call waitjob
-        jp z,go
-        in a,(P_DATA)           ; 3: the card not ready, ask again (the firmware waits, up to 5 s)
+        ld b,28                 ; at most about 50 s
+nap1:   call tvkey
+        in a,(P_CMD)
+        cp ST_BUSY
+        jr nz,nap2
+        dec hl
+        ld a,h
+        or l
+        jr nz,nap1
+        djnz nap1
+        jr nap3
+nap2:   or a
+        jr nz,nap3
+        ld a,(tvk)
+        dec a
+        jp nz,go
+        ld a,2
+        ld (tvk),a
+        jr napgo
+nap3:   in a,(P_DATA)           ; 3: the card not ready, ask again (the firmware waits, up to 5 s)
         cp 3
         jr z,napgo
         ld a,ST_BUSY
         ld (sdst),a
         call mainscr
         jp mainloop
-        DS 66h-$
-nmi:    jp start                ; a program done goes back to the menu by an NMI (mame/picoz80fw.c)
+
+; TV/NABU pressed (EAh) or let go (FAh: it was held)? The other keys are gone.
+tvkey:  in a,(P_KBDC)
+        and 2
+        ret z
+        in a,(P_KBDD)
+        or 10h
+        cp 0FAh
+        ret nz
+        ld a,(tvk)
+        or a
+        ret nz
+        inc a
+        ld (tvk),a
+        ret
 
 ; ---------------------------------------------------------------------------
 ; Main menu
@@ -478,11 +519,16 @@ sdp2:   call info
         or a
         jr z,sdp4
         pop hl                  ; not back to the main menu's loop
+        cp 2                    ; the Settings, where a screensaver was tested
+        ld a,2
+        jp z,st_at
         jp browse
 sdp4:   ld a,(last)
         or a
         jr z,sdp3
         ld a,(tmout)
+        cp 1                    ; instant: it was stopped, or a program came back
+        jr z,sdp3
         ld (cdown),a
 sdp3:   call drawitems
         call drawsd
@@ -577,12 +623,12 @@ drawcd: ld a,(sdst)
 ; ---------------------------------------------------------------------------
 ; Settings
 ; ---------------------------------------------------------------------------
-; 1: the columns, 2: the autoboot's seconds, 3: the screensaver, 4: its minutes, 5: test it, 6: back.
-; Up and down choose; left, right, GO and the number change. (The MSX's FM sound and the MSX2's speeds are in the
+; 1: the columns, 2: the autoboot's seconds, 3: the screensaver, 4: its minutes, 5: back.
+; Up and down choose; left, right, GO and the number change; GO on the screensaver tests it. (The MSX's FM sound and the MSX2's speeds are in the
 ; MSX's own menu now: TV/NABU while it runs.)
 settings:
         xor a
-        ld (ssel),a
+st_at:  ld (ssel),a
 st_full:
         call setscr             ; the whole screen: at first and after a change of width
         jr st_loop
@@ -602,12 +648,12 @@ st_loop:
         cp K_LEFT
         jr z,st_less
         cp K_OK
-        jr z,st_more
+        jr z,st_ok
         cp K_RIGHT
         jr z,st_more
         sub '1'
         jr c,st_loop
-        cp 6
+        cp 5
         jr nc,st_loop
         ld (ssel),a
         jr st_more
@@ -620,35 +666,44 @@ st_up:  ld a,(ssel)
         dec a
         jr st_s
 st_dn:  ld a,(ssel)
-        cp 5
+        cp 4
         jr nc,st_loop
         inc a
 st_s:   ld (ssel),a
         jr st_draw
+st_ok:  ld a,(ssel)             ; GO on the screensaver tests it; on the others it is as right
+        cp 2
+        jr nz,st_more
+        ld hl,(svsec)
+        ld a,h
+        or l
+        jr z,st_loop            ; (off)
+        ld a,(sdst)             ; the screensaver now, if the card is read
+        or a
+        jp nz,st_loop
+        ld a,2                  ; and back here after it
+        ld (inbr),a
+        jp svgo
 st_less:
         ld a,(ssel)
         ld l,0FFh
         cp 4
-        jr z,st_loop            ; Test and Back: only forward
-        cp 5
-        jr z,st_loop
+        jp z,st_loop            ; Back: only forward
         or a
         jr z,st_tog
         dec a
         jr nz,st_l1
         call tm_dn
-        jr st_draw
+        jp st_draw
 st_l1:  dec a
         jr z,sv_step
         call sw_dn
-        jr st_draw
+        jp st_draw
 st_more:
         ld a,(ssel)
         ld l,1
-        cp 5
-        jr z,st_back
         cp 4
-        jr z,svtest
+        jr z,st_back
         or a
         jr z,st_tog
         dec a
@@ -659,10 +714,6 @@ st_m1:  dec a
         jr z,sv_step
         call sw_up
         jp st_draw
-svtest: ld a,(sdst)             ; the screensaver now, if the card is read
-        or a
-        jp nz,st_loop
-        jp svgo
 sv_step:                        ; L = 1 the next screensaver, FFh the one before
         ld h,2
         call arg
@@ -718,7 +769,7 @@ td1:    ld a,(hl)
         dec hl
         djnz td1
         ret
-tmtab:  DB 0,3,5,10,15,20,30,60
+tmtab:  DB 0,1,3,5,10,15,20,30,60
 tmtabe:
 
 ; The screensaver's minutes: the next of swtab or the one before, not past the ends.
@@ -779,10 +830,6 @@ setitm: ld hl,t_blank           ; no "needs an F18A" any more
         call dec8
         call sdone
         ld hl,t_back
-        ld bc,15*256+5
-        call sitem1
-        call sdone
-        ld hl,t_test
         ld bc,13*256+4
         call sitem1
         call sdone
@@ -828,14 +875,46 @@ ss2:    call puts1
         or a
         ld hl,t_off
         jr z,ss1
+        dec a
+        jr z,ss5
+        inc a
         call dec8
         ld hl,t_sec
 ss1:    call puts1
+        call sdone
+        ld a,(cols)
+        cp 80
+        ret z
+        ld b,8                  ; 40 columns: the row that "Instant" needs too, empty
+        call srow
+        jr sdone
+ss5:    ld hl,t_inst
+        call puts1
+        ld a,(cols)
+        cp 80
+        jr z,ss6
+        call sdpad
+        call sdcol
+        ld b,8
+        call srow
+        ld hl,t_ind
+        call puts1
+ss6:    ld hl,t_skip
+        call puts1
 sdone:  call sdpad              ; the rest of the row, then its colours
         call sdcol
         xor a
         ld (attr),a
         ret
+
+; To row B of the Settings, a second one of an item.
+srow:   ld a,b
+        ld (rowno),a
+        xor a
+        ld (pcnt),a
+        ld c,2
+        call at
+        jp vaddr
 
 ; Spaces to the end of the bar, whatever was there (a longer text, inverted).
 sdpad:  ld a,(pcnt)
@@ -2248,11 +2327,12 @@ t_sav:    DB " Screensaver: ",0
 t_ind:    DB "  ",0
 t_wait:   DB " Wait: ",0
 t_min:    DB " min",0
-t_test:   DB " Test screensaver",0
 t_30s:    DB "30 s",0
 t_back:   DB " Back",0
 t_off:    DB "off",0
 t_sec:    DB " s",0
+t_inst:   DB "Instant ",0
+t_skip:   DB "(TV/NABU during boot to skip)",0
 t_need:   DB "80 columns needs an F18A or PICO9918",0
 t_reading: DB "Reading SD card...",0
 t_nosd:   DB "SD card not ready",0

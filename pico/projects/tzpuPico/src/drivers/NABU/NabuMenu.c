@@ -54,6 +54,9 @@
 //
 //                  Interface parameter "file": start directory (default "nabu"). menu.cfg in it holds
 //                    timeout=<seconds>   autoboot delay, 0 = never
+//                    timeout=instant     the last choice at once after power on or a reset, the menu not shown;
+//                                        TV/NABU pressed meanwhile, or no menu.cfg, and the menu is there; held
+//                                        since before that, it is there when it is let go
 //                    boot=hcca | rom | <file>  last choice
 //                    at=/<folder>/<entry>                where the browser was then
 //                    columns=40 | 80     of the screen, 80 on an F18A or a PICO9918 (Settings)
@@ -63,7 +66,7 @@
 //                    msxspeed=1-4 | max  the MSX2's Z80: times an MSX's, or as fast as it goes (1 if not there)
 //                    msxvdp=1|2|4|8|instant  its VDP's commands (1 if not there); [turbo] in a file's name: max, instant
 //                    msxpicture=picoz80  an MSX2's picture by the picoZ80, not by a PICO9918 that is a V9938
-//                  timeout is in the Settings too: off, 3, 5, 10, 15, 20, 30 or 60.
+//                  timeout is in the Settings too: off, instant, 3, 5, 10, 15, 20, 30 or 60.
 //                  and is rewritten when the choice, the place or a setting changes. After a reset the browser is
 //                  where it was, after power on where it was when something was last booted. If a file was booted
 //                  from it, or the screensaver started in it, the menu goes back into it after the reset.
@@ -121,6 +124,7 @@
 #include "hardware/regs/addressmap.h"
 #include "hardware/regs/sysinfo.h"
 #include "hardware/clocks.h"
+#include "hardware/xip_cache.h"
 #include "flash_ram.h"
 #endif
 
@@ -574,7 +578,7 @@ static void menuReadCfg(void)
         if (strncasecmp(line, "timeout=", 8) == 0)
         {
             int t = atoi(line + 8);
-            menu->timeout = t < 0 ? 0 : t > 99 ? 99 : t;
+            menu->timeout = strcasecmp(line + 8, "instant") == 0 ? NMENU_INSTANT : t < 0 ? 0 : t == NMENU_INSTANT ? 2 : t > 99 ? 99 : t;
         }
         else if (strncasecmp(line, "columns=", 8) == 0)
         {
@@ -633,7 +637,7 @@ static void menuWriteCfg(void)
     if (!menu->cfgRead)
         return;
     menuJoin(jobName, menu->startDir, "menu.cfg");
-    int n = snprintf(jobBuf, sizeof(jobBuf), "timeout=%u\r\n", menu->timeout);
+    int n = menu->timeout == NMENU_INSTANT ? snprintf(jobBuf, sizeof(jobBuf), "timeout=instant\r\n") : snprintf(jobBuf, sizeof(jobBuf), "timeout=%u\r\n", menu->timeout);
     if (menu->lastType != NMENU_BOOT_NONE)
         n += snprintf(jobBuf + n, sizeof(jobBuf) - n, "boot=%s\r\n",
                       menu->lastType == NMENU_BOOT_HCCA ? "hcca" : menuIsPhys(menu->lastType) ? menuPhysCfg[menu->lastType - NMENU_BOOT_FLOPPY] :
@@ -1594,6 +1598,59 @@ static bool menuNapChoice(const char *want)
     return false;
 }
 
+// Nothing got ready after all.
+static void menuNotBooted(void)
+{
+    menu->fastLen = menu->romLen = menu->msxLen = menu->conLen = 0;
+    menu->disk    = 0;
+}
+
+// Before any menu is seen: the next screensaver of All, or with timeout=instant the last choice, after power on or a
+// reset. False: the menu.
+static bool menuAtOnce(void)
+{
+    uint32_t size;
+    bool     isDir, next = menu->saverAuto, due = menu->autoDue;
+
+    menu->saverAuto = menu->autoDue = false;
+    if (menu->napStop)
+        return false;
+    if (next && menu->saver[0] != '\0')
+    {
+        static char folder[NMENU_PATH_LEN];
+        menuJoin(folder, menu->startDir, NMENU_SAVER_DIR);
+        snprintf(menu->choicePath, sizeof(menu->choicePath), "%s/%s", folder, menu->saver);
+        menu->choice = NMENU_BOOT_FILE;                 // (resume as it was: back into the browser after the last)
+        if (menuSaverBoot())
+            return true;
+        menuNotBooted();
+        return false;
+    }
+    if (!due || menu->timeout != NMENU_INSTANT)
+        return false;
+    menuJoin(jobName, menu->startDir, "menu.cfg");
+    if (!ESP_fileSize(jobName, &size, &isDir) || isDir) // Deleted since it was read: as if there had never been one.
+    {
+        debugf("NabuMenu: no menu.cfg any more, the menu\r\n");
+        menu->timeout  = NMENU_DEF_TIMEOUT;
+        menu->lastType = NMENU_BOOT_NONE;
+        return false;
+    }
+    if (menu->lastType == NMENU_BOOT_NONE ||
+        (menuIsPhys(menu->lastType) && (menu->phys & (1 << (menu->lastType - NMENU_BOOT_FLOPPY))) == 0))
+        return false;
+    menu->choice = menu->lastType;
+    strcpy(menu->choicePath, menu->lastType == NMENU_BOOT_FILE ? menu->lastPath : "");
+    if (menu->choice == NMENU_BOOT_FILE && !menuCheckFile())
+    {
+        menuNotBooted();
+        return false;
+    }
+    debugf("NabuMenu: instant autoboot\r\n");
+    menu->autoWait = menu->autoGo = true;
+    return true;
+}
+
 // NMENU_CMD_NAP's job: what menu.nap asked for, else menu.nap itself.
 static bool menuNapJob(void)
 {
@@ -1617,6 +1674,14 @@ static bool menuNapJob(void)
     if (!menu->cfgRead)
         menuReadCfg();
     NabuNative_Scan(menu->startDir);                    // Which plugins open what.
+    if (menuAtOnce())
+        return true;
+    if (menu->napOff || menu->napSkip)                  // (menuNapStart: only for that)
+    {
+        menu->napSkip = false;
+        menu->err     = "";
+        return false;
+    }
     if (napPath[0] != '\0')
     {
         strcpy(nap, napPath);
@@ -1747,7 +1812,7 @@ static void menuJob(void *ctx)
 
         case NMENU_CMD_NAP:
             menu->napRetry = false;
-            ok = menuNetWanted() ? menuNetJob() : menuNapJob();
+            ok = menuNetWanted() && !menu->saverAuto ? menuNetJob() : menuNapJob();
             break;
 
         case NMENU_CMD_NET:
@@ -1803,7 +1868,10 @@ static void menuNapStart(void)
     if (menu->napT0 == 0)
         menu->napT0 = (uint32_t)(time_us_64() / 1000) | 1;
     menu->streamLen = menu->streamPos = 0;
-    if ((menu->napOff || menu->napSkip) && !menuNetWanted())
+    menu->autoWait = menu->autoGo = false;
+    if (menu->napStop)
+        menu->saverTimed = menu->saverAuto = menu->autoDue = false;
+    if ((menu->napOff || menu->napSkip) && !menuNetWanted() && !menu->saverAuto && !menu->autoDue)
     {
         menu->napSkip = false;
         menuFail("");
@@ -2078,6 +2146,55 @@ static void menuBootRom(t_Z80CPU *cpu, uint8_t device)
     NabuPC_SetRom(cpu, NABU_MENU_IPL_BANK, NABU_BOOT_ROM_SIZE);
 }
 
+volatile bool   NabuMenu_HoldLook;
+static uint32_t menuHoldT0;
+static bool     menuKeyOn;                              // menuKeyIO is there.
+
+bool NabuMenu_Held(uint8_t b)
+{
+    if ((b | 0x10) != 0xFA && (uint32_t)(time_us_64() / 1000) - menuHoldT0 < NMENU_HOLD_MS)
+        return false;
+    NabuMenu_HoldLook = false;
+    if (b != 0xFA || (uint32_t)(time_us_64() / 1000) - menuHoldT0 >= NMENU_HOLD_MS)
+        return false;
+    debugf("NabuMenu: TV/NABU was held\r\n");
+    if (NabuConsole_On() != NCON_NATIVE)                // (that one ends itself: conExitAsk)
+        NabuMenu_Return(menuCpu);
+    return true;
+}
+
+// The keyboard's data port of a Z80 program.
+static uint8_t menuKeyIO(t_Z80CPU *cpu, bool read, uint16_t addr, uint8_t data)
+{
+    if (!read)
+    {
+        Z80CPU_writePhysicalIO(cpu, addr, data);
+        return data;
+    }
+    data = Z80CPU_readPhysicalIO(cpu, addr);
+#ifdef NABU_HOST
+    if (menu->active)                                   // For the tests: what came before the board ran is lost.
+        return (data | 0x10) == 0xFA ? 0x94 : data;
+#endif
+    if (NabuMenu_HoldLook)
+        (void)NabuMenu_Held(data);
+    return data;
+}
+
+static void menuKeyPort(t_Z80CPU *cpu, bool on)
+{
+    menuKeyOn = on;
+    for (int idx = NABU_IO_KBD_DATA; idx < IO_PAGE_SIZE; idx += 256)
+    {
+        if (on && cpu->_z80PSRAM->ioPtr[idx] == NULL)
+            cpu->_z80PSRAM->ioPtr[idx] = (t_MemoryFunc)menuKeyIO;
+        else if (!on && cpu->_z80PSRAM->ioPtr[idx] == (t_MemoryFunc)menuKeyIO)
+            cpu->_z80PSRAM->ioPtr[idx] = NULL;
+    }
+    __dsb();
+    xip_cache_clean_all();                              // As in NabuPC_Init.
+}
+
 static void menuCommand(t_Z80CPU *cpu, uint8_t cmd)
 {
     uint16_t idx = menu->arg[0] | (menu->arg[1] << 8);
@@ -2103,6 +2220,8 @@ static void menuCommand(t_Z80CPU *cpu, uint8_t cmd)
     // Whatever a job is doing: the menu asks before it reads the card.
     if (cmd == NMENU_CMD_CFG)
     {
+        if (menu->startMs == 0)
+            menu->startMs = (uint32_t)(time_us_64() / 1000) | 1;
         if (menu->wide < 0)
         {
             menu->vdp  = NabuF18A_Identify(cpu, menu->vdpVer);
@@ -2172,9 +2291,18 @@ static void menuCommand(t_Z80CPU *cpu, uint8_t cmd)
         if (menu->choice == NMENU_BOOT_NONE)
             return;                                     // The menu starts over.
         menu->active = false;
+        if (menu->autoGo)                               // (before a console or an MSX, which keep the ports as they are)
+        {
+            menu->autoGo = false;
+            menuKeyPort(cpu, true);
+            menuHoldT0        = (uint32_t)(time_us_64() / 1000);
+            NabuMenu_HoldLook = true;
+        }
         bool file = menu->choice == NMENU_BOOT_FILE;    // The MSX and the consoles have their own timing.
         NabuPC_RealSpeed(!menu->nabuMax && !(file && (menu->turbo || menu->msxLen > 0 || menu->conLen > 0)));
         NabuMenu_SaverOn = menu->choice == NMENU_BOOT_FILE && menuIsSaver(menu->choicePath);
+        if (menu->vdp != NF18_NONE)                     // A Z80 program's colours too: it can be ended before it puts
+            f18Restore = true;                          // them back (All's time, RESET).
         if (menu->saverTimed)                           // All: this one's time from now.
         {
             menu->saverTimed = false;
@@ -2236,7 +2364,10 @@ static void menuCommand(t_Z80CPU *cpu, uint8_t cmd)
     if (menu->busy)
     {
         if (cmd == NMENU_CMD_NAP)                       // After the job (one from before the reset).
+        {
             menu->napWanted = true;
+            menu->napStop   = idx != 0;
+        }
         return;
     }
 
@@ -2425,7 +2556,7 @@ static void menuCommand(t_Z80CPU *cpu, uint8_t cmd)
                 }
                 snprintf(menu->choicePath, sizeof(menu->choicePath), "%s/%s", folder, menu->saver);
                 menu->choice = NMENU_BOOT_FILE;
-                menu->resume = (idx & 0xFF) == 1;           // Started in the browser.
+                menu->resume = (idx & 0xFF) <= 2 ? (uint8_t)(idx & 0xFF) : 0;   // Started in the browser, the Settings.
                 debugf("NabuMenu: screensaver %s\r\n", menu->choicePath);
             }
             menu->saverOp  = (uint8_t)(idx >> 8) == 3 ? 3 : 2;
@@ -2438,6 +2569,7 @@ static void menuCommand(t_Z80CPU *cpu, uint8_t cmd)
             break;
 
         case NMENU_CMD_NAP:
+            menu->napStop = idx != 0;
             menuNapStart();
             break;
 
@@ -2447,6 +2579,14 @@ static void menuCommand(t_Z80CPU *cpu, uint8_t cmd)
             menuStartJob(cmd);
             break;
     }
+}
+
+// The instant autoboot is ready but TV/NABU still has time to stop it.
+static bool menuAutoWaits(void)
+{
+    if (menu->autoWait && (uint32_t)(time_us_64() / 1000) - menu->startMs >= NMENU_INSTANT_MS)
+        menu->autoWait = false;
+    return menu->autoWait;
 }
 
 static uint8_t __func_in_RAM(NabuMenu_IO)(t_Z80CPU *cpu, bool read, uint16_t addr, uint8_t data)
@@ -2469,7 +2609,7 @@ static uint8_t __func_in_RAM(NabuMenu_IO)(t_Z80CPU *cpu, bool read, uint16_t add
         {
             NabuHCCA_PollCB(cpu);                       // A load left over from before a reset.
             menuCheckJob();
-            result = menu->busy ? NMENU_ST_BUSY : menu->failed ? NMENU_ST_ERR : NMENU_ST_OK;
+            result = menu->busy || menuAutoWaits() ? NMENU_ST_BUSY : menu->failed ? NMENU_ST_ERR : NMENU_ST_OK;
         }
         else
         {
@@ -2515,6 +2655,14 @@ uint8_t NabuMenu_Reset(t_Z80CPU *cpu)
     NabuDisk_Stop(cpu);
     NabuNative_SdReset();
     menu->active    = true;
+    menu->autoGo    = false;
+    if (menuKeyOn)
+        menuKeyPort(cpu, false);
+    NabuMenu_HoldLook = false;
+#ifdef NABU_HOST
+    if (getenv("KBD_LATE") != NULL)
+        menuKeyPort(cpu, true);
+#endif
     NabuPC_RealSpeed(false);
     menu->saverUntil = 0;                               // A key ended it, or its time did (saverAuto).
     NabuMenu_SaverOn = false;
@@ -2526,6 +2674,11 @@ uint8_t NabuMenu_Reset(t_Z80CPU *cpu)
     menu->failed    = false;
     menu->napT0     = 0;
     menu->napWanted = false;
+    menu->napStop   = false;
+    menu->autoWait  = false;
+    menu->startMs   = 0;
+    menu->autoDue   = !menu->back;
+    menu->back      = false;
     menu->streamLen = menu->streamPos = 0;
     NabuPC_SetRom(cpu, NABU_MENU_BANK, NABU_MENU_ROM_SIZE);
     return 0;
@@ -2539,6 +2692,7 @@ void NabuMenu_Return(t_Z80CPU *cpu)
 {
     if (menu == NULL)
         return;
+    menu->back = true;
     // No /RESET pulse after what the firmware itself ran, and a screensaver: it clears the control register, and the video
     // relay clicks off and on. The menu ROM sets up every chip on the board. After other Z80 programs, and those
     // that used the option cards (only a /RESET stops those), there is one.

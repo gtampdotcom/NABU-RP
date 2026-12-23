@@ -77,6 +77,9 @@
 #define NMENU_DIR_LEN           (NMENU_PATH_LEN - 16)   // Leaves room for "/xxxxxx.nabu" of other segments.
 #define NMENU_DIRBUF_SIZE       8193    // One listing page and its terminator.
 #define NMENU_FIND_US           1200000 // A key after that starts another name.
+#define NMENU_INSTANT           1       // As the timeout: the last choice at once, no menu (menu.cfg: timeout=instant),
+#define NMENU_HOLD_MS           30000   // How long after it TV/NABU let go still is for the menu.
+#define NMENU_INSTANT_MS        700     // but not sooner than this after the start: time for TV/NABU to stop it.
 #define NMENU_DEF_TIMEOUT       10      // Autoboot seconds when menu.cfg does not say.
 #define NMENU_SAVER_DIR         "screensavers"  // In the start directory: what the screensaver can be.
 #define NMENU_SAVER_RANDOM      "*random"       // saver=: one of them at random each time,
@@ -152,7 +155,7 @@ typedef struct
     bool            saverTimed;                 // The one being booted is ended by time (NMENU_SAVER_ALL),
     volatile bool   saverAuto;                  // and was: the menu starts the next at once (NMENU_CMD_SAVER [0,0]).
     volatile uint32_t saverUntil;               // When the one running ends (ms, time_us_64() / 1000), 0 = not.
-    bool            resume;                     // NMENU_CMD_RESUME's answer.
+    uint8_t         resume;                     // NMENU_CMD_RESUME's answer: 1 the browser, 2 the Settings' screensaver.
     bool            zipPlugin;                  // The game in the zip is its plugin's (NabuNative_SetFile).
     bool            napRunning;                 // menu.nap is running as the menu (NMENU_CMD_NAP),
     bool            napOff;                     // it ended by itself (or could not start): this menu until power off,
@@ -161,6 +164,12 @@ typedef struct
     bool            napWanted;                  // NMENU_CMD_NAP came with a job running: after it.
     bool            netResume;                  // Back to Network files: what it booted has ended, or the NABU was reset,
     bool            netRunning;                 // it is being started: napErr is its bootErr.
+    bool            autoDue;                    // Started by power or reset, not by a program's end: NMENU_INSTANT may boot,
+    bool            back;                       // (NabuMenu_Return: the next start is a program's end)
+    bool            autoGo;                     // what is started is that (NabuMenu_HoldLook),
+    bool            autoWait;                   // it is ready and waits for its time,
+    uint32_t        startMs;                    // since the menu's first command (ms), 0 = none yet.
+    bool            napStop;                    // NMENU_CMD_NAP's argument: TV/NABU was pressed.
     uint32_t        napT0;                      // The first NMENU_CMD_NAP since the reset (ms), 0 = none.
     const char      *err;
 } t_NabuMenu;
@@ -186,6 +195,10 @@ uint8_t NabuMenu_Reset(t_Z80CPU *cpu);
 uint8_t NabuMenu_PollCB(t_Z80CPU *cpu);
 uint8_t NabuMenu_TaskProcessor(t_Z80CPU *cpu, enum Z80CPU_TASK_NAME task, char *param);
 void    NabuMenu_Return(t_Z80CPU *cpu);         // A program is done (a screensaver): back to the menu.
+// After an instant autoboot: TV/NABU held since before the picoZ80 ran. The keyboard says so only when it is let go: that
+// with no press before it is the menu (NabuMenu_Held, each byte of the keyboard's while NabuMenu_HoldLook; true: it was).
+extern volatile bool NabuMenu_HoldLook;
+bool NabuMenu_Held(uint8_t b);
 extern bool NabuMenu_SaverOn;                  // A screensaver runs: NABU_CTRL_VIDEO stays on, whatever it writes.
 bool    NabuMenu_SaverDue(void);                // A screensaver of "All" has had its time: go back to the menu.
 // The menu program (menu.nap) and any native program: boot path next (t_NappApi.boot's), what would open a file

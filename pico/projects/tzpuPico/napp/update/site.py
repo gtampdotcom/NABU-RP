@@ -148,6 +148,7 @@ SAVERS = {
     'mystify': ('Mystify', 'Two shapes that bounce about, with trails.'),
     'toasters': ('Winged Toasters', 'Toasters with wings, and their toast, flying by.'),
     'fishtank': ('Fish Tank', 'Six kinds of fish, weeds, bubbles and a castle.'),
+    'ball': ('Checkered Ball', 'A red and white ball that spins and bounces in a room.'),
 }
 scards, nsav = '', 0
 if os.path.isdir(ssrc):
