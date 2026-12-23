@@ -2685,7 +2685,11 @@ static bool picGrpFits(int32_t n, int32_t a)
             continue;
         }
         uint32_t b = picGrpBytes(g);
+#ifdef PIC_SCHED_WAIT
         t += b + b / 8 + 8;                                     // The board's 1 us a byte, and some to spare.
+#else
+        t += b + b * 3 / 4 + 16;                                // Between the lines of a machine (seen: 24 lines late with b / 8).
+#endif
         picGrpDone[g >> 5] |= 1u << (g & 31);
         if (t > (int64_t)picGrpBy(g) * 64)
             return false;
@@ -2795,8 +2799,11 @@ static int32_t picLineNow(t_Z80CPU *cpu)
     }
     if (y >= PIC_LINES)                                         // Between frames: the time, but not before the last line.
     {
-        int32_t at = guess - ((guess % PIC_TV_LINES) + PIC_TV_LINES) % PIC_TV_LINES;
-        return guess < at + PIC_LINES ? at + PIC_LINES : guess;
+        int32_t in = ((guess % PIC_TV_LINES) + PIC_TV_LINES) % PIC_TV_LINES, at = guess - in;
+        if (in < PIC_LINES / 2)                                 // The time is ahead (picTrackStart in this gap: its last line, when
+            return at - 1;                                      // it may be the first): the gap before that frame, not the one after
+        return in < PIC_LINES ? at + PIC_LINES : guess;         // it. Taken for that, the next frame's pieces went out a frame early,
+                                                                // the top rows first: new tiles in the old picture (Bounty Bob).
     }
     int32_t k = guess - y;                                      // The frame whose line y is nearest the time.
     k = (k >= 0 ? k + PIC_TV_LINES / 2 : k - PIC_TV_LINES / 2) / PIC_TV_LINES;
