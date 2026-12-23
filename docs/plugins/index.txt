@@ -1,6 +1,7 @@
 a26.nap	92964	2	880BD1D5	0.6	Atari 2600
 agi.nap	85748	2	03301896	0.6	AGI
 apple2e.nap	39088	3	620867F4	0.5	Apple IIe
+atari8.nap	96852	3	AFDB1602	0.1	Atari 800XL
 awe.nap	75296	2	89AE89BD	0.7	Another World
 c64.nap	106180	3	A73A9C3D	0.8	C64
 doom.nap	440508	3	41008C37	0.6	Doom

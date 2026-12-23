@@ -58,6 +58,7 @@ What several plugins share is in `napp/` itself (`napp.h` and `napp_*`) and in `
 | [`a26`](pico/projects/tzpuPico/napp/a26) | Atari 2600 | `NabuA26.c` |
 | [`agi`](pico/projects/tzpuPico/napp/agi) | Sierra AGI games | `NabuAgi.c`, `NabuAgi.inl` |
 | [`apple2e`](pico/projects/tzpuPico/napp/apple2e) | Apple IIe | `apple2e.c` |
+| [`atari8`](pico/projects/tzpuPico/napp/atari8) | Atari 800XL | `NabuA8.c` |
 | [`awe`](pico/projects/tzpuPico/napp/awe) | Another World | `NabuAwe.c` |
 | [`c64`](pico/projects/tzpuPico/napp/c64) | Commodore 64 | `NabuC64.c` |
 | [`doom`](pico/projects/tzpuPico/napp/doom) | Doom | `NabuDoom.c`, `doom/` |
