@@ -1,7 +1,6 @@
 name: TI-99/4A
 type: Computers
 short: TI-99/4A cartridges and TI BASIC, with speech.
-needs: Any NABU
 roms: 994arom.bin and 994agrom.bin in nabu/plugins/ti99/; spchrom.bin for the speech
 opens: .ctg anywhere; .zip .bin .c .d .g in a folder named ti-99
 more: Uses the NABU's own video chip, as the TI had the same one. Cartridges only: no disks or cassettes.

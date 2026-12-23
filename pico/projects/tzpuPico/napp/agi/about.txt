@@ -1,7 +1,6 @@
 name: Sierra AGI
 type: Games
 short: Sierra's early adventures, such as King's Quest and Space Quest.
-needs: Any NABU; the picture is better with an F18A or a PICO9918
 roms: None: your own copy of a game
 opens: A .zip with the game's files, or LOGDIR in the game's folder
 more: An interpreter for version 2 and 3 games. Type what you want to do, walk with the arrows or the joystick, and save up to ten games to the SD card.

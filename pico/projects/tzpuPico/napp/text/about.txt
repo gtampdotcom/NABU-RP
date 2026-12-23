@@ -1,10 +1,9 @@
 name: Text viewer
 type: Tools
 short: Reads text files.
-needs: Any NABU; 80 columns need an F18A or a PICO9918
 roms: None
 opens: .txt .md .doc .nfo .diz .asc .me .1st .log
-more: Scrolls by a line or a screen, with the keyboard or a joystick.
+more: Scrolls by a line or a screen, with the keyboard or a joystick. 80 columns are for an F18A or a PICO9918.
 icon:
 ............
 ..#######...

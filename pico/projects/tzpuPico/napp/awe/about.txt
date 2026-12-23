@@ -1,7 +1,6 @@
 name: Another World
 type: Games
 short: Another World, also called Out of This World.
-needs: Any NABU; the picture is better with an F18A or a PICO9918
 roms: None: your own copy of the game
 opens: BANK01 or MEMLIST.BIN in the game's folder
 more: Plays the Amiga, Atari ST and PC releases, with the sound effects as samples. The arrows or the joystick move, and the button is the action. The button, the space bar, GO or ESC skips the introduction.

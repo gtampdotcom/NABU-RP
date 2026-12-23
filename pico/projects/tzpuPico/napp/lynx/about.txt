@@ -1,7 +1,6 @@
 name: Atari Lynx
 type: Consoles
 short: Atari Lynx cartridges, with the Handy emulator.
-needs: Any NABU; the picture is better with an F18A or a PICO9918
 roms: lynxboot.img in nabu/plugins/lynx/
 opens: .lnx .lyx anywhere; .o and .zip too in a folder named lynx
 more: The Lynx is Handy by K. Wilkins (zlib), as the Parrot Cart's Lynx plugin has it in C. Games that are played with the Lynx on its side are turned, and its menu turns any of them. Option 1, Option 2 and Pause are keys and are in its menu too.

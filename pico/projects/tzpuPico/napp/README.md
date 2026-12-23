@@ -40,7 +40,7 @@ viewer of these (`text.nap` in `plugins/` comes first); the others run from `plu
 `.nap` a file needs.
 
 For the website (`update/site.py`) a plugin's folder can also have an `about.txt`, lines of `name:`, `type:` (Consoles, Computers,
-Arcade, Games or Tools), `short:`, `needs:`, `roms:`, `opens:`, `more:`, then `icon:` and 12 lines of 12 dots (`#` and `.`), and a
+Arcade, Games or Tools), `short:`, `roms:`, `opens:`, `more:`, then `icon:` and 12 lines of 12 dots (`#` and `.`), and a
 `screen.png` of 480 x 400.
 
 ## Plugins: opening files from the menu

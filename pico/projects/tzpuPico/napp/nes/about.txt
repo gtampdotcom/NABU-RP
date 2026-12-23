@@ -1,7 +1,6 @@
 name: NES
 type: Consoles
 short: Nintendo Entertainment System cartridges.
-needs: Any NABU; the picture is better with an F18A or a PICO9918
 roms: None
 opens: .nes, also zipped
 more: Both joysticks are the controllers. Saves are kept on the SD card.

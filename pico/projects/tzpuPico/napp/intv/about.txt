@@ -1,7 +1,6 @@
 name: Intellivision
 type: Consoles
 short: Intellivision cartridges, with the Intellivoice's speech.
-needs: Any NABU; the picture is better with an F18A or a PICO9918
 roms: exec.bin and grom.bin in nabu/plugins/intv/; ivoice.bin for the speech
 opens: .int .itv anywhere; .bin .rom .zip in a folder named intellivision, intv or inty
 more: Joystick 1 is the left controller's disc, the number keys are its keypad. Which side button the joystick's button is can be chosen in the menu.

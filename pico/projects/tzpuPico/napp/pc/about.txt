@@ -1,10 +1,9 @@
 name: PC
 type: Computers
 short: An IBM compatible PC that starts DOS from a disk image.
-needs: Any NABU; 40 columns of its 80, and fewer colours, on a TMS9918A
 roms: None: the BIOS is its own. Your own DOS disk
 opens: .ima .vfd anywhere; .img in a folder named pc or dos
-more: An XT, or a 386 from its menu (real mode only, no DOS extenders), with CGA or VGA, AdLib and Sound Blaster. A folder named share next to the disk image is a drive in DOS.
+more: An XT, or a 386 from its menu (real mode only, no DOS extenders), with CGA or VGA, AdLib and Sound Blaster. A folder named share next to the disk image is a drive in DOS. A TMS9918A shows 40 of its 80 columns, in fewer colours.
 icon:
 ............
 ..########..
