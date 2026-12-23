@@ -149,6 +149,10 @@ SAVERS = {
     'toasters': ('Winged Toasters', 'Toasters with wings, and their toast, flying by.'),
     'fishtank': ('Fish Tank', 'Six kinds of fish, weeds, bubbles and a castle.'),
     'ball': ('Checkered Ball', 'A red and white ball that spins and bounces in a room.'),
+    'fireworks': ('Fireworks', 'Fireworks over a town by the water, with a finale now and then.'),
+    'solids': ('Wireframe Solids', 'Ten solids that tumble, drift and turn into each other. In rainbow colours on an F18A or a PICO9918.'),
+    'lava': ('Lava Lamp', 'Three lamps whose wax rises, joins and splits. Their colours change on an F18A or a PICO9918.'),
+    'snowfall': ('Snowfall', 'Snow that settles on a village until all is white; then another village.'),
 }
 scards, nsav = '', 0
 if os.path.isdir(ssrc):
