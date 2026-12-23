@@ -12,6 +12,39 @@
 
 static char cpFile[MAX_IC_FILENAME_LEN + 1];
 
+// The file whole, by pieces that are asked for again if the card does not give them. NULL, or what is wrong with it.
+static const char *cpRead(const char *file, uint8_t *to, uint32_t room, int *got)
+{
+    static char say[40];
+    uint32_t    size = 0, at = 0;
+    bool        dir = false, is = false;
+    for (int i = 0; i < 4 && !is; i++)
+        is = napp->sdSize(file, &size, &dir);
+    if (!is || dir)
+        return "Not found on the card:";
+    if (size == 0)
+        return "It is empty on the card (0 bytes):";
+    if (size > room)
+        return "Too big:";
+    for (int bad = 0; at < size && bad < 4;)
+    {
+        uint32_t n = size - at < 0x8000 ? size - at : 0x8000;
+        int      r = napp->sdRead(file, at, to + at, n);
+        if (r > 0)
+            at += (uint32_t)r;
+        if (r != (int)n)
+        {
+            bad++;
+            C3_LOG("CoCo 3: %s: %d of %u bytes read at %u", file, r, (unsigned)n, (unsigned)at);
+        }
+    }
+    *got = (int)size;
+    if (at == size)
+        return NULL;
+    snprintf(say, sizeof(say), "Card error at %uK of %uK:", (unsigned)(at >> 10), (unsigned)(size >> 10));
+    return say;
+}
+
 static const char *cpPlug(t_Z80CPU *cpu, const char *file)
 {
     uint8_t *rom = napp_alloc(C3_ROM), *spare = napp_alloc(C3_SPARE), *disk = napp_alloc(0x2000);
@@ -29,9 +62,8 @@ static const char *cpPlug(t_Z80CPU *cpu, const char *file)
         return why;
     if (cpFile[0] != 0 && !hard)
     {
-        size = nfwRead(cpFile, NMSX_CART(cpu), room);
-        if (size <= 0)
-            return "Cannot read it, or too big:";
+        if ((why = cpRead(cpFile, NMSX_CART(cpu), room, &size)) != NULL)
+            return why;
     }
     if (!hard && (why = c3Open(NMSX_CART(cpu), (uint32_t)size, room, cpFile)) != NULL)
         return why;

@@ -15,6 +15,11 @@ static const char *doomPlug(t_Z80CPU *cpu, const char *file)
     return NULL;
 }
 
+static const char *doompWhy(void)                      // Not a game's .wad, for one. (Quit Game goes back by itself.)
+{
+    return doomHalt && !doomQuit ? doomErr : NULL;
+}
+
 static const char *doompHelp[] = {
     " Arrows or the joystick: move",
     " Fire: the button or NO",
@@ -31,6 +36,7 @@ static const t_NappSetting doompSet[] = { { NULL, NULL, NULL } };
 #define NAPD_HELP           ((const char *const *)doompHelp)
 #define NAPD_SET            doompSet
 #define NAPD_NSET           0
+#define NAPD_WHY            doompWhy
 #define NAPD_REDRAW         picRedraw
 #define NAPD_TITLE          "Doom"
 #define NAPD_HINT           "a .wad"

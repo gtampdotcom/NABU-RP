@@ -14,6 +14,7 @@
 //   NAPD_NOFILE      optional: it starts without a file too (NAPD_START gets "").
 //   NAPD_F18A        optional: it needs an F18A or PICO9918.
 //   NAPD_BEFORE      optional: a statement before NAPD_START (the keys' mode: napp_fw.h nfwKeyMode).
+//   NAPD_WHY()       optional: why the driver has stopped by itself, or NULL: it is said, then back to the menu.
 //   NAPD_REDRAW(c)   optional: its menu on TV/NABU (napp_help: NAPD_HELP, the controls' lines; NAPD_SET, NAPD_NSET,
 //                    its settings), then this puts its screen back (the VRAM cleared first). Quit there ends it.
 //   NAPD_PAUSE(c, on) optional: before the menu (true) and after it (false), as a video's pause.
@@ -87,6 +88,19 @@ NAPP_MAIN
         if (nfwLeaving)
             break;
         napp->idle();
+#ifdef NAPD_WHY
+        why = NAPD_WHY();
+        if (why != NULL)
+        {                                               // Over two lines, between words.
+            char one[40];
+            int  n = (int)strlen(why);
+            if (n > 38)
+                for (n = 38; n > 1 && why[n] != ' '; n--)
+                    ;
+            snprintf(one, sizeof(one), "%.*s", n, why);
+            return napdSay(one, why[n] == ' ' ? why + n + 1 : why + n);
+        }
+#endif
 #ifdef NAPD_REDRAW
         if (napp_help_asked())
         {

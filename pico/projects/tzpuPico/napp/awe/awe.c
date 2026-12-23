@@ -19,6 +19,11 @@ static const char *awePlug(t_Z80CPU *cpu, const char *file)
     return NULL;
 }
 
+static const char *awepWhy(void)                       // Not the game's files, or an error in it.
+{
+    return aweHalt || (!aweOk && !aweBegin) ? aweErr : NULL;
+}
+
 static const char *awepHelp[] = {
     " Arrows or the joystick: move,",
     "   up jumps",
@@ -34,6 +39,7 @@ static const t_NappSetting awepSet[] = { { NULL, NULL, NULL } };
 #define NAPD_HELP           ((const char *const *)awepHelp)
 #define NAPD_SET            awepSet
 #define NAPD_NSET           0
+#define NAPD_WHY            awepWhy
 #define NAPD_REDRAW         picRedraw
 #define NAPD_TITLE          "Another World"
 #define NAPD_HINT           "its BANK01 or MEMLIST.BIN"

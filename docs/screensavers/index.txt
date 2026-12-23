@@ -1,16 +1,30 @@
+ants.nap	22800	2	F0A91949		Ant Farm
 ball.nap	11380	2	774D865E		Checkered Ball
+bounce.nap	14984	2	4A13A9C9		Bouncing Logo
+city.nap	17968	2	70A434B0		Starry Night
+clock.nap	17380	2	1B5E0803		Clock
 DigiRain by eej.nabu	3828	0	C2FD75FE		DigiRain by eej
 DigiRain purple.nabu	3876	0	458AAEE4		DigiRain purple
+fire.nap	9132	2	27F6FC9D		Fire
 fireworks.nap	14808	2	1A50FF0E		Fireworks
 fishtank.nap	49652	2	FC43A9C1		Fish Tank
+flytext.nap	15652	2	B484928C		Flying Text
+kaleido.nap	13724	2	0DC65234		Kaleidoscope
 lava.nap	13616	2	18EC5C05		Lava Lamp
 life.nap	6416	2	A3034BC6		Life
 mandel.nap	12892	2	1115EDB2		Mandelbrot
 maze.nap	9800	2	3A39F4E1		Maze
+mountain.nap	19040	2	05FE7A4B		Fractal Landscape
 mystify.nap	8360	2	B8591493		Mystify
 pipes.nap	14152	2	4296ED0F		Pipes
+planets.nap	19660	2	776FF20E		Solar System
 plasma.nap	5528	2	B7E8AC9B		Plasma
 snowfall.nap	26204	2	BF3C5CA0		Snowfall
 solids.nap	16744	2	13976CE8		Wireframe Solids
+spiro.nap	13680	2	224DE01E		Spirograph
 stars.nap	2568	2	5A197BDB		Stars
+storm.nap	16464	2	090F900E		Lightning Storm
 toasters.nap	24640	2	EB8CB3BE		Winged Toasters
+train.nap	14044	2	EBE2B092		Train Journey
+tunnel.nap	17384	2	01501946		Tunnel
+worms.nap	11556	2	3BE9FE08		Worms

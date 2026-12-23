@@ -153,6 +153,20 @@ SAVERS = {
     'solids': ('Wireframe Solids', 'Ten solids that tumble, drift and turn into each other. In rainbow colours on an F18A or a PICO9918.'),
     'lava': ('Lava Lamp', 'Three lamps whose wax rises, joins and splits. Their colours change on an F18A or a PICO9918.'),
     'snowfall': ('Snowfall', 'Snow that settles on a village until all is white; then another village.'),
+    'flytext': ('Flying Text', 'Thick letters turn and bounce about. They say NABU, or your own words: the first line of nabu/screensavers/flytext.txt.'),
+    'bounce': ('Bouncing Logo', 'A NABU sign goes from wall to wall and changes colour at each. Now and then it meets a corner exactly.'),
+    'city': ('Starry Night', 'A town at night: its windows light up one by one, cars go by, and there is a shooting star now and then.'),
+    'storm': ('Lightning Storm', 'Rain, clouds and forked lightning over the hills.'),
+    'worms': ('Worms', 'Seven striped worms wriggle over the screen.'),
+    'kaleido': ('Kaleidoscope', 'Coloured glass turns between mirrors.'),
+    'spiro': ('Spirograph', 'A wheel rolls in a ring and draws its curves, line by line.'),
+    'tunnel': ('Tunnel', 'A flight down a tube that bends and twists.'),
+    'mountain': ('Fractal Landscape', 'Mountains, lakes and islands, drawn from the far ones to the near ones. Others each time, by day or by night.'),
+    'fire': ('Fire', 'A wood fire along the bottom of the screen, with sparks.'),
+    'clock': ('Clock', 'A clock with hands, the time and the date. The time comes from the network; put your hours from UTC (such as +10 or -5) in nabu/screensavers/clock.txt.'),
+    'planets': ('Solar System', "The planets go round the sun, with moons, Saturn's rings and a comet."),
+    'ants': ('Ant Farm', 'Ants dig a nest and carry the soil up, crumb by crumb.'),
+    'train': ('Train Journey', "Hills, villages, bridges and tunnels go by a train's window."),
 }
 scards, nsav = '', 0
 if os.path.isdir(ssrc):

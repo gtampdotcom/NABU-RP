@@ -74,10 +74,7 @@ static bool a26pShot(t_NappShot *s)
 
 static int a26pSay(const char *line1, const char *line2)
 {
-    con_init(0);
-    con_printf("\n Atari 2600\n\n %s\n %s\n\n Press a key for the menu.", line1, line2);
-    con_show();
-    key_wait();
+    napp_say("Atari 2600", line1, line2);
     return 0;
 }
 

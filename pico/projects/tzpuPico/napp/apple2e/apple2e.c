@@ -2462,14 +2462,14 @@ static const char *const romDisk[]  = { "AppleIIe_DiskII.rom", "disk2-16boot.rom
 static int a2Missing(const char *what, const char *const *names)
 {
     con_init(40);
-    pkTitle(" Apple IIe: a ROM is missing", " Any key: back to the menu");
+    pkTitle(" Apple IIe: a ROM is missing", " A key or the fire button: the menu");
     con_at(0, 2);
     con_printf("%s, one of:\n", what);
     for (int i = 0; names[i] != NULL; i++)
         con_printf("  %s\n", names[i]);
     con_printf("\nin plugins/apple2e/, the folder of\nthis .nap, or apple2/ next to it.\n");
     con_show();
-    key_wait();
+    key_any();
     return 0;
 }
 

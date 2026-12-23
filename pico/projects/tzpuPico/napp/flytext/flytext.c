@@ -1,0 +1,169 @@
+// flytext.c - thick letters that turn and fly about, for the NABU picoZ80 as a native program (.nap), a
+// screensaver: put it in the menu's screensavers/ folder and choose it in the Settings. Any key or a joystick moved: back to
+// the menu.
+// They say NABU, or the first line of nabu/screensavers/flytext.txt (12 letters at most).
+// The letters are the menu's font, each of its dots a block: the sides that are seen from the far ones to the near ones,
+// then the fronts.
+// Copyright (c) 2026 NABU persona contributors. GNU General Public License v3.0.
+#include "savers/draw.inl"
+
+#define COLS_MAX    72
+#define THICK       2.6f
+enum { C_BG = 1, C_FRONT, C_SIDE, C_TOP };
+
+static char    text[13] = "NABU";
+static uint8_t block[8][COLS_MAX + 2];          // With an empty one at each side.
+static int     wide, high, first;
+static t_P     at[2][9][COLS_MAX + 1];          // The blocks' corners, front and back.
+
+static void blocks(void)
+{
+    int len = (int)strlen(text), top = 8, low = -1;
+    wide = len * 6 - 1;
+    for (int r = 0; r < 8; r++)
+        for (int c = 0; c < wide; c++)
+            if (napp->font[(uint8_t)text[c / 6] * 8 + r] & (0x80 >> c % 6))
+            {
+                block[r][c + 1] = 1;
+                top = r < top ? r : top;
+                low = r;
+            }
+    if (low < 0)
+        top = 0, low = 7;
+    first = top;
+    high  = low - top + 1;
+}
+
+static void face(int k0, int r0, int c0, int k1, int r1, int c1, int k2, int r2, int c2, int k3, int r3, int c3, int c)
+{
+    t_P p[4] = { at[k0][r0][c0], at[k1][r1][c1], at[k2][r2][c2], at[k3][r3][c3] };
+    poly(p, 4, c);
+}
+
+static void textDraw(float cx, float cy, float a, float b, float g, float size)
+{
+    float sa = nsin(a), ca = ncos(a), sb = nsin(b), cb = ncos(b), sg = nsin(g), cg = ncos(g);
+    float far = size * (float)wide * 1.6f + 90;                     // How far away it is looked at from.
+    for (int k = 0; k < 2; k++)
+        for (int r = 0; r <= high; r++)
+            for (int c = 0; c <= wide; c++)
+            {
+                float x = ((float)c - (float)wide / 2) * size, y = ((float)r - (float)high / 2) * size * 1.15f, z = (k ? THICK : -THICK) * size / 2;
+                float x1 = x * ca + z * sa, z1 = z * ca - x * sa, y1 = y * cb - z1 * sb, z2 = z1 * cb + y * sb;
+                float q  = far / (far + z2);
+                at[k][r][c] = (t_P){ cx + (x1 * cg - y1 * sg) * q, cy + (x1 * sg + y1 * cg) * q };
+            }
+    // Which side of the slab is seen, by the way its corners go round.
+    const t_P *o = &at[0][0][0], *u = &at[0][0][wide], *v = &at[0][high][0];
+    bool front = (u->x - o->x) * (v->y - o->y) - (u->y - o->y) * (v->x - o->x) > 0;
+    for (int i = 0; i < wide; i++)
+    {
+        int c = (-sa > 0) ? wide - 1 - i : i;                       // From the far ones.
+        for (int j = 0; j < high; j++)
+        {
+            int r = (ca * sb > 0) ? high - 1 - j : j;
+            if (!block[first + r][c + 1])
+                continue;
+            for (int s = 0; s < 4; s++)
+            {
+                int dr = s == 2 ? -1 : s == 3, dc = s == 0 ? -1 : s == 1;
+                if (first + r + dr >= 0 && first + r + dr < 8 && r + dr >= 0 && r + dr < high && block[first + r + dr][c + 1 + dc])
+                    continue;
+                int cc = c + (s == 1), rr = r + (s == 3);
+                t_P p0, p1, p2, p3;                                 // The side's corners: seen if they go round to the right.
+                if (s < 2)
+                    p0 = at[0][r][cc], p1 = at[1][r][cc], p2 = at[1][r + 1][cc], p3 = at[0][r + 1][cc];
+                else
+                    p0 = at[0][rr][c + 1], p1 = at[1][rr][c + 1], p2 = at[1][rr][c], p3 = at[0][rr][c];
+                float turn = (p1.x - p0.x) * (p3.y - p0.y) - (p1.y - p0.y) * (p3.x - p0.x);
+                if (s == 0 || s == 3)
+                    turn = -turn;
+                if (s >= 2)
+                    turn = -turn;
+                if (turn <= 0)
+                    continue;
+                t_P p[4] = { p0, p1, p2, p3 };
+                poly(p, 4, s < 2 ? C_SIDE : C_TOP);
+            }
+        }
+    }
+    int k = front ? 0 : 1;
+    for (int r = 0; r < high; r++)
+        for (int c = 0; c < wide; c++)
+            if (block[first + r][c + 1])
+            {
+                int e = c;
+                while (e < wide && block[first + r][e + 1])
+                    e++;
+                face(k, r, c, k, r, e, k, r + 1, e, k, r + 1, c, C_FRONT);
+                c = e;
+            }
+}
+
+static void colours(uint16_t *rgb, int turn)
+{
+    memset(rgb, 0, 32);
+    rgb[C_FRONT] = hue(turn, 250, 60);
+    rgb[C_SIDE]  = hue((turn + 60) % 1536, 120, 10);
+    rgb[C_TOP]   = hue((turn + 60) % 1536, 180, 30);
+}
+
+NAPP_MAIN
+{
+    svInit(api);
+    static const uint8_t sets[][3] = { { 7, 4, 5 }, { 11, 6, 10 }, { 3, 12, 2 }, { 9, 6, 8 }, { 15, 5, 7 }, { 11, 12, 3 }, { 15, 13, 9 } };
+    uint8_t  tms[16];
+    uint16_t rgb[16];
+    int      set = rnds(sizeof(sets) / 3), turn = rnds(1536), n = 2, spin = 500 + rnds(400);
+    memset(tms, 1, 16);
+    memcpy(&tms[C_FRONT], sets[set], 3);
+    colours(rgb, turn);
+    sceneColours(rgb, tms);
+    (void)userLine("flytext.txt", text, sizeof(text));
+    blocks();
+    memset(back, C_BG, sizeof(back));
+    drawAll();
+    float size = 176.0f / (float)(wide < 23 ? 23 : wide), x = rndf(100, 156), y = rndf(80, 110), dx = 0.42f, dy = 0.31f;
+    float ta = rndf(0, 6), tb = rndf(0, 6), tg = rndf(0, 6), extra = 0;
+    float mx = 34, my = 50;                     // How far its middle goes.
+    while (!svWoken())
+    {
+        ta += 0.013f * (float)n;
+        tb += 0.0091f * (float)n;
+        tg += 0.0067f * (float)n;
+        spin -= n;
+        if (spin < 0)                           // Now and then it goes all the way round.
+        {
+            extra += 0.045f * (float)n;
+            if (extra >= 2 * PI)
+            {
+                extra = 0;
+                spin  = 600 + rnds(700);
+            }
+        }
+        x += dx * (float)n;
+        y += dy * (float)n;
+        bool hit = false;
+        if (x < W / 2 - mx || x > W / 2 + mx)
+            dx = x < W / 2 ? 0.42f : -0.42f, hit = true;
+        if (y < H / 2 - my || y > H / 2 + my)
+            dy = y < H / 2 ? 0.31f : -0.31f, hit = true;
+        if (hit && !more)
+        {
+            set = (set + 1) % (int)(sizeof(sets) / 3);
+            memcpy(&tms[C_FRONT], sets[set], 3);
+            sceneColours(rgb, tms);
+        }
+        drawBegin();
+        textDraw(x, y, 0.95f * nsin(ta) + extra, 0.5f * nsin(tb), 0.22f * nsin(tg), size);
+        drawEnd();
+        n = drawShow(2, rgb);
+        if (more)
+        {
+            turn = (turn + n) % 1536;
+            colours(rgb, turn);
+            svPalette(0, rgb, 16);
+        }
+    }
+    return svEnd("Flying Text");
+}
