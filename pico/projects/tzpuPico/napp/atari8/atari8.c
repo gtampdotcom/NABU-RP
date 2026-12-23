@@ -22,6 +22,7 @@ static const char *a8Plug(t_Z80CPU *cpu, const char *file)
     const char *why = NabuA8_Roms(cpu, roms, file[0] != 0 ? file : NULL, NabuMenu_StartDir());
     if (why != NULL)
         return why;
+    a8Xe = napp_alloc(0x10000);                         // The 130XE's other 64K, if there is room.
     if (!NabuA8_Start(cpu, roms, NMSX_CART(cpu), (uint32_t)size, file, &why))
         return why;
     return NULL;
@@ -36,6 +37,15 @@ static void a8pStartDo(int d)       { (void)d; a8Console(0); }
 static void a8pSelectDo(int d)      { (void)d; a8Console(1); }
 static void a8pOptionDo(int d)      { (void)d; a8Console(2); }
 static void a8pResetDo(int d)       { (void)d; a8Power(false); }
+static const char *a8pBasic(void)   { return !a8HasBasic ? "No BASIC ROM" : a8WantBasic ? "On" : "Off"; }
+static void a8pBasicDo(int d)
+{
+    (void)d;
+    if (!a8HasBasic)
+        return;
+    a8WantBasic = !a8WantBasic;
+    a8Power(true);
+}
 static const char *a8pHelp[] = {
     " The NABU's keys are the Atari's",
     " Arrows: CTRL - = + *   YES: RETURN",
@@ -54,10 +64,11 @@ static const t_NappSetting a8pSet[] = {
     { "RESET", a8pPress, a8pResetDo },
     { "Picture", a8pWide, a8pWideDo },
     { "Joysticks", a8pSwap, a8pSwapDo },
+    { "BASIC (restarts)", a8pBasic, a8pBasicDo },
 };
 #define NAPD_HELP           ((const char *const *)a8pHelp)
 #define NAPD_SET            a8pSet
-#define NAPD_NSET           6
+#define NAPD_NSET           7
 #define NAPD_REDRAW         picRedraw
 #define NAPD_TITLE          "Atari 800XL"
 #define NAPD_HINT           ".atr .xex .car"

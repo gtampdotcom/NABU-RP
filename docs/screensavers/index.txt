@@ -1,5 +1,11 @@
 DigiRain by eej.nabu	3828	0	C2FD75FE		DigiRain by eej
 DigiRain purple.nabu	3876	0	458AAEE4		DigiRain purple
+fishtank.nap	49652	2	FC43A9C1		Fish Tank
+life.nap	6416	2	A3034BC6		Life
+mandel.nap	12892	2	1115EDB2		Mandelbrot
 maze.nap	9800	2	3A39F4E1		Maze
+mystify.nap	8360	2	B8591493		Mystify
+pipes.nap	14152	2	4296ED0F		Pipes
 plasma.nap	5528	2	B7E8AC9B		Plasma
 stars.nap	2568	2	5A197BDB		Stars
+toasters.nap	24640	2	EB8CB3BE		Winged Toasters

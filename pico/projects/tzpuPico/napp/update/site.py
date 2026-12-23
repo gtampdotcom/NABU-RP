@@ -142,6 +142,12 @@ SAVERS = {
     'maze': ('Maze', 'A walk through a brick maze, a new one after a while.'),
     'plasma': ('Plasma', 'Waves of colour that run into each other, and change. More colours on an F18A or a PICO9918.'),
     'stars': ('Stars', 'A flight through the stars.'),
+    'mandel': ('Mandelbrot', 'A zoom into the Mandelbrot set, its colours turning; then another place.'),
+    'life': ('Game of Life', 'Conway\'s Game of Life, coloured by age. A new world comes when it settles.'),
+    'pipes': ('Pipes', 'Pipes that grow through a room until it is full, and start again.'),
+    'mystify': ('Mystify', 'Two shapes that bounce about, with trails.'),
+    'toasters': ('Winged Toasters', 'Toasters with wings, and their toast, flying by.'),
+    'fishtank': ('Fish Tank', 'Six kinds of fish, weeds, bubbles and a castle.'),
 }
 scards, nsav = '', 0
 if os.path.isdir(ssrc):

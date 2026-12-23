@@ -77,12 +77,13 @@ static int NabuA8_Kind(const char *name, const uint8_t *p, uint32_t size)
         return A8_ATR;
     if (size >= 16 && memcmp(p, "CART", 4) == 0)
         return A8_CART;
+    if ((a8Ext(name, ".rom") || a8Ext(name, ".bin") || a8Ext(name, ".car")) && size >= 8192 && size <= 0x100000 &&
+        ((size & (size - 1)) == 0 || size == 0xA000))
+        return A8_CART;                                 // (Before FFFF: many ROMs start with free space.)
     if (size >= 6 && p[0] == 0xFF && p[1] == 0xFF)
         return A8_XEX;
     if (a8Ext(name, ".xfd") && size >= 128 && size % 128 == 0)
         return A8_XFD;
-    if ((a8Ext(name, ".rom") || a8Ext(name, ".bin") || a8Ext(name, ".car")) && size >= 8192 && size <= 0x100000 && (size & (size - 1)) == 0)
-        return A8_CART;
     return A8_NONE;
 }
 
@@ -188,6 +189,7 @@ static bool            a8SioSeen;
 // The disk
 static uint16_t        dskSecSize, dskHead;
 static uint32_t        dskSectors;
+static bool            dskFull;                         // Double density with 256 bytes for the first three as well.
 
 // A program
 static uint32_t        xexAt;
@@ -217,6 +219,21 @@ static int32_t         pkTimer[4];
 static uint32_t        pkRand = 0x1ABCD;
 static int             pkKeyTime;                       // Frames that the key is held.
 static bool            pkShift, pkBreak;
+
+// The serial port and the disk drive on it, for the loaders that do not use the OS's routine (sioLine).
+#define SIO_BYTE        940                             // The drive's bytes: 10 bits at 19200 baud, in cycles.
+static uint8_t         sioShift, sioHold, pkSerin;      // The byte going out, the one after it; the last one in.
+static bool            sioHoldFull, sioNeed;
+static int32_t         sioTxT, sioRxT;                  // Cycles left of the byte going out, and till the next one in.
+static uint8_t         sioCmd[5], sioBuf[260];          // The command; what the drive answers, or is given to write.
+static int             sioCmdLen, sioOutLen, sioOutPos, sioWant, sioGot;
+
+// The 130XE's other 64K (NULL: none), and what ANTIC sees at 4000-7FFF when it is not the CPU's.
+static uint8_t        *a8Xe;
+static const uint8_t  *a8AntX;
+static bool            a8Bob;                           // Bounty Bob's 40K cartridge: two 4K banks, a fixed 8K.
+static uint8_t         a8BobBank[2];
+static bool            a8Will, a8WillOff;               // Williams': an 8K bank at A000, by the address used at D5xx.
 static bool            kSym;
 #define A8_KEY_FRAMES   5                               // A key typed: held 3 frames, then up 2.
 #define A8_KEY_HELD     (pkKeyTime > 2)
@@ -265,7 +282,35 @@ static void A8_HOT a8Banks(void)
         a8WMap[p] = &s6Ram[p << 8];
         a8IoPg[p] = 0;
     }
-    if (a8CartBanks > 0)
+    a8AntX = NULL;
+    if (a8Xe != NULL && (pb & 0x30) != 0x30)            // Bit 4: the CPU's 4000-7FFF, bit 5: ANTIC's.
+    {
+        uint8_t *bank = a8Xe + ((uint32_t)((pb >> 2) & 3) << 14);
+        if (!(pb & 0x10))
+            for (int p = 0; p < 0x40; p++)
+                a8Map[0x40 + p] = a8WMap[0x40 + p] = bank + (p << 8);
+        a8AntX = (pb & 0x20) ? &s6Ram[0x4000] : bank;
+    }
+    if (a8Bob)
+    {
+        for (int p = 0x80; p < 0xC0; p++)
+        {
+            a8Map[p]  = p >= 0xA0 ? a8File + 0x8000 + ((p - 0xA0) << 8) :
+                        a8File + (p < 0x90 ? 0 : 0x4000) + (a8BobBank[(p >> 4) & 1] << 12) + ((p & 15) << 8);
+            a8WMap[p] = NULL;
+        }
+        a8Map[0x8F] = a8Map[0x9F] = NULL;               // Their banks' switches: a8IoRd.
+        a8IoPg[0x8F] = a8IoPg[0x9F] = 1;
+    }
+    else if (a8Will)
+    {
+        for (int p = 0xA0; p < 0xC0 && !a8WillOff; p++)
+        {
+            a8Map[p]  = a8File + ((uint32_t)a8CartBank << 13) + ((p - 0xA0) << 8);
+            a8WMap[p] = NULL;
+        }
+    }
+    else if (a8CartBanks > 0)
     {
         int first = a8CartBanks == 1 ? 0xA0 : 0x80;
         for (int p = first; p < 0xC0; p++)
@@ -296,7 +341,7 @@ static void A8_HOT a8Banks(void)
             a8Map[p]  = &a8Os[(p - 0xC0) << 8];
             a8WMap[p] = NULL;
         }
-        if (!(pb & 0x80))                               // The self test, 5000-57FF.
+        if (!(pb & 0x80) && (a8Xe == NULL || (pb & 0x10)))      // The self test, 5000-57FF.
             for (int p = 0x50; p < 0x58; p++)
             {
                 a8Map[p]  = &a8Os[(p - 0x50 + 0x10) << 8];
@@ -314,6 +359,8 @@ static void A8_HOT a8Banks(void)
 // What ANTIC reads (it sees no I/O).
 static inline uint8_t antRd(uint16_t a)
 {
+    if (__builtin_expect(a8AntX != NULL, 0) && (a >> 14) == 1)
+        return a8AntX[a & 0x3FFF];
     const uint8_t *p = a8Map[a >> 8];
     return p != NULL ? p[a & 0xFF] : 0xFF;
 }
@@ -366,10 +413,134 @@ static void pkTimers(void)
         pkTimer[ch] = pkPeriod(ch);
 }
 
+static int32_t dskAt(uint32_t s, uint16_t *len);
+
+static uint8_t sioSum(const uint8_t *p, int n)          // SIO's checksum: the carry goes back in.
+{
+    uint32_t c = 0;
+    for (int i = 0; i < n; i++)
+    {
+        c += p[i];
+        c = (c & 0xFF) + (c >> 8);
+    }
+    return (uint8_t)c;
+}
+
+static void sioAnswer(int n)                            // n bytes of sioBuf, the first a little later.
+{
+    sioOutLen = n;
+    sioOutPos = 0;
+    sioRxT    = 1200;
+}
+
+// The command line is let go: the drive does the command.
+static void sioCommand(void)
+{
+    uint8_t  cmd = sioCmd[1];
+    uint16_t n   = 128;
+    int32_t  at;
+
+    if (sioCmdLen != 5 || sioCmd[0] != 0x31 || sioSum(sioCmd, 4) != sioCmd[4] || (a8Kind != A8_ATR && a8Kind != A8_XFD))
+        return;                                         // Not for drive 1: nobody answers.
+    a8SioSeen = true;
+#ifdef A8_SIOLOG
+    A8_SIOLOG("SIO serial %c %02X%02X", cmd, sioCmd[3], sioCmd[2]);
+#endif
+    at = dskAt((uint32_t)(sioCmd[2] | (sioCmd[3] << 8)), &n);
+    bool ok = at >= 0 && (uint32_t)at + n <= a8FileSize;
+    sioBuf[0] = 'A';
+    sioBuf[1] = 'C';
+    if (cmd == 0x52 && ok)                              // Read.
+    {
+        memcpy(sioBuf + 2, a8File + at, n);
+        sioBuf[2 + n] = sioSum(sioBuf + 2, n);
+        sioAnswer(3 + n);
+    }
+    else if ((cmd == 0x50 || cmd == 0x57) && ok)        // Write: the data comes after the ACK.
+    {
+        sioWant = n + 1;
+        sioGot  = 0;
+        sioAnswer(1);
+    }
+    else if (cmd == 0x53)                               // Status.
+    {
+        sioBuf[2] = (uint8_t)(0x10 | (dskSecSize == 256 ? 0x20 : 0));
+        sioBuf[3] = 0xFF;
+        sioBuf[4] = 0xE0;
+        sioBuf[5] = 0;
+        sioBuf[6] = sioSum(sioBuf + 2, 4);
+        sioAnswer(7);
+    }
+    else
+    {
+        sioBuf[0] = 'N';
+        sioAnswer(1);
+    }
+}
+
+static void sioByte(uint8_t v)                          // The drive has a byte.
+{
+    if ((piaPbctl & 0x38) == 0x30)                      // The command line is held.
+    {
+        if (sioCmdLen < 5)
+            sioCmd[sioCmdLen++] = v;
+        return;
+    }
+    if (sioWant == 0)
+        return;
+    sioBuf[sioGot++] = v;
+    if (sioGot < sioWant)
+        return;
+    uint16_t n;
+    int32_t  at = dskAt((uint32_t)(sioCmd[2] | (sioCmd[3] << 8)), &n);
+    bool     ok = at >= 0 && sioSum(sioBuf, sioWant - 1) == sioBuf[sioWant - 1];
+    if (ok)
+        memcpy(a8File + at, sioBuf, (size_t)(sioWant - 1));
+    sioWant   = 0;
+    sioBuf[0] = ok ? 'A' : 'N';
+    sioBuf[1] = 'C';
+    sioAnswer(ok ? 2 : 1);
+}
+
+// A line of the serial port.
+static void A8_HOT sioLine(void)
+{
+    if (sioNeed)
+    {
+        sioNeed = false;
+        pkFire(0x10);                                   // Room for the next byte.
+    }
+    if (sioTxT > 0 && (sioTxT -= A8_LINE_CYC) <= 0)
+    {
+        sioByte(sioShift);
+        if (sioHoldFull)
+        {
+            sioShift    = sioHold;
+            sioHoldFull = false;
+            sioTxT     += pkPeriod(3) * 20;
+            if (sioTxT < 1)
+                sioTxT = 1;
+            pkFire(0x10);
+        }
+        else
+        {
+            sioTxT = 0;
+            pkFire(0x08);                               // All sent.
+        }
+    }
+    if (sioOutPos < sioOutLen && (sioRxT -= A8_LINE_CYC) <= 0)
+    {
+        pkSerin = sioBuf[sioOutPos++];
+        sioRxT += sioOutPos == 1 ? 6000 : SIO_BYTE;     // The drive finds the sector before its 'C'.
+        pkFire(0x20);
+    }
+}
+
 // A line of the timers: channels 1, 2 and 4 interrupt.
 static void A8_HOT pkLine(void)
 {
     static const uint8_t bit[4] = { 1, 2, 0, 4 };
+    sioLine();
     for (int ch = 0; ch < 4; ch++)
     {
         if (bit[ch] == 0)
@@ -397,9 +568,9 @@ static uint8_t A8_HOT pkRead(int r)
             pkRand ^= pkRand >> 17;
             pkRand ^= pkRand << 5;
             return (uint8_t)(pkRand ^ (uint32_t)s6Cyc);
-        case 13: return 0xFF;
-        case 14: return (uint8_t)~pkIrq;
-        case 15: return (uint8_t)(0xF3 | (A8_KEY_HELD ? 0 : 4) | (pkShift && A8_KEY_HELD ? 0 : 8));
+        case 13: return pkSerin;
+        case 14: return (uint8_t)~(pkIrq | (sioTxT == 0 ? 0x08 : 0));       // Bit 3 is not a latch: nothing going out.
+        case 15: return (uint8_t)((sioOutPos > 1 && sioOutPos < sioOutLen ? 0xF1 : 0xF3) | (A8_KEY_HELD ? 0 : 4) | (pkShift && A8_KEY_HELD ? 0 : 8));
         default: return 0xFF;
     }
 }
@@ -415,6 +586,23 @@ static void A8_HOT pkWrite(int r, uint8_t v)
         case 14:
             pkIrqen = v;
             pkIrq &= v;
+            if ((v & 0x08) && sioTxT == 0)
+                pkIrq |= 0x08;
+            a8Irq();
+            break;
+        case 13:                                        // SEROUT
+            if (sioTxT > 0)
+            {
+                sioHold     = v;
+                sioHoldFull = true;
+            }
+            else
+            {
+                sioShift = v;
+                sioTxT   = pkPeriod(3) * 20;
+                sioNeed  = true;
+            }
+            pkIrq &= (uint8_t)~0x08;
             a8Irq();
             break;
         case 15: pkSkctl = v; break;
@@ -474,7 +662,7 @@ static void A8_HOT a8Sound(t_Z80CPU *cpu)
             lv = 0;
         NabuConsole_Psg(cpu, (uint8_t)(8 + n), lv);
     }
-    NabuConsole_Psg(cpu, 7, mixer);
+    NabuConsole_Psg(cpu, 7, (uint8_t)(0x40 | mixer));    // The NABU's directions: A out, B in.
 }
 
 // ---------------------------------------------------------------------------
@@ -489,7 +677,7 @@ static uint8_t A8_HOT gtRead(int r)
         case 8: case 9: case 10: case 11:   return gtM2pl[r - 8];
         case 12: case 13: case 14: case 15: return gtP2pl[r - 12];
         case 16: case 17: case 18: return gtTrig[r - 16];
-        case 19: return a8CartBanks > 0;                // TRIG3: a cartridge in its slot (RD5); not BASIC.
+        case 19: return a8Will ? !a8WillOff : a8CartBanks > 0 || a8Bob;              // TRIG3: a cartridge in its slot (RD5); not BASIC.
         case 20: return 0x0F;                           // PAL: NTSC.
         case 31: return (uint8_t)(~gtConsol & 7);
         default: return 0x0F;
@@ -557,7 +745,16 @@ static void A8_HOT piaWrite(int r, uint8_t v)
             a8Banks();
             break;
         case 2:  piaPactl = v; break;
-        default: piaPbctl = v; break;
+        default:                                        // CB2 is the serial port's command line.
+        {
+            bool was = (piaPbctl & 0x38) == 0x30, now = (v & 0x38) == 0x30;
+            piaPbctl = v;
+            if (now && !was)
+                sioCmdLen = sioOutLen = sioOutPos = sioWant = 0;
+            else if (was && !now)
+                sioCommand();
+            break;
+        }
     }
 }
 
@@ -575,8 +772,12 @@ static uint8_t A8_HOT antRead(int r)
     }
 }
 
+#ifndef A8_IOLOG
+#define A8_IOLOG(chip, r, v)
+#endif
 static void A8_HOT antWrite(int r, uint8_t v)
 {
+    A8_IOLOG('A', r, v);
     switch (r)
     {
         case 0:  antDmactl = v; break;
@@ -602,8 +803,34 @@ static void A8_HOT antWrite(int r, uint8_t v)
     }
 }
 
+// Bounty Bob's switches: 8FF6-8FF9 and 9FF6-9FF9, read or written.
+static void a8BobAt(uint16_t a)
+{
+    int n = (a & 0xFF) - 0xF6;
+    if (n >= 0 && n < 4)
+    {
+        a8BobBank[(a >> 12) & 1] = (uint8_t)n;
+        a8Banks();
+    }
+}
+
+static void a8WillAt(uint16_t a)                        // D500 on: a bank, and past them no cartridge.
+{
+    int off = a8CartBanks < 8 ? 8 : a8CartBanks;
+    a8WillOff  = (a & off) != 0;
+    a8CartBank = (uint8_t)(a & (a8CartBanks - 1));
+    a8Banks();
+}
+
 static uint8_t A8_HOT a8IoRd(uint16_t a)
 {
+    if (a8Will && (a >> 8) == 0xD5)
+        a8WillAt(a);
+    if (a < 0xD000)
+    {
+        a8BobAt(a);
+        return a8File[((a & 0x1000) ? 0x4000 : 0) + (a8BobBank[(a >> 12) & 1] << 12) + (a & 0xFFF)];
+    }
     switch ((a >> 8) & 7)
     {
         case 0:  return gtRead(a & 31);
@@ -616,6 +843,11 @@ static uint8_t A8_HOT a8IoRd(uint16_t a)
 
 static void A8_HOT a8IoWr(uint16_t a, uint8_t v)
 {
+    if (a < 0xD000)
+    {
+        a8BobAt(a);
+        return;
+    }
     switch ((a >> 8) & 7)
     {
         case 0: gtWrite(a & 31, v); break;
@@ -623,7 +855,9 @@ static void A8_HOT a8IoWr(uint16_t a, uint8_t v)
         case 3: piaWrite(a & 3, v); break;
         case 4: antWrite(a & 15, v); break;
         case 5:                                         // An XEGS cartridge's bank.
-            if (a8CartBanks > 2)
+            if (a8Will)
+                a8WillAt(a);
+            else if (a8CartBanks > 2)
             {
                 a8CartBank = (uint8_t)(v & (a8CartBanks - 1));
                 a8Banks();
@@ -982,10 +1216,10 @@ static int32_t dskAt(uint32_t s, uint16_t *len)
     if (dskSecSize == 256 && s <= 3)
     {
         *len = 128;
-        return dskHead + (int32_t)(s - 1) * 128;
+        return dskHead + (int32_t)(s - 1) * (dskFull ? 256 : 128);
     }
     *len = dskSecSize;
-    if (dskSecSize == 256)
+    if (dskSecSize == 256 && !dskFull)
         return dskHead + 384 + (int32_t)(s - 4) * 256;
     return dskHead + (int32_t)(s - 1) * dskSecSize;
 }
@@ -1009,6 +1243,9 @@ static void a8Sio(void)
     bool     disk = a8Kind == A8_ATR || a8Kind == A8_XFD, xex = a8Kind == A8_XEX;
 
     a8SioSeen = true;
+#ifdef A8_SIOLOG
+    A8_SIOLOG("SIO %02X%02X %c %04X len %u buf %04X", dev, unit, cmd, (unsigned)aux, (unsigned)len, buf);
+#endif
     if (dev == 0x31 && unit == 1 && (disk || xex))
     {
         switch (cmd)
@@ -1303,14 +1540,14 @@ static void A8_HOT a8DoLine(void)
     }
     else
         s6Run(8);
-    if (dli && (antNmien & 0x80))                       // The interrupts at cycle 8.
-    {
-        antNmist |= 0x80;
+    if (dli && (antNmien & 0x80))                       // The interrupts at cycle 8. NMIST has the last one's
+    {                                                   // bit only (the OS's handler tests bit 7 first).
+        antNmist = (uint8_t)((antNmist & 0x20) | 0x80);
         s6Nmi = true;
     }
     if (line == A8_VBI)
     {
-        antNmist |= 0x40;
+        antNmist = (uint8_t)((antNmist & 0x20) | 0x40);
         if (antNmien & 0x40)
             s6Nmi = true;
     }
@@ -1367,17 +1604,16 @@ void A8_HOT NabuA8_Run(t_Z80CPU *cpu)
 // Start and stop
 // ---------------------------------------------------------------------------
 static const uint16_t a8Rgb[128] = {
-    0x000, 0x333, 0x555, 0x777, 0x888, 0xAAA, 0xCCC, 0xEEE, 0x310, 0x530, 0x740, 0x962, 0xB83, 0xDA5, 0xEC7, 0xFE9,
-    0x400, 0x620, 0x842, 0xA54, 0xC76, 0xE97, 0xFB9, 0xFDB, 0x401, 0x613, 0x835, 0xA56, 0xC78, 0xE8A, 0xFAC, 0xFCE,
-    0x404, 0x615, 0x827, 0xA49, 0xC6B, 0xE8D, 0xFAF, 0xFCF, 0x306, 0x518, 0x739, 0x94B, 0xB6D, 0xD8F, 0xFAF, 0xFCF,
-    0x207, 0x419, 0x63B, 0x85D, 0x97F, 0xB9F, 0xDAF, 0xFCF, 0x007, 0x229, 0x44B, 0x66D, 0x87F, 0xA9F, 0xCBF, 0xDDF,
-    0x016, 0x138, 0x35A, 0x57C, 0x68E, 0x8AF, 0xACF, 0xCEF, 0x024, 0x046, 0x268, 0x37A, 0x59C, 0x7BE, 0x9DF, 0xBFF,
-    0x032, 0x043, 0x165, 0x387, 0x5A9, 0x7CB, 0x9ED, 0xAFF, 0x030, 0x051, 0x173, 0x394, 0x5B6, 0x7C8, 0x9EA, 0xBFC,
-    0x030, 0x050, 0x270, 0x492, 0x6B4, 0x8C6, 0xAE8, 0xBFA, 0x030, 0x150, 0x360, 0x581, 0x7A2, 0x9C4, 0xBE6, 0xDF8,
-    0x120, 0x340, 0x560, 0x780, 0x9A2, 0xBB4, 0xCD6, 0xEF8, 0x310, 0x530, 0x650, 0x871, 0xA93, 0xCA5, 0xEC7, 0xFE8,
+    0x000, 0x333, 0x555, 0x777, 0x888, 0xAAA, 0xCCC, 0xEEE, 0x220, 0x430, 0x650, 0x870, 0x992, 0xBB4, 0xDD6, 0xFF8,
+    0x310, 0x520, 0x740, 0x962, 0xB83, 0xDA5, 0xFC7, 0xFE9, 0x400, 0x610, 0x832, 0xA54, 0xC76, 0xE98, 0xFBA, 0xFDC,
+    0x502, 0x713, 0x835, 0xA47, 0xC69, 0xE8B, 0xFAD, 0xFCF, 0x404, 0x606, 0x828, 0xA4A, 0xC6C, 0xD8E, 0xFAF, 0xFCF,
+    0x307, 0x518, 0x73A, 0x84C, 0xA6E, 0xC8F, 0xEAF, 0xFCF, 0x108, 0x319, 0x53B, 0x75D, 0x97F, 0xB9F, 0xCBF, 0xEDF,
+    0x007, 0x129, 0x34B, 0x56D, 0x78F, 0x9AF, 0xBCF, 0xDEF, 0x015, 0x037, 0x259, 0x47B, 0x69D, 0x7BF, 0x9DF, 0xBFF,
+    0x023, 0x045, 0x166, 0x388, 0x5AA, 0x7CC, 0x9EE, 0xAFF, 0x030, 0x051, 0x173, 0x395, 0x5B7, 0x7C9, 0x8EB, 0xAFD,
+    0x030, 0x050, 0x271, 0x492, 0x5B4, 0x7D6, 0x9E8, 0xBFA, 0x030, 0x150, 0x370, 0x591, 0x7A2, 0x9C4, 0xBE6, 0xCF8,
+    0x120, 0x340, 0x560, 0x780, 0x8A2, 0xAC4, 0xCD5, 0xEF7, 0x310, 0x430, 0x650, 0x871, 0xA92, 0xCB4, 0xEC6, 0xFE8,
 };
 
-// The machine as it is turned on (RAM kept: false, as RESET does).
 // A trap (0x02) in the OS. The XL OS sums its ROM as it starts (C000: C002-CFFF and 5000-57FF; FFF8: D800-FFF7 and
 // FFFA-FFFF, 16-bit sums of bytes) and goes to self-test if a sum is wrong: so the sum changes with the byte.
 static void a8Patch(uint16_t at)
@@ -1395,6 +1631,7 @@ static void a8Patch(uint16_t at)
     s[1] = (uint8_t)(v >> 8);
 }
 
+// The machine as it is turned on (RAM kept: false, as RESET does).
 static void a8Power(bool cold)
 {
     if (cold)
@@ -1403,8 +1640,13 @@ static void a8Power(bool cold)
     piaOrb = piaDdrb = 0xFF;                            // PORTB: the OS on, BASIC off till the OS says.
     piaDdrb = 0;
     piaDdra = piaOra = 0;
-    a8CartBank = 0;
+    a8CartBank = a8BobBank[0] = a8BobBank[1] = 0;
+    a8WillOff  = false;
     a8Banks();
+    sioTxT = sioRxT = 0;
+    sioHoldFull = sioNeed = false;
+    sioCmdLen = sioOutLen = sioOutPos = sioWant = 0;
+    pkSerin = 0xFF;
     antDmactl = antChactl = antHscrol = antVscrol = antPmbase = antChbase = antNmien = antNmist = 0;
     antDl = antScan = 0;
     antInMode = antWaitVb = antPrevVs = false;
@@ -1427,6 +1669,21 @@ static void a8Power(bool cold)
     s6ResetCpu();
 }
 
+// A cartridge without a header: Williams' starts from its first bank (its vectors are there), an XEGS one from its last.
+// Both can have them: then by how it switches (an indexed D5xx).
+static bool a8IsWill(const uint8_t *f, uint32_t n)
+{
+    const uint8_t *l = f + n - 0x2000;
+    if (f[0x1FFC] != 0 || f[0x1FFF] < 0x80 || f[0x1FFF] >= 0xC0)
+        return false;
+    if (l[0x1FFC] != 0 || l[0x1FFF] < 0x80 || l[0x1FFF] >= 0xC0)
+        return true;
+    for (uint32_t i = 0; i + 2 < n; i++)
+        if (f[i + 2] == 0xD5 && f[i + 1] < 0x20 && (f[i] == 0x9D || f[i] == 0x99 || f[i] == 0xBD || f[i] == 0xB9))
+            return true;
+    return false;
+}
+
 // The file is the cartridge's, or the disk's, or the program's. False: not one it can run (why says why).
 static bool NabuA8_Start(t_Z80CPU *cpu, const uint8_t *roms, uint8_t *file, uint32_t size, const char *name, const char **why)
 {
@@ -1440,6 +1697,7 @@ static bool NabuA8_Start(t_Z80CPU *cpu, const uint8_t *roms, uint8_t *file, uint
     dskSecSize  = 128;
     dskHead     = 0;
     dskSectors  = 0;
+    dskFull     = a8Bob = a8Will = false;
     *why = NULL;
     if (size > 0 && a8Kind == A8_NONE)
     {
@@ -1456,7 +1714,8 @@ static bool NabuA8_Start(t_Z80CPU *cpu, const uint8_t *roms, uint8_t *file, uint
         }
         dskHead = 16;
         uint32_t body = size - 16;
-        dskSectors = dskSecSize == 128 ? body / 128 : body <= 384 ? body / 128 : 3 + (body - 384) / 256;
+        dskFull    = dskSecSize == 256 && body % 256 == 0;
+        dskSectors = dskSecSize == 128 || dskFull ? body / dskSecSize : body <= 384 ? body / 128 : 3 + (body - 384) / 256;
     }
     else if (a8Kind == A8_XFD)
         dskSectors = size / 128;
@@ -1470,20 +1729,29 @@ static bool NabuA8_Start(t_Z80CPU *cpu, const uint8_t *roms, uint8_t *file, uint
             n = size - 16;
             static const struct { uint8_t type; uint8_t banks; } known[] = {
                 { 1, 1 }, { 2, 2 }, { 12, 4 }, { 13, 8 }, { 14, 16 }, { 23, 32 }, { 24, 64 }, { 25, 128 },
+                { 8, 8 }, { 22, 4 }, { 41, 16 }, { 42, 128 },           // Williams', and AtariMax's.
             };
             int banks = 0;
             for (unsigned i = 0; i < sizeof(known) / sizeof(known[0]); i++)
                 if (known[i].type == type)
                     banks = known[i].banks;
-            if (banks == 0 || n < (uint32_t)banks * 8192)
+            if (type == 18 && n >= 0xA000)
+                a8Bob = true;
+            else if (banks == 0 || n < (uint32_t)banks * 8192)
             {
                 *why = "A kind of cartridge it does not have:";
                 return false;
             }
             a8CartBanks = banks;
+            a8Will = type == 8 || type == 22 || type == 41 || type == 42;
         }
+        else if (n == 0xA000)
+            a8Bob = true;
         else
+        {
             a8CartBanks = (int)(n / 8192);
+            a8Will = a8CartBanks > 2 && a8IsWill(file, n);
+        }
         memmove(file, file + at, n);
         a8FileSize = n;
         A8_LOG("NabuA8: cartridge type %u, %d banks", (unsigned)type, a8CartBanks);

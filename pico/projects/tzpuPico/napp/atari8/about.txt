@@ -4,7 +4,7 @@ short: Atari 8-bit computer disks, programs and cartridges.
 needs: Any NABU; the picture is better with an F18A or a PICO9918
 roms: atarixl.rom (the 800XL's OS) and ataribas.rom (BASIC; optional), or MAME's a800xl.zip, in nabu/plugins/atari8/
 opens: .atr .xex .xfd .car anywhere; .com .rom .bin too in a folder named atari8bit, atari8 or atari800
-more: An NTSC 800XL with 64K. Disks are drive 1 and booted; programs and cartridges are started; on its own it is BASIC. Disks are written to only until it stops. A game's own disk loader, which talks to the drive itself, does not work.
+more: An NTSC 800XL, with the 130XE's 128K for what uses it. Disks are drive 1 and booted; programs and cartridges are started; on its own it is BASIC. Disks are written to only until it stops. Games in BASIC: turn BASIC on in its menu (TV/NABU). Copy-protected disk images (.atx) and cassettes do not work.
 icon:
 ............
 ............
