@@ -97,7 +97,8 @@ does the same for the screensavers (the card's `nabu/screensavers`; `napp/savers
 `napp/update/site.py` makes it from the plugins that were built.
 
 By hand: `docs/NABU-RP-sdcard.zip` has update.nap, all the plugins and the screensavers in their folders, and a folder for each
-machine's system ROMs (a `readme.txt` in it says which). Extract it onto the SD card. Or upload single plugins to `nabu/plugins` with the board's File Manager.
+machine's system ROMs (a `readme.txt` in it says which). Extract it onto the SD card. Without a card reader, upload
+`docs/NABU-RP-sdcard.tar`, which has the same files, with the board's File Manager: it unpacks it by itself (`docs/sdcard.html` shows how).
 
 **Anyone can write a `.nap`** and run it from the SD card: see
 [the guide](pico/projects/tzpuPico/napp/README.md). Nothing needs to be signed or approved.

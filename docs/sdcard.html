@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Filling the SD card: NABU-RP</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><div class="wrap"><a class="logo" href="index.html">NABU<b>-RP</b></a><nav><a href="index.html#plugins">Plugins</a><a href="index.html#screensavers">Screensavers</a><a href="index.html#install" aria-current="page">Install</a><a href="index.html#make">Make your own</a><a href="https://github.com/gtampdotcom/NABU-RP">Source code</a></nav></div></header>
+<main class="wrap guide">
+<p class="back"><a href="index.html#install">Back to Install</a></p>
+<h1>Filling the SD card from your PC</h1>
+<p class="lead">One upload puts all of NABU-RP on the SD card: all 22 plugins, 12 screensavers and update.nap. The card stays in the board, and it works over USB or WiFi.</p>
+<p class="buttons"><a class="button" href="NABU-RP-sdcard.tar" download>Download the .tar (3.3 MB)</a></p>
+<p>Do not unpack it: the board does that. The board needs the <a href="firmware/index.html">NABU-RP firmware</a> to use what is in it.</p>
+<h2>1. Open the File Manager</h2>
+<p>Turn the NABU on. On your PC, open the board's web page: <code>http://192.168.7.1</code> over USB, or the board's own address if it is on your WiFi. Choose <b>File Manager</b> on the left.</p>
+<img class="shot" src="img/fm-open.png" width="1200" height="470" alt="The File Manager, marked in the menu on the left">
+<h2>2. Upload the .tar</h2>
+<img class="shot" src="img/fm-upload.png" width="975" height="275" alt="The top of the file list: 1 the line /sdcard, 2 Select File, 3 the Upload button">
+<ol>
+<li>Check that this line says only <code>/sdcard</code>. If a folder comes after it, click <b>/sdcard</b> to go back to the top of the card.</li>
+<li>Press <b>Select File</b> and choose <code>NABU-RP-sdcard.tar</code>. Its name appears in the box on the left.</li>
+<li>Press the round button with the arrow, <b>Upload</b>.</li>
+</ol>
+<p>The name in the box cannot have a space. If your browser saved the file as <code>NABU-RP-sdcard (1).tar</code>, change the name in the box to <code>NABU-RP-sdcard.tar</code>.</p>
+<h2>3. Wait until it is unpacked</h2>
+<p>A green bar shows the upload. Then it turns orange while the board unpacks the file:</p>
+<img class="shot" src="img/fm-unpack.png" width="975" height="275" alt="An orange bar: Unpacking archive on device, please wait">
+<p>Leave the NABU on and this page open until it says <b>Unpacked successfully!</b> The page then loads again by itself.</p>
+<h2>4. Check it</h2>
+<p>There is now a <code>nabu</code> folder on the card, with the <code>plugins</code> and <code>screensavers</code> folders in it. The board has deleted the .tar itself.</p>
+<img class="shot" src="img/fm-done.png" width="975" height="375" alt="The file list with the new nabu and NABU-RP licences folders">
+<p>Restart the NABU. The boot menu then opens each plugin's files by itself.</p>
+<p>If the card had a <code>nabu</code> folder already, your games, settings and other files in it stay. Files of the same name are replaced, so this is also a way to update everything.</p>
+<h2 id="games">Uploading games and ROMs</h2>
+<p>Click <b>nabu</b>, then the machine's folder, for example <b>nes</b>. The line at the top shows where you are, and the upload goes there. Then use <b>Select File</b> and <b>Upload</b> as above.</p>
+<img class="shot" src="img/fm-game.png" width="975" height="245" alt="The folder /sdcard/nabu/nes with MyGame.nes chosen">
+<ul>
+<li><a href="games.html">Which folder is for which games</a>, and <a href="roms.html">where system ROMs go</a>.</li>
+<li>It takes one file at a time, up to 512 MB. If the name has spaces, change them in the box, for example to <code>My_Game.nes</code>.</li>
+<li>To make a folder, type its name in the box and press the round button with the folder, next to Upload.</li>
+<li>A <code>.zip</code> stays as it is. A <code>.tar</code> or <code>.gz</code> is unpacked.</li>
+</ul>
+<h3>Many games at once</h3>
+<p>Put them in one .tar. On Windows 10 or 11, open a terminal in the folder that has your <code>nes</code> folder in it, and type:</p>
+<pre>tar --format=ustar -cf nes.tar nes</pre>
+<p>Upload <code>nes.tar</code> while the File Manager shows <code>/sdcard/nabu</code>. Names in the .tar can have spaces. The card needs room for the .tar and for what is in it.</p>
+<h2>If it does not work</h2>
+<table>
+<tr><th>"File path on server cannot have spaces!"</th><td>Take the spaces out of the name in the box.</td></tr>
+<tr><th>"Upload failed", or an error number</th><td>Look at how much room the card has. Then load the page again and upload the file once more.</td></tr>
+<tr><th>The new folders are in the wrong place</th><td>The File Manager was in another folder. Go to <code>/sdcard</code> and upload it again. You can delete the wrong copy with its bin button: look twice, as that cannot be undone.</td></tr>
+</table>
+<p><b>Backup SD</b>, at the top right of the file list, downloads the whole card as one file. That is worth doing before you change much.</p>
+<p>With a card reader you do not need any of this: <a href="NABU-RP-sdcard.zip" download>download the .zip</a> and extract it onto the card.</p>
+<p class="small">The File Manager is part of the picoZ80's own web page, by Philip Smart.</p>
+</main>
+<footer><div class="wrap">
+<p>If you're interested in a similar cool project for the ColecoVision, check out <a href="https://parrotcart.com">parrotcart.com</a>.</p>
+<p>NABU-RP is a modified derivative of the <a href="https://eaw.app">picoZ80 project</a> by Philip Smart, engineers@work (eaw.app). It is
+not the original project, and its author has not endorsed it. GNU GPL v3; <a href="https://github.com/gtampdotcom/NABU-RP#licences-and-credits">licences and credits</a>.</p>
+<p>No games and no system ROMs are included. The names of computers, consoles and games belong to their owners.</p>
+</div></footer>
+</body>
+</html>

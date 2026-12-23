@@ -7,7 +7,7 @@
 # it. The firmware (firmware/NabuZ80_0x10020000.bin, from 0.309 on: an older one has NABU's ROMs in it) goes to docs/firmware/.
 # In the repository's settings on GitHub: Pages, deploy from a branch, main, /docs. With a repository of your own, its
 # name goes in REPO here and in update.c's WEB_HOST and WEB_PATH.
-import filecmp, hashlib, html, os, re, shutil, sys, textwrap, zipfile
+import filecmp, hashlib, html, io, os, re, shutil, sys, tarfile, textwrap, zipfile
 from urllib.parse import quote
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from server import entry, index, naps, saver, savers
@@ -264,6 +264,7 @@ def romread(n, k, t, fs):
 
 # All of it in one zip, laid out as the SD card: extract it onto the card. The same files give the same zip, whatever the day.
 ZIP = 'NABU-RP-sdcard.zip'
+TAR = 'NABU-RP-sdcard.tar'                              # The same: the board's File Manager unpacks a .tar that is uploaded.
 ROOT = os.path.normpath(os.path.join(NAPP, '..'))
 zips = [('nabu/update.nap', os.path.join(out, 'update.nap'))]
 zips += [('nabu/plugins/' + a['file'], os.path.join(plug, a['file'])) for a in all_]
@@ -276,8 +277,9 @@ zips += [('NABU-RP licences/' + to, os.path.join(*at)) for to, at in (
 ztext = '''NABU-RP: the plugins and screensavers for the SD card of a picoZ80 in a NABU PC
 %s
 
-Copy the nabu folder onto the SD card. If there is a nabu folder already, let the
-computer merge the two: your games, settings and other files stay. Files of the
+From the .zip: copy the nabu folder onto the SD card. If there is a nabu folder
+already, let the computer merge the two. From the .tar: the board's File Manager
+does that by itself. Your games, settings and other files stay. Files of the
 same name are replaced, so a plugin that is newer on your card goes back to the
 version here.
 
@@ -296,12 +298,16 @@ roms.html on the website does. Source code and credits:
 %s
 The "NABU-RP licences" folder is for reading: the board does not use it.
 ''' % (REPO.replace('https://github.com/gtampdotcom/', 'https://gtampdotcom.github.io/') + '/', len(all_), nsav, REPO)
-with zipfile.ZipFile(os.path.join(out, ZIP), 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+with zipfile.ZipFile(os.path.join(out, ZIP), 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z, tarfile.open(os.path.join(out, TAR), 'w', format=tarfile.USTAR_FORMAT) as tar:
     for to, data in [('NABU-RP readme.txt', ztext.replace('\n', '\r\n').encode())] + [(to, open(p, 'rb').read()) for to, p in zips] + [('nabu/plugins/%s/readme.txt' % k, romread(n, k, t, fs)) for n, k, t, fs in ROMS] + [('nabu/%s/readme.txt' % ns[0], gameread(n, ns, a, o)) for n, ns, a, o in GAMES]:
         i = zipfile.ZipInfo(to, (2026, 1, 1, 0, 0, 0))
         i.external_attr, i.create_system = 0o644 << 16, 3
         z.writestr(i, data, zipfile.ZIP_DEFLATED, 9)
+        t = tarfile.TarInfo(to)
+        t.size, t.mode, t.mtime = len(data), 0o644, 1767225600
+        tar.addfile(t, io.BytesIO(data))
 zsize = os.path.getsize(os.path.join(out, ZIP)) / 1048576
+tsize = os.path.getsize(os.path.join(out, TAR)) / 1048576
 ztip = 'all %d plugins, %d screensavers and update.nap' % (len(all_), nsav)
 print('%s: %s, %.1f MB' % (ZIP, ztip, zsize))
 
@@ -396,8 +402,8 @@ if os.path.exists(fw) and float(ver) >= 0.309:
 <p class="small" id="copied" role="status"></p>
 <p class="small">The configuration as a file: <a href="%s" download>%s</a>.</p>
 <h2>4. Get the plugins</h2>
-<p><b>On the SD card:</b> <a href="../NABU-RP-sdcard.zip" download>download everything in one zip</a> and extract it onto the card, in your PC's card reader.</p>
-<p><b>Over USB:</b> download the plugins you want from <a href="../index.html#plugins">this website</a> and upload them to <code>nabu/plugins</code> with the File Manager.</p>
+<p><b>Over USB:</b> upload everything in one file with the board's File Manager: <a href="../sdcard.html">how to do it, with pictures</a>.</p>
+<p><b>With a card reader:</b> <a href="../NABU-RP-sdcard.zip" download>download everything in one zip</a> and extract it onto the card.</p>
 <p><b>With WiFi:</b> <code>update.nap</code> gets them all from the NABU. WiFi is optional. It needs the author's "WiFi + USB" firmware, which is in the same update package. On some boards that is all it takes; others may not have the WiFi antenna parts fitted. The board is not radio certified, so read <a href="https://eaw.app/picoz80/#networking">the author's notes on networking</a> first.</p>
 <p>Some plugins need ROMs of the real machine, which are not included: <a href="../roms.html">which ones, and where they go</a>. Your games go in the <code>nabu</code> folder: <a href="../games.html">which folder names to use</a>.</p>
 <h2 id="sdcard">What the SD card needs</h2>
@@ -433,6 +439,65 @@ if os.path.exists(fw) and float(ver) >= 0.309:
   });
 })();
 </script>'''.replace('CONFIG', CFG) % (FW, ver, FW, CFG, CFG), '../', 'Install'))
+
+# How to get all of it onto the card with the board's own File Manager. The pictures (fm-*.png) are its page.
+def fm(n, alt):
+    shutil.copyfile(os.path.join(HERE, 'fm-%s.png' % n), os.path.join(out, 'img', 'fm-%s.png' % n))
+    with open(os.path.join(HERE, 'fm-%s.png' % n), 'rb') as f:
+        head = f.read(24)
+    return '<img class="shot" src="img/fm-%s.png" width="%d" height="%d" alt="%s">' % (n, int.from_bytes(head[16:20], 'big'), int.from_bytes(head[20:24], 'big'), E(alt))
+write(os.path.join(out, 'sdcard.html'), page('Filling the SD card: NABU-RP', '''<main class="wrap guide">
+<p class="back"><a href="index.html#install">Back to Install</a></p>
+<h1>Filling the SD card from your PC</h1>
+<p class="lead">One upload puts all of NABU-RP on the SD card: %s. The card stays in the board, and it works over USB or WiFi.</p>
+<p class="buttons"><a class="button" href="%s" download>Download the .tar (%.1f MB)</a></p>
+<p>Do not unpack it: the board does that. The board needs the <a href="firmware/index.html">NABU-RP firmware</a> to use what is in it.</p>
+<h2>1. Open the File Manager</h2>
+<p>Turn the NABU on. On your PC, open the board's web page: <code>http://192.168.7.1</code> over USB, or the board's own address if it is on your WiFi. Choose <b>File Manager</b> on the left.</p>
+%s
+<h2>2. Upload the .tar</h2>
+%s
+<ol>
+<li>Check that this line says only <code>/sdcard</code>. If a folder comes after it, click <b>/sdcard</b> to go back to the top of the card.</li>
+<li>Press <b>Select File</b> and choose <code>%s</code>. Its name appears in the box on the left.</li>
+<li>Press the round button with the arrow, <b>Upload</b>.</li>
+</ol>
+<p>The name in the box cannot have a space. If your browser saved the file as <code>NABU-RP-sdcard (1).tar</code>, change the name in the box to <code>%s</code>.</p>
+<h2>3. Wait until it is unpacked</h2>
+<p>A green bar shows the upload. Then it turns orange while the board unpacks the file:</p>
+%s
+<p>Leave the NABU on and this page open until it says <b>Unpacked successfully!</b> The page then loads again by itself.</p>
+<h2>4. Check it</h2>
+<p>There is now a <code>nabu</code> folder on the card, with the <code>plugins</code> and <code>screensavers</code> folders in it. The board has deleted the .tar itself.</p>
+%s
+<p>Restart the NABU. The boot menu then opens each plugin's files by itself.</p>
+<p>If the card had a <code>nabu</code> folder already, your games, settings and other files in it stay. Files of the same name are replaced, so this is also a way to update everything.</p>
+<h2 id="games">Uploading games and ROMs</h2>
+<p>Click <b>nabu</b>, then the machine's folder, for example <b>nes</b>. The line at the top shows where you are, and the upload goes there. Then use <b>Select File</b> and <b>Upload</b> as above.</p>
+%s
+<ul>
+<li><a href="games.html">Which folder is for which games</a>, and <a href="roms.html">where system ROMs go</a>.</li>
+<li>It takes one file at a time, up to 512 MB. If the name has spaces, change them in the box, for example to <code>My_Game.nes</code>.</li>
+<li>To make a folder, type its name in the box and press the round button with the folder, next to Upload.</li>
+<li>A <code>.zip</code> stays as it is. A <code>.tar</code> or <code>.gz</code> is unpacked.</li>
+</ul>
+<h3>Many games at once</h3>
+<p>Put them in one .tar. On Windows 10 or 11, open a terminal in the folder that has your <code>nes</code> folder in it, and type:</p>
+<pre>tar --format=ustar -cf nes.tar nes</pre>
+<p>Upload <code>nes.tar</code> while the File Manager shows <code>/sdcard/nabu</code>. Names in the .tar can have spaces. The card needs room for the .tar and for what is in it.</p>
+<h2>If it does not work</h2>
+<table>
+<tr><th>"File path on server cannot have spaces!"</th><td>Take the spaces out of the name in the box.</td></tr>
+<tr><th>"Upload failed", or an error number</th><td>Look at how much room the card has. Then load the page again and upload the file once more.</td></tr>
+<tr><th>The new folders are in the wrong place</th><td>The File Manager was in another folder. Go to <code>/sdcard</code> and upload it again. You can delete the wrong copy with its bin button: look twice, as that cannot be undone.</td></tr>
+</table>
+<p><b>Backup SD</b>, at the top right of the file list, downloads the whole card as one file. That is worth doing before you change much.</p>
+<p>With a card reader you do not need any of this: <a href="%s" download>download the .zip</a> and extract it onto the card.</p>
+<p class="small">The File Manager is part of the picoZ80's own web page, by Philip Smart.</p>
+</main>''' % (ztip, TAR, tsize, fm('open', 'The File Manager, marked in the menu on the left'),
+              fm('upload', 'The top of the file list: 1 the line /sdcard, 2 Select File, 3 the Upload button'), TAR, TAR,
+              fm('unpack', 'An orange bar: Unpacking archive on device, please wait'), fm('done', 'The file list with the new nabu and NABU-RP licences folders'),
+              fm('game', 'The folder /sdcard/nabu/nes with MyGame.nes chosen'), ZIP), '', 'Install'))
 
 tree = 'nabu\n  plugins\n' + ''.join('    %s\n%s' % (k, ''.join('      %s\n' % f[0] for f in fs)) for _, k, _, fs in sorted(ROMS, key=lambda r: r[1]))
 gamerows = ''.join('<tr id="%s"><th>%s</th><td><code>nabu/%s</code></td><td>%s</td><td>%s</td><td>%s</td></tr>\n' % (
@@ -510,7 +575,7 @@ write(os.path.join(out, 'index.html'), page('NABU-RP: plugins for the NABU PC', 
 <li><h3>Run update.nap on the NABU</h3><p>If the picoZ80 is on your WiFi, choose update.nap in the boot menu. It lists the plugins here and what is on your card.</p></li>
 <li><h3>Get them all</h3><p>Choose "Get all new and updated". Run it again whenever you want the latest.</p></li>
 </ol>
-<p>No WiFi, or rather do it by hand? <a href="NABU-RP-sdcard.zip" download>Download everything in one zip</a> (%.1f MB) and extract it onto the SD card. It has %s, in their folders, a folder for each machine's games and one for its system ROMs. Or take one plugin from its page and put it in <code>nabu/plugins</code>. The boot menu then opens that plugin's files by itself.</p>
+<p>No WiFi, or rather do it by hand? Upload one file with the board's File Manager, over USB: <a href="sdcard.html">how to do it, with pictures</a>. Or, with a card reader, <a href="NABU-RP-sdcard.zip" download>download the zip</a> (%.1f MB) and extract it onto the SD card. Both have %s, in their folders, a folder for each machine's games and one for its system ROMs. Or take one plugin from its page and put it in <code>nabu/plugins</code>. The boot menu then opens that plugin's files by itself.</p>
 <p>Your games go in the <code>nabu</code> folder: <a href="games.html">which folder names to use</a>. Some machines need their own ROMs, which are not included: <a href="roms.html">which ones, and where they go</a>.</p>
 <p>The plugins need the NABU-RP firmware: %s</p>
 </div></section>

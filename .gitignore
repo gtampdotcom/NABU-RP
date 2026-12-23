@@ -46,6 +46,7 @@ NabuIplRoms.h
 !/docs/firmware/index.html
 !/docs/roms.html
 !/docs/games.html
+!/docs/sdcard.html
 !/docs/plugins/*/index.html
 Trumbowyg-main.zip
 
@@ -79,6 +80,7 @@ __pycache__/
 *.zip
 !/docs/NABU-RP-sdcard.zip
 *.tar
+!/docs/NABU-RP-sdcard.tar
 *.gz
 !/pico/projects/tzpuPico/esp32/webserver/**/*.gz
 *.dsk
@@ -89,6 +91,7 @@ __pycache__/
 *.sav
 *.sta
 *.png
+!/pico/projects/tzpuPico/napp/update/fm-*.png
 !/docs/img/*.png
 !/pico/projects/tzpuPico/napp/*/screen.png
 !/pico/projects/tzpuPico/napp/savers/*.png
