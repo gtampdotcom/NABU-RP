@@ -290,6 +290,10 @@ static void __func_in_RAM(vdcNext)(void)
             vToGo   = (vVdw & 0x1FF) + 1;
             vByrNow = vByr;
             vVdDone = false;
+#ifdef PIC_TMS
+            picTmsH   = vToGo < 240 ? vToGo : 240;            // As vdcDraw() has it: in the middle of 240.
+            picTmsTop = (240 - picTmsH) >> 1;
+#endif
             break;
         case VS_VDW:
             vState = VS_VCR;

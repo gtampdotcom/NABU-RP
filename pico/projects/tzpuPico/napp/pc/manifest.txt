@@ -1,4 +1,4 @@
 # What the PC/XT opens when it is in the menu's plugins/ folder (see NabuApp.h): what the menu takes to be a PC's
 # disk (.ima .vfd, an .img in a pc folder).
-version=0.9
+version=1.0
 kind=pc

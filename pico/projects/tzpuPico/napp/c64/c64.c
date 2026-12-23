@@ -51,7 +51,6 @@ static const t_NappSetting c64pSet[] = {
 #define NAPD_TITLE          "C64"
 #define NAPD_HINT           ".d64 .t64 .prg"
 #define NAPD_KEEP           0x20000
-#define NAPD_F18A
 #define NAPD_BEFORE         (nfwKeyMode = NFW_KEYS_NOJOY)
 #define NAPD_START(c, f)    c64Plug(c, f)
 #define NAPD_LINE           NabuC64_Line

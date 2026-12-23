@@ -1,4 +1,4 @@
 # What Another World opens when it is in the menu's plugins/ folder (see NabuApp.h): what the menu takes to be
 # the game (its BANK01 or MEMLIST.BIN).
-version=0.6
+version=0.7
 kind=anotherworld

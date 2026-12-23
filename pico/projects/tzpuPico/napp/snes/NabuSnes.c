@@ -2683,6 +2683,10 @@ static void __func_in_RAM(snLine)(t_Z80CPU *cpu, int v)
         nmiFlag  = false;
         overscan = (setini & 4) != 0;
         vbStart  = overscan ? 240 : 225;
+#ifdef PIC_TMS
+        picTmsTop = overscan ? 0 : 8;                   // As snDraw() has them.
+        picTmsH   = overscan ? 239 : 224;
+#endif
         hdmaInit();
     }
     if (v == vbStart)

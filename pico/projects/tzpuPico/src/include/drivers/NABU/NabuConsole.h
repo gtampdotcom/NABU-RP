@@ -34,7 +34,6 @@ typedef enum { NCON_NONE = 0, NCON_COLECO, NCON_SG1000, NCON_SMS, NCON_GG, NCON_
 // Those with a CPU of their own. The Z80 is halted.
 #define NCON_IS_OWN(type)       ((type) >= NCON_NES)
 #define NCON_IS_FREE(type)      (NCON_IS_SEGA(type) || (type) >= NCON_MSX2)      // Their clocks are not the NABU's.
-#define NCON_IS_F18A(type)      (NCON_IS_FREE(type) && (type) != NCON_VEC && (type) != NCON_MSX2 && (type) != NCON_TI && (type) != NCON_NATIVE && (type) != NCON_A26 && (type) != NCON_TEXT && (type) != NCON_WEB)     // They need one.
 
 // Where the file goes, and how big it can be. A PC Engine needs no BIOS there. A zip (NCON_GAL) can fill the PSRAM
 // from there: a SNES game is unpacked over it (NabuMenu.c).

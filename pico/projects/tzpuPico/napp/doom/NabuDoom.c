@@ -1722,6 +1722,10 @@ void NabuDoom_Start(t_Z80CPU *cpu, const char *path)
     PIC_BEGIN();
     picTimeStart();
     picStart(cpu);
+#ifdef PIC_TMS
+    picTmsTop = DOOM_TOP;                                    // A TMS9918A's 192 lines.
+    picTmsH   = DOOM_H;
+#endif
     for (int y = 0; y < PIC_LINES; y++)
         picLine[y].on = true;
     picBorder = 0;

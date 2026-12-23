@@ -87,7 +87,6 @@ static const t_NappSetting agipSet[] = { { NULL, NULL, NULL } };
 #define NAPD_REDRAW         picRedraw
 #define NAPD_TITLE          "AGI"
 #define NAPD_HINT           "a game's LOGDIR, or its zip"
-#define NAPD_F18A
 #define NAPD_START(c, f)    agiPlug(c, f)
 #define NAPD_LINE           NabuAgi_Line
 #define NAPD_RUN            NabuAgi_Run

@@ -54,6 +54,10 @@
 #include "drivers/NABU/NabuNes.h"
 #endif
 #include <string.h>
+#ifdef NAPP_PLUGIN
+#include "NabuG2.inl"                                   // A TMS9918A's picture.
+#define NES_TMS
+#endif
 
 #define NES_LINES           262
 #define NES_FRAME_US        16667
@@ -123,6 +127,10 @@ typedef struct { uint16_t v; uint8_t x, ctx, mask; } t_NesLine;
 static t_NesCtx  ctxs[NES_CTX];
 static int       ctxCount;
 static t_NesLine lines[240];
+#ifdef NES_TMS
+static bool      nesTms;                                        // A TMS9918A: each line drawn as it starts (nesRefLine).
+static int16_t   nesTmsY[240];                                  // Its line, -1: none.
+#endif
 
 // Names.
 // The third part has half as many, where the page of the F18A's name table is that is not shown.
@@ -1576,7 +1584,7 @@ static void __func_in_RAM(lineRun)(int32_t to)
 }
 
 // What the line looks like: pal's numbers. For the PC build's tests, and a screenshot (at the picture's end).
-static void __attribute__((unused)) nesRefLine(int y, uint8_t *ref)
+static void __attribute__((unused)) __func_in_RAM(nesRefLine)(int y, uint8_t *ref)
 {
     const t_NesCtx *c = &ctxs[lines[y].ctx];
     uint8_t  bg[256];
@@ -1619,6 +1627,24 @@ static void __attribute__((unused)) nesRefLine(int y, uint8_t *ref)
     }
 }
 
+#ifdef NES_TMS
+// A TMS9918A: the line, if it is one of the 192 it shows (8-231, as a TV has them, made 192), in its colours.
+static void __func_in_RAM(nesTmsLine)(int y)
+{
+    int ty = nesTmsY[y];
+    if (ty < 0)
+        return;
+    uint8_t ref[256], line[256], col[32];
+    uint8_t grey = (pMask & 1) ? 0x30 : 0x3F;
+    for (int i = 0; i < 32; i++)
+        col[i] = g2Near(nesRgb[pal[(i & 3) ? i : 0] & grey]);
+    nesRefLine(y, ref);
+    for (int x = 0; x < 256; x++)
+        line[x] = col[ref[x] & 31];
+    g2Put(ty, line);
+}
+#endif
+
 // The next line.
 static void __func_in_RAM(nesNext)(t_Z80CPU *cpu)
 {
@@ -1643,9 +1669,21 @@ static void __func_in_RAM(nesNext)(t_Z80CPU *cpu)
 #ifdef NABU_HOST
         nesRefLine(nLine, nesRef[nLine]);
 #endif
+#ifdef NES_TMS
+        if (nesTms)
+            nesTmsLine(nLine);
+#endif
     }
     else if (nLine == 240)
     {
+#ifdef NES_TMS
+        if (nesTms)
+        {
+            g2Shown(cpu);
+            nSkipped = 0;
+        }
+        else
+#endif
         if (!nLate)
         {
             nesShow(cpu);
@@ -1729,6 +1767,10 @@ void __func_in_RAM(NabuNes_Line)(t_Z80CPU *cpu)
 {
     if (!nesOn)
         return;
+#ifdef NES_TMS
+    if (nesTms)
+        g2Line(cpu);
+#endif
     // The F18A's frame flag must come up as line 240 starts.
     if (nLine + 1 >= 240 - NES_WATCH && nLine + 1 <= 240)
     {
@@ -1778,6 +1820,13 @@ void __func_in_RAM(NabuNes_Run)(t_Z80CPU *cpu)
     int      from  = nLine - 240;
     uint64_t due   = nFrameBase + (uint32_t)((from < 0 ? from + NES_LINES : from) * NES_FRAME_US / NES_LINES);
     uint64_t limit = time_us_64() + 200;
+#ifdef NES_TMS
+    if (nesTms)
+    {
+        g2Wait(cpu, due, limit);
+        return;
+    }
+#endif
     while (time_us_64() < due && time_us_64() < limit)
         tight_loop_contents();
 }
@@ -1908,6 +1957,19 @@ void NabuNes_Start(t_Z80CPU *cpu, uint8_t *rom, uint32_t size, uint8_t *work)
     rS = 0xFD;
     setFlags(0x04);
     rPC = (uint16_t)(rdb(0xFFFC) | (rdb(0xFFFD) << 8));
+#ifdef NES_TMS
+    nesTms = !NabuF18A_Present(cpu);
+    if (nesTms)
+    {
+        g2Init(work + 0xC000);                          // After the CHR RAM (nes.c's NAPC_WORK).
+        for (int y = 0; y < 240; y++)
+            nesTmsY[y] = -1;
+        for (int ty = 0; ty < 192; ty++)
+            nesTmsY[8 + ty * 224 / 192] = (int16_t)ty;
+        g2Start(cpu);
+    }
+    else
+#endif
     nesLayout(cpu);
     nesOn      = true;
     f18Restore = true;
@@ -1930,6 +1992,11 @@ static void __attribute__((unused)) nesRedraw(t_Z80CPU *cpu)
     memset(physPal, 0xFF, sizeof(physPal));
     nameHand[0] = nameHand[1] = nameHand[2] = 0;
     thirdFrom = -1;
+#ifdef NES_TMS
+    if (nesTms)
+        g2Start(cpu);
+    else
+#endif
     nesLayout(cpu);
     f18Restore = true;
 }

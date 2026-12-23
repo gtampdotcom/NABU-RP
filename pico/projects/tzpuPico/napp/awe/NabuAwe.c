@@ -1952,6 +1952,10 @@ void NabuAwe_Start(t_Z80CPU *cpu, const char *folder)
 #endif
     picTimeStart();
     picStart(cpu);
+#ifdef PIC_TMS
+    picTmsTop = AWE_TOP;                                    // A TMS9918A's 192 lines.
+    picTmsH   = AWE_H;
+#endif
     for (int y = 0; y < PIC_LINES; y++)
         picLine[y].on = true;
     picBorder = 0;

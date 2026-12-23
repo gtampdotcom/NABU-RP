@@ -37,7 +37,6 @@ static const t_NappSetting awepSet[] = { { NULL, NULL, NULL } };
 #define NAPD_REDRAW         picRedraw
 #define NAPD_TITLE          "Another World"
 #define NAPD_HINT           "its BANK01 or MEMLIST.BIN"
-#define NAPD_F18A
 #define NAPD_START(c, f)    awePlug(c, f)
 #define NAPD_LINE           NabuAwe_Line
 #define NAPD_RUN            NabuAwe_Run

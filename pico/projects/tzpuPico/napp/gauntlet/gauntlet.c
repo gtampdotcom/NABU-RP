@@ -64,7 +64,6 @@ static void gtpButtonsHelp(void)
 }
 #define NAPD_TITLE          "Gauntlet"
 #define NAPD_HINT           "gauntlet.zip"
-#define NAPD_F18A
 #define NAPD_BEFORE         (nfwFire = napp_cfg_get("swapbuttons", 0) != 0, gtpButtonsHelp())
 #define NAPD_START(c, f)    gtPlug(c, f)
 #define NAPD_LINE           NabuGaunt_Line

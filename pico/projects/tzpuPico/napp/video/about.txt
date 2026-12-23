@@ -1,7 +1,7 @@
 name: Video player
 type: Tools
 short: Plays videos from the SD card.
-needs: An F18A or a PICO9918
+needs: Any NABU; the picture is better with an F18A or a PICO9918
 roms: None
 opens: .mpg .mpeg .nvid
 more: MPEG-1 with sound, or .nvid, a format made for the NABU's screen. Pause, and skip by ten seconds.

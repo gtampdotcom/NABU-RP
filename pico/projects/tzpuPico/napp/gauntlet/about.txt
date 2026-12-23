@@ -1,7 +1,7 @@
 name: Gauntlet
 type: Arcade
 short: The arcade game, from your own MAME set.
-needs: An F18A or a PICO9918
+needs: Any NABU; the picture is better with an F18A or a PICO9918
 roms: None besides gauntlet.zip
 opens: gauntlet.zip (the set gauntlet, revision 14)
 more: The arcade board itself, with its speech. High scores are not kept.

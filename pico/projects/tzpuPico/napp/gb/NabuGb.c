@@ -2465,6 +2465,10 @@ void NabuGb_Start(t_Z80CPU *cpu, uint8_t *romIn, uint32_t size, uint8_t *work)
 
     picTimeStart();
     picStart(cpu);
+#ifdef PIC_TMS
+    picTmsTop = GB_Y0 - 24;                                    // A TMS9918A's 192 lines.
+    picTmsH   = 192;
+#endif
     memset(picBuf, GB_BORDER, sizeof(picBuf));
     for (int y = 0; y < PIC_LINES; y++)
     {

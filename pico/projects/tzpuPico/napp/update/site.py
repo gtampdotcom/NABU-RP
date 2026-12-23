@@ -502,7 +502,7 @@ write(os.path.join(out, 'index.html'), page('NABU-RP: plugins for the NABU PC', 
 <section class="wrap" id="make">
 <h2>Make your own</h2>
 <p>A <code>.nap</code> is a program for the board's own processor, an ARM Cortex-M33. It can use the NABU's VDP, PSG,
-keyboard and joysticks. It also has one of the RP2350B's two cores to itself, and the SD card and WiFi through the ESP32. The kit and its examples are in C, but any language that compiles for that processor can make one.</p>
+keyboard and joysticks. It also has one of the RP2350B's two cores to itself, and the SD card and WiFi through the ESP32.</p>
 <p class="buttons"><a class="button" href="%s/README.md">Read the guide</a><a class="button second" href="%s/hello/hello.c">See the smallest one</a></p>
 </section>
 </main>

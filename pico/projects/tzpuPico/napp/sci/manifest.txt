@@ -1,4 +1,4 @@
 # What SCI opens when it is in the menu's plugins/ folder (see NabuApp.h): what the menu takes to be an SCI game
 # (its RESOURCE.MAP).
-version=0.5
+version=0.6
 kind=sci

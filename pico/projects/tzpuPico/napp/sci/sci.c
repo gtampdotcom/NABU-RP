@@ -35,7 +35,6 @@ static const t_NappSetting scipSet[] = { { NULL, NULL, NULL } };
 #define NAPD_REDRAW         picRedraw
 #define NAPD_TITLE          "SCI"
 #define NAPD_HINT           "a game's RESOURCE.MAP"
-#define NAPD_F18A
 #define NAPD_START(c, f)    sciPlug(c, f)
 #define NAPD_LINE           NabuSci_Line
 #define NAPD_RUN            NabuSci_Run

@@ -45,11 +45,13 @@
 #include "Z80CPU.h"
 #include "Z80.h"
 #include <string.h>
+#include <stdlib.h>
 #include <pico/stdlib.h>
 #include "drivers/NABU/NabuPC.h"
 #include "drivers/NABU/NabuConsole.h"
 #include "drivers/NABU/NabuF18A.h"
 #include "drivers/NABU/NabuSega.h"
+#include "drivers/NABU/NabuMenu.h"
 
 #define SEGA_LINES          262
 #define SEGA_FRAME_US       16667
@@ -86,6 +88,7 @@
 
 // The VDP the program sees.
 static bool      segaOn, segaGG;
+static bool      segaTms, segaG2;                       // A TMS9918A (segaTmsShow); segaG2: set up for mode 4's picture.
 static uint8_t   vram[0x4000], cram[64], reg[16];
 static uint8_t   vLatch, vCode, vBuf, vCramLatch;
 static bool      vSecond;
@@ -1229,6 +1232,8 @@ static void __func_in_RAM(showLegacy)(t_Z80CPU *cpu)
     f18Reg(cpu, 7, reg[7]);
 }
 
+static void segaTmsShow(t_Z80CPU *cpu);
+
 static void __func_in_RAM(show)(t_Z80CPU *cpu)
 {
     uint8_t scroll[256], on[256], patreg[256], attrreg[256];
@@ -1236,6 +1241,11 @@ static void __func_in_RAM(show)(t_Z80CPU *cpu)
     int     fine;
 
     frame++;
+    if (segaTms)
+    {
+        segaTmsShow(cpu);
+        return;
+    }
     if (!(vMode & 0x04))
     {
         showLegacy(cpu);
@@ -1335,6 +1345,160 @@ static void __func_in_RAM(show)(t_Z80CPU *cpu)
         f18Reg(cpu, 25, scroll[255]);
         f18Reg(cpu, 1, 0xC0);
     }
+}
+
+
+// ---------------------------------------------------------------------------
+// A TMS9918A: no tiles of its own to give the Sega's, so the picture is drawn here, a line at a time as the Sega's
+// VDP would (mode 4: tiles, scroll, sprites), and goes to it as Graphics II (NabuG2.inl), the nearest of its 15
+// colours, two in each 8 dots. The Game Gear's 160x144 in the middle. The Sega's own TMS9918A modes go to it as
+// they are: registers, and the VRAM a byte at a time (phys has what it has).
+// ---------------------------------------------------------------------------
+#define G2_HOT(f)           f                       // The firmware's SRAM is full: from flash.
+#include "NabuG2.inl"
+static uint16_t  segaOldAt;
+static uint64_t  segaOldByteAt;
+
+// Line l (0-191) of the picture, as the TMS9918A's colours (tc: the 32 of the CRAM).
+static void segaTmsLine(int l, uint8_t *out, const uint8_t *tc, uint8_t back)
+{
+    int     lines = visibleLines(), top = lines == 224 ? 16 : 0;
+    uint8_t r0 = vR0Line[l], r2 = vR2Line[l], prio[256];
+    int     hs = vHsLine[l];
+
+    if (!vShowLine[l] || (segaGG && (l < 24 || l >= 168)))
+    {
+        memset(out, segaGG ? 1 : back, 256);
+        return;
+    }
+    for (int x = 0; x < 256; x++)
+    {
+        int vs = (r0 & 0x80) && x >= 192 ? 0 : vScroll;
+        int v = l + top + vs, base, nrow;
+        if (lines == 224)
+        {
+            base = ((r2 & 0x0C) << 10) | 0x700;
+            nrow = (v >> 3) & 31;
+        }
+        else
+        {
+            base = (r2 & 0x0E) << 10;
+            v %= 224;
+            nrow = v >> 3;
+        }
+        int      bx = (x - hs) & 255, at = (base + nrow * 64 + (bx >> 3) * 2) & 0x3FFF;
+        uint16_t w  = (uint16_t)(vram[at] | (vram[at + 1] << 8));
+        int      fy = (w & 0x400) ? 7 - (v & 7) : v & 7, b = (w & 0x200) ? bx & 7 : 7 - (bx & 7);
+        const uint8_t *d = &vram[((w & 0x1FF) * 32 + fy * 4) & 0x3FFF];
+        int      c = ((d[0] >> b) & 1) | (((d[1] >> b) & 1) << 1) | (((d[2] >> b) & 1) << 2) | (((d[3] >> b) & 1) << 3);
+        out[x]  = tc[((w & 0x800) ? 16 : 0) + c];
+        prio[x] = (uint8_t)((w & 0x1000) && c != 0);
+    }
+    int base = (reg[5] & 0x7E) << 7, tiles = (reg[6] & 0x04) ? 256 : 0;
+    int zoom = (reg[1] & 1) ? 2 : 1, h = (reg[1] & 2) ? 16 : 8, shown = 0;
+    uint8_t done[32] = { 0 };
+    for (int i = 0; i < 64; i++)
+    {
+        int y = vram[base + i];
+        if (y == 0xD0 && lines == 192)
+            break;
+        y = (y >= 0xE0 ? y - 255 : y + 1) - top;
+        int r = l - y;
+        if (r < 0 || r >= h * zoom)
+            continue;
+        if (++shown > 8)
+            break;
+        int x0 = vram[(base + 128 + i * 2) & 0x3FFF] - ((r0 & 8) ? 8 : 0);
+        int t  = vram[(base + 129 + i * 2) & 0x3FFF] | tiles;
+        if (h == 16)
+            t &= ~1;
+        const uint8_t *d = &vram[(t * 32 + (r / zoom) * 4) & 0x3FFF];
+        for (int k = 0; k < 8 * zoom; k++)
+        {
+            int x = x0 + k, b = 7 - k / zoom;
+            if (x < 0 || x > 255 || (done[x >> 3] & (1 << (x & 7))))
+                continue;
+            int c = ((d[0] >> b) & 1) | (((d[1] >> b) & 1) << 1) | (((d[2] >> b) & 1) << 2) | (((d[3] >> b) & 1) << 3);
+            if (c == 0)
+                continue;
+            done[x >> 3] |= (uint8_t)(1 << (x & 7));
+            if (!prio[x])
+                out[x] = tc[16 + c];
+        }
+    }
+    if (r0 & 0x20)
+        memset(out, back, 8);
+    if (segaGG)
+    {
+        memset(out, 1, 48);
+        memset(out + 208, 1, 48);
+    }
+}
+
+// The Sega's TMS9918A modes: a byte of its VRAM that the TMS9918A does not have yet. False: none.
+static bool segaOldSend(t_Z80CPU *cpu)
+{
+    unsigned i = segaOldAt;
+    for (int n = 0; n < 512; n++, i = (i + 1) & 0x3FFF)
+    {
+        if (phys[i] == vram[i])
+            continue;
+        g2Out(cpu, NABU_IO_VDP_CTRL, (uint8_t)i);
+        g2Out(cpu, NABU_IO_VDP_CTRL, (uint8_t)((i >> 8) | 0x40));
+        g2Out(cpu, NABU_IO_VDP_DATA, vram[i]);
+        phys[i]   = vram[i];
+        segaOldAt = (uint16_t)((i + 1) & 0x3FFF);
+        return true;
+    }
+    segaOldAt = (uint16_t)i;
+    return false;
+}
+
+static bool segaTmsSend(t_Z80CPU *cpu)
+{
+    return segaG2 ? g2Send(cpu) : segaOldSend(cpu);
+}
+
+static void segaTmsShow(t_Z80CPU *cpu)
+{
+    if (!(vMode & 0x04))
+    {
+        if (segaG2)                                     // All of it again.
+        {
+            for (int i = 0; i < 0x4000; i++)
+                phys[i] = (uint8_t)~vram[i];
+            segaG2 = false;
+        }
+        static const uint8_t mask[8] = { 0x02, 0x5B, 0x0F, 0xFF, 0x07, 0x7F, 0x07, 0xFF };     // No interrupts: the NABU's.
+        for (int r = 0; r < 8; r++)
+        {
+            uint8_t v = (uint8_t)((r == 0 ? vMode : reg[r]) & mask[r]);
+            if (r == 1)
+                v |= 0x80;
+            g2Out(cpu, NABU_IO_VDP_CTRL, v);
+            g2Out(cpu, NABU_IO_VDP_CTRL, (uint8_t)(0x80 | r));
+        }
+#ifdef NABU_HOST
+        while (g2Now && segaOldSend(cpu))
+            ;
+#endif
+        return;
+    }
+    if (!segaG2)
+    {
+        g2Start(cpu);
+        segaG2 = true;
+    }
+    uint8_t tc[32], line[256];
+    for (int i = 0; i < 32; i++)
+        tc[i] = g2Near(colour(i));
+    uint8_t back = segaGG ? 1 : tc[16 + (reg[7] & 15)];
+    for (int l = 0; l < 192; l++)
+    {
+        segaTmsLine(l, line, tc, back);
+        g2Put(l, line);
+    }
+    g2Shown(cpu);
 }
 
 // ---------------------------------------------------------------------------
@@ -1509,6 +1673,17 @@ void __func_in_RAM(NabuSega_Line)(t_Z80CPU *cpu)
     if (!segaOn)
         return;
     int sync = visibleLines() == 224 ? 208 : 192;
+    if (segaTms)
+    {
+#ifdef NABU_HOST
+        for (int i = 0; i < G2_LINE_PER; i++)
+            (void)segaTmsSend(cpu);
+#else
+        uint64_t now = time_us_64();
+        if (now >= segaOldByteAt && segaTmsSend(cpu))
+            segaOldByteAt = now + G2_BYTE_US;
+#endif
+    }
 
     // The F18A's frame flag must come up as line 192 starts.
     if (vLine + 1 >= sync - SEGA_WATCH && vLine + 1 <= sync)
@@ -1564,9 +1739,12 @@ void __func_in_RAM(NabuSega_Run)(t_Z80CPU *cpu)
     // Not before its time.
     int      from  = vLine - (visibleLines() == 224 ? 208 : 192);
     uint64_t due   = frameBase + (uint32_t)((from < 0 ? from + SEGA_LINES : from) * SEGA_FRAME_US / SEGA_LINES);
-    uint64_t limit = time_us_64() + 200;
-    while (time_us_64() < due && time_us_64() < limit)
-        tight_loop_contents();
+    uint64_t limit = time_us_64() + 200, at;
+    while ((at = time_us_64()) < due && at < limit)
+    {
+        if (segaTms && at >= segaOldByteAt && segaTmsSend(cpu))
+            segaOldByteAt = at + G2_BYTE_US;
+    }
 }
 #endif
 
@@ -1614,10 +1792,26 @@ void NabuSega_Start(t_Z80CPU *cpu, bool gameGear)
     cycLast    = cycAcc = 0;
 #endif
     paletteFixed();
-    f18Unlock(cpu);
-    f18RegNow(cpu, 15, 0);
-    f18RegNow(cpu, 48, 1);
-    layoutSega(cpu);
+    uint8_t cols, vdp;
+    int8_t  wide = -1;
+    NabuMenu_Screen(&cols, &wide, &vdp);                // As the menu found it: asking again would lock an F18A.
+    segaTms = wide >= 0 ? wide != 1 : !NabuF18A_Present(cpu);
+    segaG2  = false;
+    segaOldAt = 0;
+    segaOldByteAt = 0;
+    if (segaTms)
+    {
+        g2Init(&cpu->_z80PSRAM->RAM[NABU_HCCA_BANK * MEMORY_PAGE_SIZE]);   // No programs from the HCCA meanwhile.
+        for (int i = 0; i < 0x4000; i++)
+            phys[i] = (uint8_t)~vram[i];
+    }
+    else
+    {
+        f18Unlock(cpu);
+        f18RegNow(cpu, 15, 0);
+        f18RegNow(cpu, 48, 1);
+        layoutSega(cpu);
+    }
     segaOn     = true;
     f18Restore = true;
 }

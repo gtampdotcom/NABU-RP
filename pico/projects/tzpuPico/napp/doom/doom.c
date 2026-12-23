@@ -34,7 +34,6 @@ static const t_NappSetting doompSet[] = { { NULL, NULL, NULL } };
 #define NAPD_REDRAW         picRedraw
 #define NAPD_TITLE          "Doom"
 #define NAPD_HINT           "a .wad"
-#define NAPD_F18A
 #define NAPD_START(c, f)    doomPlug(c, f)
 #define NAPD_LINE           NabuDoom_Line
 #define NAPD_RUN            NabuDoom_Run

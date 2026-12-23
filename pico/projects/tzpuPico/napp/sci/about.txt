@@ -1,7 +1,7 @@
 name: Sierra SCI
 type: Games
 short: Sierra's later adventures, such as Space Quest and Quest for Glory.
-needs: An F18A or a PICO9918
+needs: Any NABU; the picture is better with an F18A or a PICO9918
 roms: None: your own copy of a game
 opens: RESOURCE.MAP in the game's folder
 more: Plays SCI0 (16 colours), SCI1 and SCI1.1 (256 colours) games. The joystick moves the pointer and its button clicks. Games are saved to the SD card.

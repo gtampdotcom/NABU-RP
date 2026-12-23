@@ -77,7 +77,7 @@ What several plugins share is in `napp/` itself (`napp.h` and `napp_*`) and in `
 | [`video`](pico/projects/tzpuPico/napp/video) | Video files | `NabuVideo.c` |
 | [`web`](pico/projects/tzpuPico/napp/web) | Web pages | `NabuWeb.c` |
 
-Many of them need an F18A or a PICO9918 in place of the NABU's TMS9918A.
+All of them run on the NABU's own TMS9918A. Most look better with an F18A or a PICO9918, which have more colours and a finer picture.
 
 **No games and no system ROMs are included**, except C-BIOS for the MSX, which is free. Use your own: each machine's go in a folder of its own in
 `nabu/plugins/`, such as `nabu/plugins/coleco/coleco.rom`. The website's ROM page (`docs/roms.html`) has the names and hashes. NABU's ROMs are not

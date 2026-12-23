@@ -20,7 +20,7 @@ static uint8_t *napcCart, *napcBios;
 #define NAPC_HINT           ".nes"
 #define NAPC_ROM_MAX        0x100010
 #define NAPC_AFTER          0
-#define NAPC_WORK           0xC000
+#define NAPC_WORK           (0xC000 + G2_WORK)   // NabuNes_Start's work, and a TMS9918A's picture after it.
 #define NAPC_WHY(r, n)      (NabuNes_Supported(r, n) ? NULL : "Not a NES cartridge it can run")
 #define NAPC_START          NabuNes_Start
 #define NAPC_LINE           NabuNes_Line

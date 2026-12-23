@@ -598,6 +598,10 @@ static void vidPlace(int w, int h)
     vidH  = vidH > 240 ? 240 : vidH;
     vidX0 = ((256 - vidW) / 2) & ~7;
     vidY0 = ((240 - vidH) / 2) & ~7;
+#ifdef PIC_TMS
+    picTmsTop = vidY0;                                    // A TMS9918A's 192 lines.
+    picTmsH   = vidH;
+#endif
     for (int x = 0; x < vidW; x++)
     {
         uint32_t sx = (uint32_t)x * s >> 16;
@@ -750,6 +754,10 @@ static bool vidNvidOpen(void)
     vidH       = hh;
     vidX0      = ((256 - w) / 2) & ~7;
     vidY0      = ((240 - hh) / 2) & ~7;
+#ifdef PIC_TMS
+    picTmsTop = vidY0;                                    // A TMS9918A's 192 lines.
+    picTmsH   = vidH;
+#endif
     vidFps100  = vidU16(h + 10);
     vidNframes = vidU32(h + 12);
     vidRate    = vidU16(h + 16);

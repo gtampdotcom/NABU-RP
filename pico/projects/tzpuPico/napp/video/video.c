@@ -40,7 +40,6 @@ static const t_NappSetting vidpSet[] = { { NULL, NULL, NULL } };
 #define NAPD_PAUSE          vidpPause
 #define NAPD_TITLE          "Video"
 #define NAPD_HINT           ".mpg .nvid"
-#define NAPD_F18A
 #define NAPD_BEFORE         (nfwKeyMode = NFW_KEYS_ARROWS, nfwJoyButton = 0xE7)
 #define NAPD_START(c, f)    vidPlug(c, f)
 #define NAPD_LINE           NabuVideo_Line

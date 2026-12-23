@@ -882,11 +882,6 @@ static bool menuCheckFile(void)
     NabuNative_SetFile(NULL, 0);
     if (console != NCON_GAL && menuNapOnly(console) != NULL)      // (A zip: by what is in it.)
         return menuNeedsNap(console);
-    if (console == NCON_NATIVE && NCON_IS_F18A(menuConsoleOwn(path)) && menuConsoleOwn(path) != NCON_GAL && menu->wide != 1)
-    {
-        menu->err = "Needs an F18A or PICO9918";        // Not every plugin asks.
-        return false;
-    }
     if (NabuDisk_IsImage(path) && console != NCON_NATIVE)   // (A plugin's: its own.)
     {
         char        old[NDISK_DRIVES][NMENU_PATH_LEN];  // Core 0's stack: 336 bytes
@@ -1044,11 +1039,6 @@ static bool menuCheckFile(void)
             return false;
         }
         debugf("NabuMenu: %s from the zip\r\n", strrchr(path, '/') != NULL ? strrchr(path, '/') + 1 : path);
-    }
-    if (NCON_IS_F18A(console) && menu->wide != 1)
-    {
-        menu->err = "Needs an F18A or PICO9918";
-        return false;
     }
     if (console != NCON_NONE)
     {
@@ -1943,17 +1933,6 @@ static void menuFail(const char *err)
     menu->err    = err;
 }
 
-// A Master System or Game Gear cartridge, and nothing to show its picture with.
-static bool menuNoF18A(t_Z80CPU *cpu, const char *name)
-{
-    // A zip: when it is known what is in it (menuCheckFile).
-    // As the menu found at its start: asking again would lock the F18A, and the menu's colours with it.
-    if (!NCON_IS_F18A(menuConsole(name)) || menuConsole(name) == NCON_GAL ||
-        (menu->wide >= 0 ? menu->wide == 1 : NabuF18A_Present(cpu)))
-        return false;
-    menuFail("Needs an F18A or PICO9918");
-    return true;
-}
 
 // The segment as the IPL leaves it, and its marks at the top of RAM. The menu's code in RAM below it then
 // jumps to it. No adapter was needed, so the program gets the real one unless it is one of a set.
@@ -2408,8 +2387,6 @@ static void menuCommand(t_Z80CPU *cpu, uint8_t cmd)
                 break;
             }
             menuJoin(menu->choicePath, menu->dir, menu->entry[idx].name);
-            if (menuNoF18A(cpu, menu->choicePath))
-                break;
             menu->choice = NMENU_BOOT_FILE;
             menu->resume = true;
             menuStartJob(cmd);
@@ -2426,8 +2403,6 @@ static void menuCommand(t_Z80CPU *cpu, uint8_t cmd)
                 menuFail("Not found");
                 break;
             }
-            if (menu->lastType == NMENU_BOOT_FILE && menuNoF18A(cpu, menu->lastPath))
-                break;
             menu->choice = menu->lastType;
             strcpy(menu->choicePath, menu->lastType == NMENU_BOOT_FILE ? menu->lastPath : "");
             menuStartJob(cmd);
@@ -2449,8 +2424,6 @@ static void menuCommand(t_Z80CPU *cpu, uint8_t cmd)
                     break;
                 }
                 snprintf(menu->choicePath, sizeof(menu->choicePath), "%s/%s", folder, menu->saver);
-                if (menu->saver[0] != '*' && menuNoF18A(cpu, menu->choicePath))
-                    break;                                  // (Random, All: which one, in the job)
                 menu->choice = NMENU_BOOT_FILE;
                 menu->resume = (idx & 0xFF) == 1;           // Started in the browser.
                 debugf("NabuMenu: screensaver %s\r\n", menu->choicePath);
@@ -2712,8 +2685,8 @@ const char *NabuMenu_NetInfo(const char *path, int what)
         case NAPP_NET_NEEDS:
             return c == NCON_GAL || menuPlugin(path) != NULL ? NULL : menuNapOnly(c);
 
-        case NAPP_NET_WHY:
-            return NCON_IS_F18A(c) && c != NCON_GAL && menu->wide != 1 ? "Needs an F18A or PICO9918" : NULL;
+        case NAPP_NET_WHY:                              // Every system has a TMS9918A's picture now.
+            return NULL;
 
         case NAPP_NET_ZIP:
             return menuZipPlugin(path);

@@ -1,7 +1,7 @@
 name: Doom
 type: Games
 short: Doom, from your own WAD.
-needs: An F18A or a PICO9918
+needs: Any NABU; the picture is better with an F18A or a PICO9918
 roms: None: your own WAD, the free shareware one too
 opens: .wad
 more: The real engine (doomgeneric, from Chocolate Doom), with sound effects, music and saved games. Keyboard or joystick.

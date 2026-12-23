@@ -1,7 +1,7 @@
 name: Game Boy
 type: Consoles
 short: Game Boy and Game Boy Color cartridges.
-needs: An F18A or a PICO9918
+needs: Any NABU; the picture is better with an F18A or a PICO9918
 roms: None
 opens: .gb .gbc, also zipped
 more: Games' own saves are kept on the SD card. Key 1 shows a Game Boy's picture in grey in place of green.

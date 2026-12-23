@@ -72,7 +72,6 @@ static const t_NappSetting pcpSet[] = { { "CPU", pcpCpu, pcpCpuSet }, { "Video",
 #define NAPD_TITLE          "PC"
 #define NAPD_HINT           ".ima .vfd .img"
 #define NAPD_KEEP           0x8000
-#define NAPD_F18A
 #define NAPD_BEFORE         (nfwKeyMode = NFW_KEYS_RAW)
 #define NAPD_START(c, f)    pcPlug(c, f)
 #define NAPD_LINE           NabuXt_Line

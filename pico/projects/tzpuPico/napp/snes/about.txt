@@ -1,7 +1,7 @@
 name: SNES
 type: Consoles
 short: Super Nintendo cartridges.
-needs: An F18A or a PICO9918
+needs: Any NABU; the picture is better with an F18A or a PICO9918
 roms: None
 opens: .sfc .smc, also zipped
 more: LoROM and HiROM cartridges up to 4 MB. Cartridges with a chip of their own, such as the Super FX, do not run.

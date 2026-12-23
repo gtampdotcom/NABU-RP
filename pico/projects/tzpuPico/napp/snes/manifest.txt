@@ -1,4 +1,4 @@
 # What the SNES opens when it is in the menu's plugins/ folder (see NabuApp.h).
-version=0.6
+version=0.7
 ext=.sfc .smc
 kind=snes

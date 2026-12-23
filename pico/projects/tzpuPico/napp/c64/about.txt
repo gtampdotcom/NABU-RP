@@ -1,7 +1,7 @@
 name: Commodore 64
 type: Computers
 short: Commodore 64 disks, tapes and programs.
-needs: An F18A or a PICO9918
+needs: Any NABU; the picture is better with an F18A or a PICO9918
 roms: basic.901226-01.bin, kernal.901227-03.bin and characters.901225-01.bin (or MAME's c64.zip) in nabu/plugins/c64/
 opens: .d64 .t64 .prg, also zipped
 more: The first program is loaded and started by itself. Games that open files on their disk work; a game's own fast loader does not, so if it asks, turn it off (Jumpman: D). Disks are read only.

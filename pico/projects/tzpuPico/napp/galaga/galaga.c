@@ -28,7 +28,6 @@ static const char *galWhy(const uint8_t *zip, uint32_t size, uint8_t *set)
 #define NAPC_ROM_MAX        0x440000
 #define NAPC_AFTER          0
 #define NAPC_WORK           0x10000
-#define NAPC_F18A
 #define NAPC_WHY(r, n)      galWhy(r, n, work)
 #define NAPC_START(c, r, n, w) NabuGal_Start(c, w)
 #define NAPC_LINE           NabuGal_Line

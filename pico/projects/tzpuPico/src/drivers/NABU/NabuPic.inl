@@ -1394,6 +1394,43 @@ static const uint8_t picGpu[] = {                       // As NabuNes.c's.
 };
 #define PIC_GPU_START       0x34
 
+#ifdef NAPP_PLUGIN
+// ---------------------------------------------------------------------------
+// A TMS9918A (a plugin's, when there is no F18A or PICO9918): the picture as Graphics II (NabuG2.inl). picTmsTop and
+// picTmsH are the lines of picBuf that are the picture (a driver's, before its first picture, or as it changes): 192
+// or fewer are shown as they are, in the middle, more are made 192. Its work is NabuPic's (bank 0), which a TMS9918A
+// does not need.
+// ---------------------------------------------------------------------------
+#include "NabuG2.inl"
+#define PIC_TMS
+static bool      picTms;
+static int       picTmsTop = 0, picTmsH = PIC_LINES;
+
+static void __func_in_RAM(picTmsShow)(t_Z80CPU *cpu)
+{
+    uint8_t idx[PIC_COLOURS], line[256];
+    int     top = picTmsTop, h = picTmsH < 1 ? 1 : picTmsH, off = h < 192 ? (192 - h) / 2 : 0;
+
+    for (int i = 0; i < PIC_COLOURS; i++)
+        idx[i] = g2Near(picRgb[i]);
+    picRgbNew = false;
+    for (int y = 0; y < 192; y++)
+    {
+        int sy = h <= 192 ? y - off : y * h / 192;
+        if (sy < 0 || sy >= h || top + sy >= PIC_LINES)
+            memset(line, 1, sizeof(line));
+        else
+        {
+            const PIC_PIX *src = picBuf[top + sy];
+            for (int x = 0; x < 256; x++)
+                line[x] = idx[src[x] % PIC_COLOURS];
+        }
+        g2Put(y, line);
+    }
+    g2Shown(cpu);
+}
+#endif
+
 #ifdef PIC_BIG
 static void picBigLeave(t_Z80CPU *cpu);
 #endif
@@ -1403,6 +1440,13 @@ static void picRegs(t_Z80CPU *cpu)
 {
     uint8_t sat[128];
 
+#ifdef PIC_TMS
+    if (picTms)
+    {
+        g2Start(cpu);
+        return;
+    }
+#endif
     f18Unlock(cpu);
     f18RegNow(cpu, 1, 0x80);
     f18RegNow(cpu, 15, 0);
@@ -1484,6 +1528,11 @@ static void picStart(t_Z80CPU *cpu)
     picCell   = (void *)(work + PIC_MEMBERS * 8 + PIC_POOL * 4);
     picSeen   = (void *)(work + PIC_MEMBERS * 8 + PIC_POOL * 4 + 960 * 4);
     picCellErr = picSeen + 960;
+#ifdef PIC_TMS
+    picTms = !NabuF18A_Present(cpu);
+    if (picTms)
+        g2Init(work);
+#endif
 
 #ifdef PIC_DEFER
     f18QLen = 0;
@@ -1588,6 +1637,10 @@ static void picBigLeave(t_Z80CPU *cpu)
 
 static void __func_in_RAM(picHeal)(t_Z80CPU *cpu)
 {
+#ifdef PIC_TMS
+    if (picTms)
+        return;
+#endif
 #ifdef PIC_BIG
     if (picBig)
         return;
@@ -1815,6 +1868,13 @@ static void __func_in_RAM(picShow)(t_Z80CPU *cpu)
     int             segs, splits = 0;
     bool            plain = picPlain > 0;
 
+#ifdef PIC_TMS
+    if (picTms)
+    {
+        picTmsShow(cpu);
+        return;
+    }
+#endif
 #ifdef PIC_SPRITES
     picSprites(cpu);
 #endif
@@ -2240,6 +2300,10 @@ static bool __func_in_RAM(picCommit)(t_Z80CPU *cpu)
 // On to the next line. The F18A's frame flag must come up as line 240 (PIC_FLAG_Y) starts. False: not yet.
 static bool __func_in_RAM(picStep)(t_Z80CPU *cpu)
 {
+#ifdef PIC_TMS
+    if (picTms)
+        g2Line(cpu);
+#endif
     if (picY + 1 >= PIC_FLAG_Y - PIC_WATCH && picY + 1 <= PIC_FLAG_Y)
     {
         bool flag = PIC_FLAG(cpu);
@@ -2308,6 +2372,13 @@ static void __func_in_RAM(picPace)(void)
     int      from  = picY - PIC_FLAG_Y;
     uint64_t due   = picBase + picShift + (uint32_t)((from < 0 ? from + PIC_TV_LINES : from) * PIC_FRAME_US / PIC_TV_LINES);
     uint64_t limit = time_us_64() + 200;
+#ifdef PIC_TMS
+    if (picTms)
+    {
+        g2Wait(&nfwCpu, due, limit);
+        return;
+    }
+#endif
     while (time_us_64() < due && time_us_64() < limit)
         tight_loop_contents();
 }
@@ -2871,6 +2942,10 @@ static void picOutStart(void)
 
 static void __func_in_RAM(picOut)(t_Z80CPU *cpu)
 {
+#ifdef PIC_TMS
+    if (picTms)
+        return;
+#endif
 #ifdef NABU_HOST
     static int     lastY, credit;
     static int32_t base;

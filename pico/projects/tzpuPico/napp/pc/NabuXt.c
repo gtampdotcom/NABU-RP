@@ -2569,10 +2569,105 @@ static void pvText(int cols)                            // F18A text, 40 or 80 c
     pvCols = cols;
 }
 
+#ifdef PIC_TMS
+// A TMS9918A (NabuPic.inl's Graphics II): text as 40 columns of 6 dots, 24 rows, each in its colours. Of 80 columns or 25
+// rows, the 40x24 that the cursor is in. Letters, digits and signs (20-7E) are the menu's font, the rest the PC's without
+// its dots 1 and 6 (the lines of boxes still meet).
+static int      pvX0, pvY0;
+static bool     pvTmsNew;
+static uint8_t  pvSix[256];
+
+static void pvTmsText(int cols)
+{
+    for (int b = 0; b < 256; b++)
+        pvSix[b] = (uint8_t)(((b & 0x80) >> 2) | ((b & 0x3C) >> 1) | (b & 0x01));
+    g2Start(pcCpu);
+    memset(pvName, 0, sizeof(pvName));
+    memset(pvAttr, 0, sizeof(pvAttr));
+    pvX0 = pvY0 = 0;
+    pvTmsNew = true;
+    pvKind = PV_TEXT;
+    pvCols = cols;
+}
+
+static void pvTmsFrame(int cols, uint32_t start, uint32_t cur, bool blink, bool phase, bool curOn)
+{
+    int ci = (int)(((cur - start) & 0x3FFF) / 2), crow = ci / cols, ccol = ci % cols;
+    if (cols == 80 && ci < 80 * PV_ROWS)
+        pvX0 = ccol < pvX0 ? 0 : ccol >= pvX0 + 40 ? 40 : pvX0;
+    else if (cols != 80)
+        pvX0 = 0;
+    if (ci < cols * PV_ROWS)
+        pvY0 = crow >= pvY0 + 24 ? 1 : crow < pvY0 ? 0 : pvY0;
+    bool same = !pvTmsNew;
+    for (int r = 0; r < 24; r++)
+    {
+        for (int c = 0; c < 40; c++)
+        {
+            int      i  = (pvY0 + r) * cols + pvX0 + c;
+            uint32_t a  = (start + (uint32_t)i * 2) & 0x3FFF;
+            uint8_t  ch = pcVram[a], at = pcVram[a + 1];
+            uint8_t  fg = at & 15, bg = (at >> 4) & (blink ? 7 : 15);
+            if (blink && (at & 0x80) && phase)
+                fg = bg;
+            if (curOn && a == (cur & 0x3FFF))
+            {
+                uint8_t t = fg;
+                fg = bg;
+                bg = t;
+            }
+            if (!(cgaMode & 8))
+                fg = bg = 0;
+            int k = r * 40 + c;
+            uint8_t col = (uint8_t)((fg << 4) | bg);
+            if (pvName[k] != ch || pvAttr[k] != col)
+            {
+                pvName[k] = ch;
+                pvAttr[k] = col;
+                same = false;
+            }
+        }
+    }
+    if (same)
+        return;
+    pvTmsNew = false;
+    uint8_t tc[16];
+    for (int i = 0; i < 16; i++)
+        tc[i] = g2Near(pcRgb[i]);
+    for (int r = 0; r < 24; r++)
+    {
+        for (int l = 0; l < 8; l++)
+        {
+            uint8_t line[256];
+            memset(line, 1, sizeof(line));
+            for (int c = 0; c < 40; c++)
+            {
+                int     k = r * 40 + c;
+                uint8_t ch = pvName[k], fg = tc[pvAttr[k] >> 4], bg = tc[pvAttr[k] & 15];
+                uint8_t bits = ch >= 0x20 && ch < 0x7F ? (uint8_t)(napp->font[ch * 8 + l] >> 2) : pvSix[xtFont[ch * 8 + l]];
+                uint8_t *d = &line[8 + c * 6];
+                for (int b = 0; b < 6; b++)
+                    d[b] = (bits & (0x20 >> b)) ? fg : bg;
+            }
+            g2Put(r * 8 + l, line);
+        }
+    }
+    g2Shown(pcCpu);
+}
+#endif
+
 static void pvGraphics(void)
 {
 #ifdef NABU_HOST
     pcLog("XTV graphics at frame %u", (unsigned)pcFrames);
+#endif
+#ifdef PIC_TMS
+    if (picTms)
+    {
+        picStart(pcCpu);                                // Graphics II, as NabuPic.inl's.
+        pvKind = PV_GRAPHICS;
+        return;
+    }
 #endif
     f18Unlock(pcCpu);
     f18RegNow(pcCpu, 1, 0x80);                          // Off while it changes.
@@ -2588,12 +2683,23 @@ static void pvGraphics(void)
 static void pvTextFrame(void)
 {
     int      cols  = (cgaMode & 1) ? 80 : 40;
+#ifdef PIC_TMS
+    if (picTms && (pvKind != PV_TEXT || pvCols != cols))
+        pvTmsText(cols);
+#endif
     if (pvKind != PV_TEXT || pvCols != cols)
         pvText(cols);
     uint32_t start = (uint32_t)((cgaReg[12] << 8) | cgaReg[13]) * 2;
     uint32_t cur   = (uint32_t)((cgaReg[14] << 8) | cgaReg[15]) * 2;
     bool     blink = (cgaMode & 0x20) != 0, phase = (pcFrames >> 4) & 1;
     bool     curOn = (cgaReg[10] & 0x60) != 0x20 && ((pcFrames >> 3) & 1);
+#ifdef PIC_TMS
+    if (picTms)
+    {
+        pvTmsFrame(cols, start, cur, blink, phase, curOn);
+        return;
+    }
+#endif
     for (int i = 0; i < cols * PV_ROWS; i++)
     {
         uint32_t a  = (start + (uint32_t)i * 2) & 0x3FFF;
@@ -3153,6 +3259,13 @@ void NabuXt_Start(t_Z80CPU *cpu, const char *path)
     memset(picRgb, 0, sizeof(picRgb));
     picRgbNew = true;
     picTimeStart();
+#ifdef PIC_TMS
+    picTms = !NabuF18A_Present(cpu);                    // Its text is Graphics II as well (pvTmsText).
+    if (picTms)
+        g2Init(&cpu->_z80PSRAM->RAM[NABU_HCCA_BANK * MEMORY_PAGE_SIZE]);
+    picTmsTop = PC_TOP;
+    picTmsH   = 200;
+#endif
     pvKind = PV_NONE;
     pcAy(7, 0x7E);                                      // Tone A only; the NABU's directions: A out, B in.
     pcAy(8, 0);

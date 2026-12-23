@@ -2111,6 +2111,10 @@ void NabuC64_Start(t_Z80CPU *cpu, const uint8_t *roms, const uint8_t *file, uint
     PIC_BEGIN();
     picTimeStart();
     picStart(cpu);
+#ifdef PIC_TMS
+    picTmsTop = 20;                                    // A TMS9918A's 192 lines.
+    picTmsH   = 200;
+#endif
     for (int y = 0; y < PIC_LINES; y++)
     {
         picLine[y].on = true;
