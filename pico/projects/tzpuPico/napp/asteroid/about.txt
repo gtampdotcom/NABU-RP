@@ -1,0 +1,20 @@
+name: Asteroids
+type: Arcade
+short: The arcade game, from your own MAME set.
+roms: None besides asteroid.zip
+opens: asteroid.zip, asteroid1.zip or asteroid2.zip (MAME's, by those names)
+more: The arcade board itself, its lines drawn as they come. Fire puts a coin in and starts; hold up as well for two players, in turns. One button is enough: left and right turn the ship, up is thrust, down is hyperspace, and fire shoots. A second button is hyperspace too. The colour of the lines, the number of ships and the language are in the menu (TV/NABU).
+picture: Asteroids on a NABU, the same on every VDP
+icon:
+............
+...######...
+..#......#..
+.#.......#..
+.#......#...
+.#.......#..
+..#.......#.
+..#.......#.
+...#.....#..
+....#...#...
+.....###....
+............
