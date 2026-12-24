@@ -11,6 +11,7 @@ gauntlet.nap	475848	3	C1E6D3BD	0.7	Gauntlet
 gb.nap	79368	2	3DE2E8FE	0.7	Game Boy
 intv.nap	67756	2	B2E89338	1.1	Intellivision
 lynx.nap	180120	3	7CDBF376	0.1	Atari Lynx
+mspacman.nap	144696	3	D5D303BA	0.1	Ms. Pac-Man
 nes.nap	97564	2	A03C7440	0.7	NES
 pc.nap	170392	2	F212A393	1.0	PC
 pce.nap	71664	3	5E48F517	0.7	PC Engine
