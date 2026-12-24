@@ -26,5 +26,5 @@ stars.nap	2568	2	5A197BDB		Stars
 storm.nap	16464	2	090F900E		Lightning Storm
 toasters.nap	24640	2	EB8CB3BE		Winged Toasters
 train.nap	14044	2	EBE2B092		Train Journey
-tunnel.nap	17384	2	01501946		Tunnel
+tunnel.nap	18072	2	ECC3148C		Tunnel
 worms.nap	11556	2	3BE9FE08		Worms
