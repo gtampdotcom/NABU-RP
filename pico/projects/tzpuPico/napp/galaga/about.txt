@@ -4,6 +4,7 @@ short: The arcade game, from your own MAME set.
 roms: None besides galaga.zip
 opens: galaga.zip, with 51xx.bin and 54xx.bin in it
 more: The arcade board itself: three Z80s and its custom chips. Key 3 makes the picture as narrow as the arcade's monitor.
+picture: Galaga on a NABU with an F18A or a PICO9918
 icon:
 ............
 .....##.....

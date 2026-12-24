@@ -21,6 +21,10 @@ out = sys.argv[2] if len(sys.argv) > 2 else os.path.normpath(os.path.join(NAPP, 
 ssrc = sys.argv[3] if len(sys.argv) > 3 else os.path.join(NAPP, 'build', 'savers')
 plug = os.path.join(out, 'plugins')
 sav = os.path.join(out, 'screensavers')
+def pngsize(f):
+    with open(f, 'rb') as h:
+        b = h.read(24)
+    return int.from_bytes(b[16:20], 'big'), int.from_bytes(b[20:24], 'big')
 TYPES = ['Consoles', 'Computers', 'Arcade', 'Games', 'Tools']
 E = html.escape
 
@@ -367,9 +371,9 @@ for a in all_:
     pic = ''
     if os.path.exists(shot):
         shutil.copyfile(shot, os.path.join(out, 'img', a['id'] + '.png'))
-        pic = '''<figure class="crt"><img src="../../img/%s.png" width="480" height="400" alt="%s">
-<figcaption>%s</figcaption></figure>''' % ((a['id'], E(a['picture']), E(a['picture'])) if 'picture' in a else     # about.txt's: not the menu.
-            (a['id'], 'The help and settings screen of %s, with its controls' % E(a['name']), 'Its menu on the NABU: press TV/NABU while it runs'))
+        pic = '''<figure class="crt"><img src="../../img/%s.png" width="%d" height="%d" alt="%s">
+<figcaption>%s</figcaption></figure>''' % ((a['id'], *pngsize(shot), E(a['picture']), E(a['picture'])) if 'picture' in a else     # about.txt's: not the menu.
+            (a['id'], *pngsize(shot), 'The help and settings screen of %s, with its controls' % E(a['name']), 'Its menu on the NABU: press TV/NABU while it runs'))
     facts = ''.join('<div><dt>%s</dt><dd>%s</dd></div>' % (t, E(a[k])) for k, t in (('opens', 'Opens'), ('roms', 'System ROMs')) if a.get(k))
     write(os.path.join(plug, a['id'], 'index.html'), page(a['name'] + ' for the NABU', '''<main class="wrap">
 <p class="back"><a href="../../index.html#plugins">All plugins</a></p>
