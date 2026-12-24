@@ -18,18 +18,22 @@ static t_P     at[2][9][COLS_MAX + 1];          // The blocks' corners, front an
 
 static void blocks(void)
 {
-    int len = (int)strlen(text), top = 8, low = -1;
-    wide = len * 6 - 1;
-    for (int r = 0; r < 8; r++)
-        for (int c = 0; c < wide; c++)
-            if (napp->font[(uint8_t)text[c / 6] * 8 + r] & (0x80 >> c % 6))
-            {
-                block[r][c + 1] = 1;
-                top = r < top ? r : top;
-                low = r;
-            }
+    int len = (int)strlen(text), top = 8, low = -1, left = COLS_MAX, right = -1;
+    for (int pass = 0; pass < 2; pass++)        // Where its dots begin and end (the font's first column is empty), then they.
+        for (int r = 0; r < 8; r++)
+            for (int c = 0; c < len * 6; c++)
+                if (napp->font[(uint8_t)text[c / 6] * 8 + r] & (0x80 >> c % 6))
+                {
+                    if (pass)
+                        block[r][c - left + 1] = 1;
+                    top   = r < top ? r : top;
+                    low   = r > low ? r : low;
+                    left  = c < left ? c : left;
+                    right = c > right ? c : right;
+                }
     if (low < 0)
-        top = 0, low = 7;
+        top = 0, low = 7, left = 0, right = len * 6 - 1;
+    wide  = right - left + 1;
     first = top;
     high  = low - top + 1;
 }
@@ -40,8 +44,11 @@ static void face(int k0, int r0, int c0, int k1, int r1, int c1, int k2, int r2,
     poly(p, 4, c);
 }
 
-static void textDraw(float cx, float cy, float a, float b, float g, float size)
+// The blocks' corners, turned: *cx and *cy, its middle, are moved to have all of it on the screen. Bit 0: it was at the left
+// or the right, 1: at the top or the bottom.
+static int corners(float *cx, float *cy, float a, float b, float g, float size)
 {
+    float l = 1e6f, r1 = -1e6f, t = 1e6f, b1 = -1e6f;
     float sa = nsin(a), ca = ncos(a), sb = nsin(b), cb = ncos(b), sg = nsin(g), cg = ncos(g);
     float far = size * (float)wide * 1.6f + 90;                     // How far away it is looked at from.
     for (int k = 0; k < 2; k++)
@@ -51,8 +58,27 @@ static void textDraw(float cx, float cy, float a, float b, float g, float size)
                 float x = ((float)c - (float)wide / 2) * size, y = ((float)r - (float)high / 2) * size * 1.15f, z = (k ? THICK : -THICK) * size / 2;
                 float x1 = x * ca + z * sa, z1 = z * ca - x * sa, y1 = y * cb - z1 * sb, z2 = z1 * cb + y * sb;
                 float q  = far / (far + z2);
-                at[k][r][c] = (t_P){ cx + (x1 * cg - y1 * sg) * q, cy + (x1 * sg + y1 * cg) * q };
+                t_P   p  = { (x1 * cg - y1 * sg) * q, (x1 * sg + y1 * cg) * q };
+                l  = p.x < l ? p.x : l;
+                r1 = p.x > r1 ? p.x : r1;
+                t  = p.y < t ? p.y : t;
+                b1 = p.y > b1 ? p.y : b1;
+                at[k][r][c] = p;
             }
+    float x = clampf(*cx, 2 - l, W - 2 - r1), y = clampf(*cy, 2 - t, H - 2 - b1);
+    int   hit = (x != *cx) | (y != *cy) << 1;
+    *cx = x;
+    *cy = y;
+    for (int k = 0; k < 2; k++)
+        for (int r = 0; r <= high; r++)
+            for (int c = 0; c <= wide; c++)
+                at[k][r][c].x += x, at[k][r][c].y += y;
+    return hit;
+}
+
+static void textDraw(float a, float b)
+{
+    float sa = nsin(a), ca = ncos(a), sb = nsin(b);
     // Which side of the slab is seen, by the way its corners go round.
     const t_P *o = &at[0][0][0], *u = &at[0][0][wide], *v = &at[0][high][0];
     bool front = (u->x - o->x) * (v->y - o->y) - (u->y - o->y) * (v->x - o->x) > 0;
@@ -125,7 +151,6 @@ NAPP_MAIN
     drawAll();
     float size = 176.0f / (float)(wide < 23 ? 23 : wide), x = rndf(100, 156), y = rndf(80, 110), dx = 0.42f, dy = 0.31f;
     float ta = rndf(0, 6), tb = rndf(0, 6), tg = rndf(0, 6), extra = 0;
-    float mx = 34, my = 50;                     // How far its middle goes.
     while (!svWoken())
     {
         ta += 0.013f * (float)n;
@@ -143,11 +168,13 @@ NAPP_MAIN
         }
         x += dx * (float)n;
         y += dy * (float)n;
-        bool hit = false;
-        if (x < W / 2 - mx || x > W / 2 + mx)
-            dx = x < W / 2 ? 0.42f : -0.42f, hit = true;
-        if (y < H / 2 - my || y > H / 2 + my)
-            dy = y < H / 2 ? 0.31f : -0.31f, hit = true;
+        float a = 0.95f * nsin(ta) + extra, b = 0.5f * nsin(tb);
+        int   edge = corners(&x, &y, a, b, 0.22f * nsin(tg), size);
+        bool  hit = false;
+        if ((edge & 1) && (x > W / 2) == (dx > 0))
+            dx = -dx, hit = true;
+        if ((edge & 2) && (y > H / 2) == (dy > 0))
+            dy = -dy, hit = true;
         if (hit && !more)
         {
             set = (set + 1) % (int)(sizeof(sets) / 3);
@@ -155,7 +182,7 @@ NAPP_MAIN
             sceneColours(rgb, tms);
         }
         drawBegin();
-        textDraw(x, y, 0.95f * nsin(ta) + extra, 0.5f * nsin(tb), 0.22f * nsin(tg), size);
+        textDraw(a, b);
         drawEnd();
         n = drawShow(2, rgb);
         if (more)

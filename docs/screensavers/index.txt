@@ -8,7 +8,7 @@ DigiRain purple.nabu	3876	0	458AAEE4		DigiRain purple
 fire.nap	9132	2	27F6FC9D		Fire
 fireworks.nap	14808	2	1A50FF0E		Fireworks
 fishtank.nap	49652	2	FC43A9C1		Fish Tank
-flytext.nap	15652	2	B484928C		Flying Text
+flytext.nap	16764	2	776E7F45		Flying Text
 kaleido.nap	13724	2	0DC65234		Kaleidoscope
 lava.nap	13616	2	18EC5C05		Lava Lamp
 life.nap	6416	2	A3034BC6		Life
