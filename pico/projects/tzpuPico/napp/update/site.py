@@ -367,8 +367,9 @@ for a in all_:
     pic = ''
     if os.path.exists(shot):
         shutil.copyfile(shot, os.path.join(out, 'img', a['id'] + '.png'))
-        pic = '''<figure class="crt"><img src="../../img/%s.png" width="480" height="400" alt="The help and settings screen of %s, with its controls">
-<figcaption>Its menu on the NABU: press TV/NABU while it runs</figcaption></figure>''' % (a['id'], E(a['name']))
+        pic = '''<figure class="crt"><img src="../../img/%s.png" width="480" height="400" alt="%s">
+<figcaption>%s</figcaption></figure>''' % ((a['id'], E(a['picture']), E(a['picture'])) if 'picture' in a else     # about.txt's: not the menu.
+            (a['id'], 'The help and settings screen of %s, with its controls' % E(a['name']), 'Its menu on the NABU: press TV/NABU while it runs'))
     facts = ''.join('<div><dt>%s</dt><dd>%s</dd></div>' % (t, E(a[k])) for k, t in (('opens', 'Opens'), ('roms', 'System ROMs')) if a.get(k))
     write(os.path.join(plug, a['id'], 'index.html'), page(a['name'] + ' for the NABU', '''<main class="wrap">
 <p class="back"><a href="../../index.html#plugins">All plugins</a></p>
