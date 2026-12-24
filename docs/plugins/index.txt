@@ -9,6 +9,7 @@ doom.nap	440832	3	67F77ABD	0.6	Doom
 galaga.nap	176180	3	DC28BA67	0.6	Galaga
 gauntlet.nap	475848	3	C1E6D3BD	0.7	Gauntlet
 gb.nap	79368	2	3DE2E8FE	0.7	Game Boy
+gng.nap	197264	3	E9430003	0.1	Ghosts'n Goblins
 intv.nap	67756	2	B2E89338	1.1	Intellivision
 lynx.nap	180120	3	7CDBF376	0.1	Atari Lynx
 mspacman.nap	144696	3	D5D303BA	0.1	Ms. Pac-Man

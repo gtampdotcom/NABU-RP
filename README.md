@@ -66,6 +66,7 @@ What several plugins share is in `napp/` itself (`napp.h` and `napp_*`) and in `
 | [`galaga`](pico/projects/tzpuPico/napp/galaga) | Galaga | `NabuGal.c`, `galaga/` |
 | [`gauntlet`](pico/projects/tzpuPico/napp/gauntlet) | Gauntlet | `NabuGaunt.c`, `m68k.inl`, `tms5220.inl` |
 | [`gb`](pico/projects/tzpuPico/napp/gb) | Game Boy and Game Boy Color | `NabuGb.c` |
+| [`gng`](pico/projects/tzpuPico/napp/gng) | Ghosts'n Goblins | `NabuGng.c`, `gngboard.c` (the 6809 is in `vectrex/`, the Z80 in `galaga/`) |
 | [`intv`](pico/projects/tzpuPico/napp/intv) | Intellivision | `intv.c`, `sp0256.inl` |
 | [`lynx`](pico/projects/tzpuPico/napp/lynx) | Atari Lynx | `lynx.c`, `handy/` |
 | [`mspacman`](pico/projects/tzpuPico/napp/mspacman) | Ms. Pac-Man and Pac-Man | `NabuPac.c`, `pacboard.c` (the Z80 is in `galaga/`) |
@@ -164,7 +165,7 @@ trademarks, named here only to say what this is made from and for.
 With work by others, each under its own licence, named in the sources:
 the [Z80 library](https://github.com/redcode/Z80) (Manuel Sainz de Baranda y Goñi),
 [doomgeneric](https://github.com/ozkl/doomgeneric) and Chocolate Doom (id Software, Simon Howard and others),
-[MAME](https://github.com/mamedev/mame) (Galaga's, Gauntlet's and Ms. Pac-Man's boards, the CoCo 3's characters, and how many chips behave), Musashi (Karl Stenerud),
+[MAME](https://github.com/mamedev/mame) (Galaga's, Gauntlet's, Ghosts'n Goblins' and Ms. Pac-Man's boards, the CoCo 3's characters, and how many chips behave), Musashi (Karl Stenerud),
 [ScummVM](https://www.scummvm.org) (what is known of AGI, SCI and Another World), the Parrot Cart plugins,
 [Handy](https://github.com/libretro/libretro-handy) (K. Wilkins, zlib; the Atari Lynx, by way of [parrot-plugin-lynx](https://github.com/plasticbugs/parrot-plugin-lynx)),
 [C-BIOS](http://cbios.sourceforge.net/), [BearSSL](https://bearssl.org) (Thomas Pornin),

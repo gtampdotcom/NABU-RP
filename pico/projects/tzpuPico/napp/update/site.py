@@ -267,7 +267,7 @@ GAMES = [
 ANYWHERE = [
     ('Commodore 64', '.d64 .t64 .prg'), ('Doom', 'a .wad'), ('Sierra AGI games', 'a folder with LOGDIR, or a .zip of it'),
     ('Sierra SCI games', 'a folder with RESOURCE.MAP'), ('Another World', 'a folder with BANK01 or MEMLIST.BIN'),
-    ('Arcade games', "MAME's galaga.zip, gauntlet.zip, mspacman.zip or pacman.zip"), ('NABU programs', '.nabu'), ('Text', '.txt and the like'),
+    ('Arcade games', "MAME's galaga.zip, gauntlet.zip, gng.zip, mspacman.zip or pacman.zip"), ('NABU programs', '.nabu'), ('Text', '.txt and the like'),
     ('Videos', '.mpg .nvid'), ('Web pages', '.htm .html .url'),
 ]
 def gameread(n, names, any_, only):
@@ -304,7 +304,7 @@ zips += [('nabu/screensavers/' + n, os.path.join(sav, n)) for n in (savers(ssrc)
 zips += [('NABU-RP licences/' + to, os.path.join(*at)) for to, at in (
     ('NABU-RP and picoZ80 - NOTICE.txt', (ROOT, 'NOTICE')), ('NABU-RP and picoZ80 - GPL.txt', (ROOT, 'LICENSE-SOFTWARE.txt')),
     ('BearSSL (update.nap).txt', (NAPP, 'bearssl', 'LICENSE.txt')), ('Doom.txt', (NAPP, 'doom', 'doom', 'COPYING')),
-    ('Galaga.txt', (NAPP, 'galaga', 'galaga', 'LICENSE')), ('Galaga and Ms. Pac-Man (MAME and others).txt', (NAPP, 'galaga', 'galaga', 'THIRD-PARTY.md')), ('Vectrex (Parrot Cart).txt', (NAPP, 'vectrex', 'LICENSE.parrot-vectrex')),
+    ('Galaga.txt', (NAPP, 'galaga', 'galaga', 'LICENSE')), ('Galaga, Ms. Pac-Man and Ghosts\'n Goblins (MAME and others).txt', (NAPP, 'galaga', 'galaga', 'THIRD-PARTY.md')), ('Vectrex (Parrot Cart).txt', (NAPP, 'vectrex', 'LICENSE.parrot-vectrex')),
     ('CoCo 3 characters (MAME).txt', (NAPP, 'coco3', 'LICENSE.mame')),
     ('DigiRain.txt', (sav, 'DigiRain-LICENSE.txt'))) if os.path.exists(os.path.join(*at))]
 ztext = '''NABU-RP: the plugins and screensavers for the SD card of a picoZ80 in a NABU PC
@@ -570,7 +570,7 @@ write(os.path.join(out, 'roms.html'), page('System ROMs for NABU-RP', '''<main c
 <pre>Get-FileHash -Algorithm SHA1 *.* | Format-List Path, Hash</pre>
 <p>On Linux use <code>sha1sum *</code>, and on a Mac <code>shasum *</code>.</p>
 <h2>Arcade games</h2>
-<p>Galaga, Gauntlet and Ms. Pac-Man are whole games, not system ROMs. Put MAME's <code>galaga.zip</code>, <code>gauntlet.zip</code>, <code>mspacman.zip</code> or <code>pacman.zip</code> with your games, for example in <code>nabu/arcade</code>, and start it from the menu.</p>
+<p>Galaga, Gauntlet, Ghosts'n Goblins and Ms. Pac-Man are whole games, not system ROMs. Put MAME's <code>galaga.zip</code>, <code>gauntlet.zip</code>, <code>gng.zip</code>, <code>mspacman.zip</code> or <code>pacman.zip</code> with your games, for example in <code>nabu/arcade</code>, and start it from the menu.</p>
 </main>''' % (tree, ''.join('<h3 id="%s">%s: <code>nabu/plugins/%s</code></h3>\n%s<div class="wide"><table class="roms">\n<tr><th>File</th><th>Bytes</th><th>What it is</th><th>SHA-1</th></tr>\n%s</table></div>\n' % (
     k, E(n), k, '<p>%s</p>\n' % t if t else '', ''.join('<tr><td><code>%s</code></td><td>%s</td><td>%s</td><td><code>%s</code></td></tr>\n' % (f, format(b, ','), E(w), h) for f, b, h, w in fs)) for n, k, t, fs in ROMS)), '', 'Install'))
 
