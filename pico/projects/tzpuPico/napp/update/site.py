@@ -65,7 +65,7 @@ def icon(a):
 
 def page(title, body, up, here=''):
     nav = ''.join('<a href="%s%s"%s>%s</a>' % (up, h, ' aria-current="page"' if t == here else '', t)
-                  for h, t in (('index.html#plugins', 'Plugins'), ('index.html#screensavers', 'Screensavers'), ('index.html#install', 'Install'), ('index.html#make', 'Make your own')))
+                  for h, t in (('index.html#plugins', 'Plugins'), ('screensavers.html', 'Screensavers'), ('index.html#install', 'Install'), ('index.html#make', 'Make your own')))
     return '''<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -344,16 +344,24 @@ tsize = os.path.getsize(os.path.join(out, TAR)) / 1048576
 ztip = 'all %d plugins, %d screensavers and update.nap' % (len(all_), nsav)
 print('%s: %s, %.1f MB' % (ZIP, ztip, zsize))
 
-saversec = '' if not nsav else '''<section class="wrap" id="screensavers">
-<h2>Screensavers</h2>
+# They have a page of their own; the front page says where.
+if nsav:
+    write(os.path.join(out, 'screensavers.html'), page('Screensavers for the NABU: NABU-RP', '''<main class="wrap">
+<p class="back"><a href="index.html#screensavers">Back to the front page</a></p>
+<h1>Screensavers</h1>
 <p>The boot menu starts one when nothing is pressed for a while. Get them with update.nap (<b>Show the screensavers</b>), or put them in
 <code>nabu/screensavers</code> on the SD card, then choose one in the menu's Settings.</p>
 <ul class="savers">
 %s</ul>
 <p class="small">Digital rain is copyright 2023 Erik E. Johnson: <a href="screensavers/DigiRain-LICENSE.txt">its licence</a>,
 <a href="%s/savers/digirain">its source with our changes</a>, and <a href="https://github.com/eej/nabudigirain">the original</a>.</p>
+</main>''' % (scards, SRC), '', 'Screensavers'))
+saversec = '' if not nsav else '''<section class="wrap" id="screensavers">
+<h2>Screensavers</h2>
+<p>There are %d for the boot menu to start when nothing is pressed for a while.</p>
+<p class="buttons"><a class="button" href="screensavers.html">See the screensavers</a></p>
 </section>
-''' % (scards, SRC)
+''' % nsav
 
 all_.sort(key=lambda a: a['name'].lower())
 # A plugin that has a game folder: what it opens, from GAMES, with every name of that folder.
