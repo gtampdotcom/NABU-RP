@@ -196,6 +196,21 @@ static uint32_t        xexAt;
 static uint16_t        xexFirst;
 static bool            xexLoading;
 #define A8_XEX_BACK     0xE47A                          // RBLOKV (the tape's): a trap, as INIT goes back.
+#ifdef A8_FUJI                                         // A FujiNet (the plugin's, napp_fuji.inl).
+static uint8_t        *a8NetIn(uint32_t *max);          // Where what a command brings goes.
+static int             a8NetStart(uint8_t dev, uint8_t cmd, uint8_t a1, uint8_t a2, uint32_t n);
+static int             a8NetPoll(void);                 // As the start: how it ended, 0 not yet.
+static const uint8_t  *a8NetAns(uint32_t *n);
+static bool            a8NetProceed(void);
+static int             a8NetSerIn(void);                // The stream over the serial port: a byte, -1 none.
+static void            a8NetSerOut(uint8_t c);
+static int32_t         a8NetSerT(void);                 // Its byte in cycles, 0: there is no stream.
+static bool            a8NetBoot(void);                 // Another disk was mounted: it is started now (soon).
+static void            a8NetReset(void);
+static bool            a8NetWait;                       // The CPU waits in the SIO routine, its interrupts go on.
+static uint8_t         a8NetSp;
+static int             a8NetCount;
+#endif
 static uint16_t        a8SioAt;                         // The OS's SIO routine: a trap.
 
 // ANTIC
@@ -370,7 +385,7 @@ static inline uint8_t antRd(uint16_t a)
 // ---------------------------------------------------------------------------
 static void A8_HOT a8Irq(void)
 {
-    s6Irq = pkIrq != 0;
+    s6Irq = pkIrq != 0 || (piaPactl & 0x81) == 0x81;    // POKEY's, or the PIA's PROCEED line.
 }
 
 static void A8_HOT pkFire(uint8_t bit)
@@ -502,9 +517,30 @@ static void sioByte(uint8_t v)                          // The drive has a byte.
     sioAnswer(ok ? 2 : 1);
 }
 
+#ifdef A8_FUJI
+#define A8_NETSER       (a8NetSerT() != 0 && (piaPactl & 0x38) == 0x30)         // The motor line is on: the stream has the port.
+#define SIO_TXT         ((pkSkctl & 0x70) == 0x10 && A8_NETSER ? a8NetSerT() : pkPeriod(3) * 20)    // Clocked from outside.
+#else
+#define SIO_TXT         (pkPeriod(3) * 20)
+#endif
+
 // A line of the serial port.
 static void A8_HOT sioLine(void)
 {
+#ifdef A8_FUJI
+    if (sioOutPos >= sioOutLen && A8_NETSER && (sioRxT <= 0 || (sioRxT -= A8_LINE_CYC) <= 0))
+    {
+        int c = a8NetSerIn();
+        if (c >= 0)
+        {
+            pkSerin = (uint8_t)c;
+            sioRxT += a8NetSerT();
+            pkFire(0x20);
+        }
+        else
+            sioRxT = 0;
+    }
+#endif
     if (sioNeed)
     {
         sioNeed = false;
@@ -512,12 +548,17 @@ static void A8_HOT sioLine(void)
     }
     if (sioTxT > 0 && (sioTxT -= A8_LINE_CYC) <= 0)
     {
+#ifdef A8_FUJI
+        if (A8_NETSER)
+            a8NetSerOut(sioShift);
+        else
+#endif
         sioByte(sioShift);
         if (sioHoldFull)
         {
             sioShift    = sioHold;
             sioHoldFull = false;
-            sioTxT     += pkPeriod(3) * 20;
+            sioTxT     += SIO_TXT;
             if (sioTxT < 1)
                 sioTxT = 1;
             pkFire(0x10);
@@ -599,7 +640,7 @@ static void A8_HOT pkWrite(int r, uint8_t v)
             else
             {
                 sioShift = v;
-                sioTxT   = pkPeriod(3) * 20;
+                sioTxT   = SIO_TXT;
                 sioNeed  = true;
             }
             pkIrq &= (uint8_t)~0x08;
@@ -717,12 +758,17 @@ static uint8_t A8_HOT piaRead(int r)
         case 0:
             if (!(piaPactl & 4))
                 return piaDdra;
+            if (piaPactl & 0x80)                        // Reading the port takes PROCEED back.
+            {
+                piaPactl &= 0x7F;
+                a8Irq();
+            }
             return (uint8_t)((a8Joy[0] & 15) | ((a8Joy[1] & 15) << 4));
         case 1:
             if (!(piaPbctl & 4))
                 return piaDdrb;
             return (uint8_t)((piaOrb & piaDdrb) | ~piaDdrb);
-        case 2:  return (uint8_t)(piaPactl & 0x3F);
+        case 2:  return (uint8_t)(piaPactl & 0xBF);
         default: return (uint8_t)(piaPbctl & 0x3F);
     }
 }
@@ -744,7 +790,10 @@ static void A8_HOT piaWrite(int r, uint8_t v)
                 piaDdrb = v;
             a8Banks();
             break;
-        case 2:  piaPactl = v; break;
+        case 2:
+            piaPactl = (uint8_t)((v & 0x3F) | (piaPactl & 0x80));
+            a8Irq();
+            break;
         default:                                        // CB2 is the serial port's command line.
         {
             bool was = (piaPbctl & 0x38) == 0x30, now = (v & 0x38) == 0x30;
@@ -1233,8 +1282,76 @@ static void a8Rts(void)
     s6PC = (uint16_t)((lo | (S6POP() << 8)) + 1);
 }
 
+#ifdef A8_FUJI
+static void a8NetEnd(int st)
+{
+    uint16_t buf = (uint16_t)(s6Ram[0x304] | (s6Ram[0x305] << 8));
+    uint16_t len = (uint16_t)(s6Ram[0x308] | (s6Ram[0x309] << 8));
+    a8NetWait = false;
+    s6Ram[0x42] = 0;                                    // CRITIC
+    if ((s6Ram[0x303] & 0x40) && st != 138 && st != 139)
+    {
+        uint32_t       n = 0;
+        const uint8_t *p = a8NetAns(&n);
+        for (uint32_t i = 0; i < len; i++)              // A frame is as long as was asked for: the rest is 0.
+            a8Wr((uint16_t)(buf + i), i < n ? p[i] : 0);
+    }
+    s6Ram[0x303] = (uint8_t)st;
+    s6Y = (uint8_t)st;
+    S6NZ(s6Y);
+    a8Rts();
+}
+
+static void a8NetHold(void)                             // Here again in a moment.
+{
+    s6PC   = a8SioAt;
+    s6Cyc += 40;
+}
+
+static void a8NetSio(uint8_t dev)
+{
+    uint16_t buf = (uint16_t)(s6Ram[0x304] | (s6Ram[0x305] << 8));
+    uint16_t len = (uint16_t)(s6Ram[0x308] | (s6Ram[0x309] << 8));
+    uint32_t max = 0, n = 0;
+    uint8_t *in = a8NetIn(&max);
+    if (s6Ram[0x303] & 0x80)
+        for (; n < len && n < max; n++)
+            in[n] = a8Rd((uint16_t)(buf + n));
+#ifdef A8_SIOLOG
+    A8_SIOLOG("SIO %02X %02X %02X%02X len %u buf %04X", dev, s6Ram[0x302], s6Ram[0x30B], s6Ram[0x30A], (unsigned)len, buf);
+#endif
+    int st = n < len && (s6Ram[0x303] & 0x80) ? 144 : a8NetStart(dev, s6Ram[0x302], s6Ram[0x30A], s6Ram[0x30B], n);
+    if (st != 0)
+    {
+        a8NetEnd(st);
+        return;
+    }
+    a8NetWait  = true;
+    a8NetSp    = s6S;
+    a8NetCount = 0;
+    s6Ram[0x42] = 1;                                    // As SIO has it: the OS's vertical blank does less.
+    a8NetHold();
+}
+#endif
+
 static void a8Sio(void)
 {
+#ifdef A8_FUJI
+    if (a8NetWait && s6S == a8NetSp)
+    {
+        int st = 0;
+        if (++a8NetCount >= 20)                         // Some seven lines.
+        {
+            a8NetCount = 0;
+            st = a8NetPoll();
+        }
+        if (st != 0)
+            a8NetEnd(st);
+        else
+            a8NetHold();
+        return;
+    }
+#endif
     uint8_t  dev = s6Ram[0x300], unit = s6Ram[0x301], cmd = s6Ram[0x302];
     uint16_t buf = (uint16_t)(s6Ram[0x304] | (s6Ram[0x305] << 8));
     uint16_t len = (uint16_t)(s6Ram[0x308] | (s6Ram[0x309] << 8));
@@ -1245,6 +1362,21 @@ static void a8Sio(void)
     a8SioSeen = true;
 #ifdef A8_SIOLOG
     A8_SIOLOG("SIO %02X%02X %c %04X len %u buf %04X", dev, unit, cmd, (unsigned)aux, (unsigned)len, buf);
+#endif
+#ifdef A8_FUJI
+    {
+        uint8_t id = (uint8_t)(dev + unit - (unit > 0));
+        if (!a8NetWait && ((id >= 0x70 && id <= 0x78) || id == 0x45))
+        {
+            a8NetSio(id);
+            return;
+        }
+        if (id == 0x31 && cmd == 0x52 && aux == 1 && a8NetBoot())       // The machine starts from the disk that was mounted.
+        {
+            a8NetHold();
+            return;
+        }
+    }
 #endif
     if (dev == 0x31 && unit == 1 && (disk || xex))
     {
@@ -1552,7 +1684,11 @@ static void A8_HOT a8DoLine(void)
             s6Nmi = true;
     }
     if (shown)
+    {
+        if (antInMode && antMode >= 2 && antMode < 8)   // Characters: ANTIC comes to them some 30 cycles into the line. An
+            s6Run(30);                                  // interrupt's new CHBASE after its WSYNC is this line's already.
         cyc += antDraw();
+    }
     if (s6Cyc <= A8_RENDER)                             // Not when WSYNC has it stopped already.
         s6Cyc += cyc;
     s6Run(A8_RENDER);
@@ -1590,6 +1726,13 @@ void A8_HOT NabuA8_Line(t_Z80CPU *cpu)
     }
     if (picY == 0)
         a8Frame(cpu);
+#ifdef A8_FUJI
+    if ((picY & 63) == 32 && (piaPactl & 0x81) == 0x01 && !a8NetWait && a8NetProceed())
+    {
+        piaPactl |= 0x80;
+        a8Irq();
+    }
+#endif
 }
 
 #ifndef NABU_HOST
@@ -1636,6 +1779,11 @@ static void a8Power(bool cold)
 {
     if (cold)
         memset(s6Ram, 0, sizeof(s6Ram));
+#ifdef A8_FUJI
+    a8NetWait = false;
+    if (cold)
+        a8NetReset();
+#endif
     piaPactl = piaPbctl = 0x3C;
     piaOrb = piaDdrb = 0xFF;                            // PORTB: the OS on, BASIC off till the OS says.
     piaDdrb = 0;
@@ -1684,6 +1832,37 @@ static bool a8IsWill(const uint8_t *f, uint32_t n)
     return false;
 }
 
+// A .car's type: its 8K banks, 0 one it does not have.
+static int a8CartKind(uint32_t type)
+{
+    static const struct { uint8_t type; uint8_t banks; } known[] = {
+        { 1, 1 }, { 2, 2 }, { 12, 4 }, { 13, 8 }, { 14, 16 }, { 23, 32 }, { 24, 64 }, { 25, 128 },
+        { 8, 8 }, { 22, 4 }, { 41, 16 }, { 42, 128 },                   // Williams', and AtariMax's.
+    };
+    for (unsigned i = 0; i < sizeof(known) / sizeof(known[0]); i++)
+        if (known[i].type == type)
+            return known[i].banks;
+    return 0;
+}
+
+// Whether NabuA8_Start would take it, before what runs is given up: NULL, or why not.
+static __attribute__((unused)) const char *a8Check(const char *name, const uint8_t *file, uint32_t size)
+{
+    int kind = NabuA8_Kind(name, file, size);
+    if (kind == A8_NONE)
+        return "Not an Atari disk or program";
+    if (kind == A8_ATR && (file[5] << 8 | file[4]) != 128 && (file[5] << 8 | file[4]) != 256)
+        return "Its sectors are not 128 or 256 bytes";
+    if (kind == A8_CART && memcmp(file, "CART", 4) == 0)
+    {
+        uint32_t type = (uint32_t)((file[4] << 24) | (file[5] << 16) | (file[6] << 8) | file[7]);
+        int      banks = a8CartKind(type);
+        if (type == 18 ? size < 0xA010 : banks == 0 || size - 16 < (uint32_t)banks * 8192)
+            return "A cartridge it does not have";
+    }
+    return NULL;
+}
+
 // The file is the cartridge's, or the disk's, or the program's. False: not one it can run (why says why).
 static bool NabuA8_Start(t_Z80CPU *cpu, const uint8_t *roms, uint8_t *file, uint32_t size, const char *name, const char **why)
 {
@@ -1727,14 +1906,7 @@ static bool NabuA8_Start(t_Z80CPU *cpu, const uint8_t *roms, uint8_t *file, uint
             type = (uint32_t)((file[4] << 24) | (file[5] << 16) | (file[6] << 8) | file[7]);
             at = 16;
             n = size - 16;
-            static const struct { uint8_t type; uint8_t banks; } known[] = {
-                { 1, 1 }, { 2, 2 }, { 12, 4 }, { 13, 8 }, { 14, 16 }, { 23, 32 }, { 24, 64 }, { 25, 128 },
-                { 8, 8 }, { 22, 4 }, { 41, 16 }, { 42, 128 },           // Williams', and AtariMax's.
-            };
-            int banks = 0;
-            for (unsigned i = 0; i < sizeof(known) / sizeof(known[0]); i++)
-                if (known[i].type == type)
-                    banks = known[i].banks;
+            int banks = a8CartKind(type);
             if (type == 18 && n >= 0xA000)
                 a8Bob = true;
             else if (banks == 0 || n < (uint32_t)banks * 8192)

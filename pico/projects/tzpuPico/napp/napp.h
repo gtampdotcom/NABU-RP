@@ -200,6 +200,7 @@ bool napp_help_asked(void);
 int  napp_cfg_get(const char *name, int def);
 bool napp_cfg_set(const char *name, int value);
 int  napp_help(const char *title, const char *const *help, const t_NappSetting *set, int nset);
+void napp_help_close(void);                                             // From a setting's change(): back to the program after it.
 
 // The HCCA, buffered by the firmware's interrupt (false/0 on older firmware: use in()/out(), or rn_*, which does).
 bool     hcca_open(void);

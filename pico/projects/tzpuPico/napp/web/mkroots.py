@@ -1,5 +1,5 @@
 # mkroots.py - makes webroots.h, the roots the web browser trusts (napp_tls.inl: NN_ROOTS), from a list of certificates:
-#   mkroots.py <ca-bundle.crt> webroots.h
+#   mkroots.py <ca-bundle.crt> webroots.h [name ...]        only the roots of these names (napp/fujiroots.h: its first line)
 # The list is Mozilla's, for servers: the one with Git for Windows (usr/ssl/certs/ca-bundle.crt) or curl's cacert.pem.
 # RSA roots, and EC ones on the curves BearSSL is given here. Those out of date are left out.
 # Copyright (c) 2026 NABU persona contributors. GNU General Public License v3.0.
@@ -52,7 +52,11 @@ for b in re.findall(r'-----BEGIN CERTIFICATE-----(.*?)-----END CERTIFICATE-----'
         continue
     text = [d[v[2]:v[3]].decode('utf8', 'replace') for s in items(d, subject[2], subject[3]) for av in items(d, s[2], s[3])
             for o, v in [items(d, av[2], av[3])] if d[o[2]:o[3]].hex() in ('550403', '55040b', '55040a')]
-    names.append(text[-1].encode('ascii', 'replace').decode())
+    name = text[-1].encode('ascii', 'replace').decode()
+    if sys.argv[3:] and name not in sys.argv[3:]:
+        out.pop()
+        continue
+    names.append(name)
 
 def arr(name, b):
     s = ['static const unsigned char %s[] = {' % name]
@@ -61,6 +65,8 @@ def arr(name, b):
     return '\n'.join(s + ['};'])
 
 o = ['// webroots.h - the %d roots the web browser trusts: Mozilla\'s list for servers. Made by mkroots.py.' % len(out)]
+if sys.argv[3:]:
+    o = ['// %s - the %d roots a FujiNet program trusts (napp_fuji.inl). Made by web/mkroots.py with these names, of Mozilla\'s list:' % (re.split(r'[\\/]', sys.argv[2])[-1], len(out))]
 o += ['//   ' + n for n in names]
 for i, r in enumerate(out):
     o.append(arr('TA%d_DN' % i, r[0]))

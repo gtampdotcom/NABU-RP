@@ -2,7 +2,7 @@ a26.nap	97332	2	E2467104	0.8	Atari 2600
 agi.nap	87296	2	D641D85B	0.7	AGI
 apple2e.nap	40640	3	0F363BE1	0.6	Apple IIe
 asteroid.nap	53880	2	24E9A74A	0.3	Asteroids
-atari8.nap	96036	3	E65C3806	0.4	Atari 800XL
+atari8.nap	198400	3	10DEE3DE	0.6	Atari 800XL
 awe.nap	77040	2	C26E8FD9	0.8	Another World
 c64.nap	107660	3	5A8A3940	1.0	C64
 coco3.nap	131608	3	A35D1832	0.5	CoCo 3

@@ -455,6 +455,69 @@ uint8_t __func_in_RAM(NabuPC_VDPFast)(t_Z80CPU *cpu, bool read, uint16_t port, u
 // physical IPL is mirrored: the ROM is switched in, then a write/read-back at 0x1FFF tells a 4KB
 // IPL (RAM shows through above 0x1000) from an 8KB one.
 // ---------------------------------------------------------------------------
+// A byte of the motherboard's: until two reads in a row are the same, for a slow chip.
+static uint8_t romByte(t_Z80CPU *cpu, uint16_t addr, uint32_t *odd)
+{
+    uint8_t a = Z80CPU_readPhysicalMem(cpu, addr);
+    for (int n = 0; n < 8; n++)
+    {
+        uint8_t b = Z80CPU_readPhysicalMem(cpu, addr);
+        if (a == b)
+            return a;
+        a = b;
+        (*odd)++;
+    }
+    return a;
+}
+
+// 4KB or 8KB? Writes always reach DRAM, reads come from the ROM where it is decoded.
+static uint16_t romProbe(t_Z80CPU *cpu)
+{
+    uint8_t orig = Z80CPU_readPhysicalMem(cpu, NABU_ROM_MAX_SIZE - 1);
+    uint8_t inv  = (uint8_t)~orig;
+    Z80CPU_writePhysicalMem(cpu, NABU_ROM_MAX_SIZE - 1, inv);
+    uint8_t back = Z80CPU_readPhysicalMem(cpu, NABU_ROM_MAX_SIZE - 1);
+    Z80CPU_writePhysicalMem(cpu, NABU_ROM_MAX_SIZE - 1, orig);
+    return back == inv ? NABU_ROM_MIN_SIZE : NABU_ROM_MAX_SIZE;
+}
+
+bool NabuPC_ReadRom(t_Z80CPU *cpu, char *name, size_t len)
+{
+    static const struct { uint16_t sum; const char *name; } roms[] = {
+        {0x3CD9, "Rev A"}, {0x00B9, "Rev B"}, {0xE694, "14"}, {0xE4E4, "14p"}, {0xEB93, "17"}, {0xBEAD, "29"}};
+    uint8_t *rom = &cpu->_z80PSRAM->RAM[NABU_ROM_BANK * MEMORY_PAGE_SIZE];
+    uint32_t sum = 0, odd = 0, other = 0;
+    bool     same = true;
+
+    snprintf(name, len, "?");
+    if (!NabuPC_OwnsRom() || !romEnabled || ramReal)
+        return true;
+    Z80CPU_writePhysicalIO(cpu, NABU_IO_CONTROL, controlReg & ~NABU_CTRL_ROMSEL);
+    uint16_t size  = romProbe(cpu);
+    uint8_t  first = romByte(cpu, 0, &odd);
+    for (int i = 1; i < 256; i++)                       // All the same: nothing there, or not decoded.
+        same = same && romByte(cpu, (uint16_t)i, &odd) == first;
+    if (!same)
+    {
+        for (int i = 0; i < size; i++)
+        {
+            uint8_t b = romByte(cpu, (uint16_t)i, &odd);
+            other += rom[i] != b;
+            rom[i] = b;
+            sum += b;
+        }
+        iplSize = size;
+        snprintf(name, len, "?%04X", (unsigned)(sum & 0xFFFF));
+        for (size_t i = 0; i < sizeof(roms) / sizeof(roms[0]); i++)
+            if (roms[i].sum == (sum & 0xFFFF))
+                snprintf(name, len, "%s", roms[i].name);
+    }
+    debugf("NabuPC: the NABU's ROM %s, %dKB, starts %02X %02X %02X %02X, read twice %lu, not as before %lu\r\n",
+           same ? "NOT READ" : name, size / 1024, first, romByte(cpu, 1, &odd), romByte(cpu, 2, &odd), romByte(cpu, 3, &odd),
+           (unsigned long)odd, (unsigned long)other);
+    return !same;
+}
+
 static void nabuSetupRom(t_Z80CPU *cpu, t_FlashAppConfigHeader *appConfig, t_drvConfig *config)
 {
     uint8_t *rom = &cpu->_z80PSRAM->RAM[NABU_ROM_BANK * MEMORY_PAGE_SIZE];
@@ -486,13 +549,7 @@ static void nabuSetupRom(t_Z80CPU *cpu, t_FlashAppConfigHeader *appConfig, t_drv
         // control register with the ROM out until the host reset that follows).
         Z80CPU_writePhysicalIO(cpu, NABU_IO_CONTROL, NABU_CTRL_VIDEO);     // As the IPL: the video relay stays.
 
-        // 4KB or 8KB? Writes always reach DRAM, reads come from the ROM where it is decoded.
-        uint8_t orig = Z80CPU_readPhysicalMem(cpu, NABU_ROM_MAX_SIZE - 1);
-        uint8_t inv  = (uint8_t)~orig;
-        Z80CPU_writePhysicalMem(cpu, NABU_ROM_MAX_SIZE - 1, inv);
-        uint8_t back = Z80CPU_readPhysicalMem(cpu, NABU_ROM_MAX_SIZE - 1);
-        Z80CPU_writePhysicalMem(cpu, NABU_ROM_MAX_SIZE - 1, orig);
-        romSize = (back == inv) ? NABU_ROM_MIN_SIZE : NABU_ROM_MAX_SIZE;
+        romSize = romProbe(cpu);
 
         Z80CPU_taskMirrorPhysicalToInternalRAM(cpu,
             ((uint32_t)NABU_ROM_BANK << 16) | 0x0000, 0x0000, romSize);

@@ -1,5 +1,5 @@
 # What the Atari 800XL opens when it is in the menu's plugins/ folder (see NabuApp.h).
-version=0.4
+version=0.6
 ext=.atr .xex .xfd .car
 folder=atari8bit atari8 atari800 atari800xl atarixl a8bit a800 atari-8bit
 folderext=.atr .xex .xfd .car .com .rom .bin

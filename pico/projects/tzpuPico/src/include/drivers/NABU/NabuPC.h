@@ -146,4 +146,8 @@ bool NabuPC_OwnsRom(void);
 // calling for it must run from RAM above NABU_ROM_MAX_SIZE.
 void NabuPC_SetRom(t_Z80CPU *cpu, uint8_t bank, uint16_t size);
 
+// Copies the motherboard's ROM again (it is the one of size 0 above). name: "14p", "Rev A" ..., or "?" and its checksum.
+// False: it could not be read, and what was there stays. As above for the code that calls, not from another core.
+bool NabuPC_ReadRom(t_Z80CPU *cpu, char *name, size_t len);
+
 #endif  // NABUPC_H

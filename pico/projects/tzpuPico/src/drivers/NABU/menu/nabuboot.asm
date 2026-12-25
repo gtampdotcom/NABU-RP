@@ -35,6 +35,7 @@ port    EQU 1204h       ; of the disk card
 last    EQU 1205h       ; the packet was the last
 wait    EQU 1206h       ; for an answer: seconds
 saved   EQU 1210h       ; 16 bytes: what a packet's header overwrites
+UNREAD  EQU 1220h       ; a line of text
 STACK   EQU 13F0h
 STUB    EQU 1400h       ; below the program
 
@@ -418,73 +419,169 @@ floppy: ld hl,t_floppy
         call say
         ld d,10h
         call findcard
-fl1:    ld a,(port)
-        add a,15
-        ld c,a
+fl1:    call fdstop
         ld a,2                  ; drive A
-        out (c),a
-        ld a,0D0h               ; stop whatever it does
-        call fdcmd
+        call fdsel
+        call index              ; the disk is in, and turns: the start of its track goes by, twice
+        call nc,index
+        ld hl,t_nodisk
+        jr c,flmsg
         ld b,3                  ; in three tracks, so that it finds track 0 from anywhere
-fl2:    ld a,59h
+fl2:    ld a,49h
         call fdcmd
-        jr c,flbad
+        jr c,flslow
         djnz fl2
         ld a,09h                ; to track 0
         call fdcmd
-        jr c,flbad
+        jr c,flslow
         ld a,(port)
-        add a,2
+        inc a
         ld c,a
-        ld a,1                  ; sector 1
+        xor a
         out (c),a
-        ld a,88h
-        call fdout
-        ld hl,SECTOR
-        ld a,(port)
-        ld c,a
-        ld de,0                 ; its first byte, or the end: with no disk in the drive neither comes
-        ld b,6
-fl3:    in a,(c)
-        rra
-        jr nc,flend
-        rra
-        jr c,fl5
-        dec de
-        ld a,d
-        and 0Fh
-        or e
-        call z,key              ; (seldom: it takes as long as a byte)
-        ld a,d
-        or e
-        jr nz,fl3
-        djnz fl3
+        ld b,8                  ; tries: the motor may still be coming up to speed, a Gotek still fetching the track
+fl3:    push bc
+        call fdread
+        pop bc
+        jr z,flgood
+        push af
         ld a,0D0h
         call fdcmd
+        pop af
+        djnz fl3
         jr flbad
-fl4:    in a,(c)                ; a byte each 32 us
-        rra
-        jr nc,flend
-        rra
-        jr nc,fl4
-fl5:    ld a,c
-        add a,3
-        ld c,a
-        ini
-        sub 3
-        ld c,a
-        jr fl4
-flend:  in a,(c)
-        and 0FCh
-        jr nz,flbad
+flslow: ld a,0FFh               ; a step that never ended
+flbad:  ld hl,t_unread          ; and the last try's status, for whoever is told of it
+        ld de,UNREAD
+        push de
+        ld bc,t_unreade-t_unread
+        ldir
+        dec de
+        dec de
+        call hexlow
+        dec de
+        rrca
+        rrca
+        rrca
+        rrca
+        call hexlow
+        pop hl
+flmsg:  push hl
+        call fdstop             ; the drive off, so that the next time starts afresh
+        pop hl
+        call diskerr
+        jr fl1
+flgood: call fdstop
         ld a,(SECTOR)           ; as a new disk has it
         cp 0E5h
         ld hl,t_nosystem
         jr z,flmsg
-        jr bootsector
-flbad:  ld hl,t_nodisk
-flmsg:  call diskerr
-        jp fl1
+        jp bootsector
+
+; A's low digit to (DE). A is kept.
+hexlow: push af
+        and 15
+        add a,90h
+        daa
+        adc a,40h
+        daa
+        ld (de),a
+        pop af
+        ret
+
+; Whatever it does stopped, no drive selected.
+fdstop: ld a,0D0h
+        call fdcmd
+        xor a
+; The drives' select: A.
+fdsel:  push af
+        ld a,(port)
+        add a,15
+        ld c,a
+        pop af
+        out (c),a
+        ret
+
+; Until the index hole comes and has gone: C = it did not in 2 seconds. The status must be a head command's, or D0h's.
+index:  ld a,(port)
+        ld c,a
+        ld b,2
+        ld de,0
+ix1:    in a,(c)
+        and 2
+        jr nz,ix2
+        dec de
+        ld a,e
+        or a
+        call z,key
+        ld a,d
+        or e
+        jr nz,ix1
+        djnz ix1
+        scf
+        ret
+ix2:    ld de,0
+ix3:    in a,(c)
+        and 2
+        ret z                   ; (and NC)
+        dec de
+        ld a,d
+        or e
+        jr nz,ix3
+        scf                     ; it does not turn, or there is no drive
+        ret
+
+; Sector 1 to SECTOR. Z: good. A = the status, FEh: it never ended.
+fdread: ld a,(port)
+        ld d,a
+        add a,2
+        ld c,a
+        inc a
+        ld e,a
+        ld a,1
+        out (c),a
+        ld a,140                ; 3 seconds
+        ld (wait),a
+        ld a,88h
+        call fdout
+        ld hl,SECTOR
+        ld b,0
+        ld c,d
+        ; Its first byte, or the end: neither may come. Once there, the byte must be taken within 32 us, 114 clocks: so
+        ; 34 a look, 47 with the count. (Until 0.322 it was 85, and now and then too late: "lost data".)
+fr1:    DUP 8
+        in a,(c)
+        rra
+        jr nc,fr6
+        rra
+        jr c,fr3
+        EDUP
+        djnz fr1
+        push hl                 ; every 20 ms, for longer: if the byte comes just then, the next try gets it
+        ld hl,wait
+        dec (hl)
+        pop hl
+        jr z,fr2
+        call key
+        jr fr1
+fr2:    ld a,0FEh
+        or a
+        ret
+fr3:    ld b,1                  ; from here B stays as it is
+        ; A byte each 32 us: 82 clocks a byte here, 39 a look in vain.
+fr4:    ld c,e
+        ini
+        inc b
+        ld c,d
+fr5:    in a,(c)
+        rra
+        jr nc,fr6
+        rra
+        jr nc,fr5
+        jr fr4
+fr6:    in a,(c)
+        and 0FCh
+        ret
 
 ; A to its command register; then until it is done: C = it was not in 4 seconds.
 fdcmd:  call fdout
@@ -613,7 +710,8 @@ hw2:    pop hl
 
 ; (port) = that of the first option card whose port xFh reads D.
 findcard:
-        ld c,0CFh
+        ld e,16                 ; looks: one may go wrong
+fi0:    ld c,0CFh
         ld b,4
 fi1:    in a,(c)
         cp d
@@ -622,6 +720,8 @@ fi1:    in a,(c)
         add a,10h
         ld c,a
         djnz fi1
+        dec e
+        jr nz,fi0
         ld hl,t_nocard
         ld b,11
         call say
@@ -828,7 +928,9 @@ t_noprog: DB "The adapter has no program to load",0
 t_toobig: DB "The program is too big",0
 t_bad:    DB "The packets have errors",0
 t_nocard: DB "No such disk card",0
-t_nodisk: DB "No disk, or it can't be read",0
+t_nodisk: DB "No disk in the drive",0
+t_unread: DB "The disk can't be read: 00",0
+t_unreade:
 t_nosystem: DB "This disk has no system to start",0
 t_nohard: DB "The hard disk does not answer",0
 

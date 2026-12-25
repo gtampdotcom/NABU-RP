@@ -1101,8 +1101,15 @@ const char *napp_shot_save(void)
     return shotSaid;
 }
 
+static bool helpClose;
+void napp_help_close(void)
+{
+    helpClose = true;
+}
+
 int napp_help(const char *title, const char *const *help, const t_NappSetting *set, int nset)
 {
+    helpClose = false;
     uint8_t vol[3];
     for (int i = 0; i < 3; i++)                         // Quiet: the volumes, put back after.
     {
@@ -1202,6 +1209,8 @@ int napp_help(const char *title, const char *const *help, const t_NappSetting *s
         {
             set[sel].change(k == K_LEFT ? -1 : 1);
             joyHeld = 0;                                // Once for each push.
+            if (helpClose)
+                break;
             if (set[sel].value != NULL)
             {
                 char t[80];

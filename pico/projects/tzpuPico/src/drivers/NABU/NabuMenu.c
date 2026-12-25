@@ -2035,6 +2035,15 @@ static bool menuRomWBWCard(t_Z80CPU *cpu)
     return a == 0x5A && b == 0xA5;
 }
 
+// NabuPC_ReadRom, but not in a RomWBW card's socket: what is there is the card's ROM, it stays as at the start.
+static bool menuReadRom(t_Z80CPU *cpu, char *name, size_t len)
+{
+    name[0] = '\0';
+    if (menu->romwbw < 0)
+        menu->romwbw = menuRomWBWCard(cpu) ? 1 : 0;
+    return menu->romwbw == 1 || !NabuPC_OwnsRom() || NabuPC_ReadRom(cpu, name, len);
+}
+
 static void menuHwLine(const char *text)
 {
     int w = menuCols() - 3, n = (int)strlen(text);            // streamz: its 0 within the columns.
@@ -2116,6 +2125,11 @@ static void menuHardware(t_Z80CPU *cpu)
         n += snprintf(line + n, sizeof(line) - n, " v%u.%u", menu->vdpVer[0] >> 4, menu->vdpVer[0] & 15);
     else if (menu->vdp != NF18_NONE)
         n += snprintf(line + n, sizeof(line) - n, " v%u.%u.%u", menu->vdpVer[1] >> 4, menu->vdpVer[1] & 15, menu->vdpVer[2]);
+    char rom[8];
+    if (!menuReadRom(cpu, rom, sizeof(rom)))
+        snprintf(line + n, sizeof(line) - n, "   ROM none");
+    else if (rom[0] != '\0')
+        snprintf(line + n, sizeof(line) - n, "   ROM %s", rom);
     menuHwLine(line);
     n = snprintf(line, sizeof(line), "Slots");
     for (int s = 0; s < 4; s++)
@@ -2215,6 +2229,14 @@ static void menuCommand(t_Z80CPU *cpu, uint8_t cmd)
         menu->choice    = NMENU_BOOT_NONE;
         menu->streamLen = menu->streamPos = 0;
         menu->err       = "Not found";
+        menu->stream[menu->streamLen++] = 2;
+        return;
+    }
+    if (cmd == NMENU_CMD_ROM && !menuReadRom(cpu, text, 8))
+    {
+        menu->choice    = NMENU_BOOT_NONE;
+        menu->streamLen = menu->streamPos = 0;
+        menu->err       = "Cannot read the NABU's ROM";
         menu->stream[menu->streamLen++] = 2;
         return;
     }
@@ -2349,6 +2371,8 @@ static void menuCommand(t_Z80CPU *cpu, uint8_t cmd)
             menuBootRom(cpu, 0);                        // The real adapter, or the one inside (a .pak).
         else
         {
+            if (menu->choice != NMENU_BOOT_FILE)        // Autoboot, the last choice: not read yet.
+                (void)menuReadRom(cpu, text, 8);
             NabuPC_SetRom(cpu, NABU_ROM_BANK, 0);       // The motherboard's: NABU's ROM.
             if (menu->choice != NMENU_BOOT_FILE)        // (a program has it under it too)
                 menuColdStart(cpu);

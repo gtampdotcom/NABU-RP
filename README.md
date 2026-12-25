@@ -59,7 +59,7 @@ What several plugins share is in `napp/` itself (`napp.h` and `napp_*`) and in `
 | [`agi`](pico/projects/tzpuPico/napp/agi) | Sierra AGI games | `NabuAgi.c`, `NabuAgi.inl` |
 | [`apple2e`](pico/projects/tzpuPico/napp/apple2e) | Apple IIe | `apple2e.c` |
 | [`asteroid`](pico/projects/tzpuPico/napp/asteroid) | Asteroids | `NabuAst.c`, `astboard.c` |
-| [`atari8`](pico/projects/tzpuPico/napp/atari8) | Atari 800XL | `NabuA8.c` |
+| [`atari8`](pico/projects/tzpuPico/napp/atari8) | Atari 800XL | `NabuA8.c`; its FujiNet: `napp_fuji.inl`, `napp_tnfs.inl` |
 | [`awe`](pico/projects/tzpuPico/napp/awe) | Another World | `NabuAwe.c` |
 | [`c64`](pico/projects/tzpuPico/napp/c64) | Commodore 64 | `NabuC64.c` |
 | [`coco3`](pico/projects/tzpuPico/napp/coco3) | Tandy Color Computer 3 | `NabuCoco3.c`, `NabuCoco*.inl`, `Nabu6309.inl` |

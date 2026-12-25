@@ -3,7 +3,7 @@ type: Computers
 short: Atari 8-bit computer disks, programs and cartridges.
 roms: atarixl.rom (the 800XL's OS) and ataribas.rom (BASIC; optional), or MAME's a800xl.zip, in nabu/plugins/atari8/
 opens: .atr .xex .xfd .car anywhere; .com .rom .bin too in a folder named atari8bit, atari8 or atari800
-more: An NTSC 800XL, with the 130XE's 128K for what uses it. Disks are drive 1 and booted; programs and cartridges are started; on its own it is BASIC. Disks are written to only until it stops. Games in BASIC: turn BASIC on in its menu (TV/NABU). Copy-protected disk images (.atx) and cassettes do not work.
+more: An NTSC 800XL, with the 130XE's 128K for what uses it. Disks are drive 1 and booted; programs and cartridges are started; on its own it is BASIC. Disks are written to only until it stops. Games in BASIC: turn BASIC on in its menu (TV/NABU). Network (in its menu, with the picoZ80 on your WiFi): online games, by way of FujiNet's lobby, and disks and programs straight from FujiNet's TNFS servers, or one of your own. Programs for a FujiNet find its network devices (HTTP, HTTPS, TCP, UDP, JSON), app keys and netstream here; its other network file systems, WebSockets, TCP servers and CONFIG are not there. Copy-protected disk images (.atx) and cassettes do not work.
 icon:
 ............
 ............
