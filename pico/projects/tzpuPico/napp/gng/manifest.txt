@@ -1,3 +1,3 @@
 # What Ghosts'n Goblins opens when it is in the menu's plugins/ folder (see NabuApp.h): MAME's sets, by their names.
-version=0.1
+version=0.3
 name=gng.zip gnga.zip gngb.zip gngc.zip gngt.zip makaimur.zip

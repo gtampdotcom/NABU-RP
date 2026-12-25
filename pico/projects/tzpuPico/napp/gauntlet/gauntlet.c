@@ -35,7 +35,7 @@ static void gtpFireDo(int d)
     gtpButtonsHelp();
     napp_cfg_set("swapbuttons", nfwFire);
 }
-static const char *gtpWide(void)    { return gtNarrow ? "The playfield as it is" : "Squeezed"; }
+static const char *gtpWide(void)    { return gtNarrow ? "Not squeezed" : "Squeezed"; }
 static void gtpWideDo(int d)        { (void)d; gtNarrow = !gtNarrow; gtWidth(); }
 static const char *gtpHelp[] = {
     " Joystick 1, or the arrows: player 1",

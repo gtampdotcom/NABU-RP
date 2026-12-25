@@ -1,27 +1,27 @@
-a26.nap	95980	2	2207586E	0.6	Atari 2600
-agi.nap	85916	2	C8219908	0.6	AGI
-apple2e.nap	39428	3	6CBD9C1E	0.5	Apple IIe
-asteroid.nap	52508	2	7DBC31F1	0.1	Asteroids
-atari8.nap	94656	3	BC821855	0.3	Atari 800XL
-awe.nap	75660	2	068BDE78	0.7	Another World
-c64.nap	106280	3	8F8F057D	0.9	C64
-coco3.nap	130228	3	0AFAF6F1	0.4	CoCo 3
-doom.nap	440832	3	67F77ABD	0.6	Doom
-galaga.nap	176180	3	DC28BA67	0.6	Galaga
-gauntlet.nap	475848	3	C1E6D3BD	0.7	Gauntlet
-gb.nap	79368	2	3DE2E8FE	0.7	Game Boy
-gng.nap	197264	3	E9430003	0.1	Ghosts'n Goblins
-intv.nap	67756	2	B2E89338	1.1	Intellivision
-lynx.nap	180120	3	7CDBF376	0.1	Atari Lynx
-mspacman.nap	144696	3	D5D303BA	0.1	Ms. Pac-Man
-nes.nap	97564	2	A03C7440	0.7	NES
-pc.nap	170392	2	F212A393	1.0	PC
-pce.nap	71664	3	5E48F517	0.7	PC Engine
-sci.nap	199060	3	058BA218	0.6	SCI
-snes.nap	124908	3	A6C42F4C	0.7	SNES
-text.nap	14728	2	D3677C08	0.4	Text
-ti99.nap	43384	3	C218044F	0.6	TI-99/4A
-vectrex.nap	58132	2	E0BD3EDA	0.6	Vectrex
-vic20.nap	115336	3	617F98F0	0.1	VIC-20
-video.nap	85248	3	12A697AB	0.6	Video
-web.nap	263036	3	581556E3	0.6	Web
+a26.nap	97332	2	E2467104	0.8	Atari 2600
+agi.nap	87296	2	D641D85B	0.7	AGI
+apple2e.nap	40640	3	0F363BE1	0.6	Apple IIe
+asteroid.nap	53880	2	24E9A74A	0.3	Asteroids
+atari8.nap	96036	3	E65C3806	0.4	Atari 800XL
+awe.nap	77040	2	C26E8FD9	0.8	Another World
+c64.nap	107660	3	5A8A3940	1.0	C64
+coco3.nap	131608	3	A35D1832	0.5	CoCo 3
+doom.nap	442212	3	0C152477	0.7	Doom
+galaga.nap	177552	3	4EE87DDD	0.8	Galaga
+gauntlet.nap	477220	3	8203578A	0.9	Gauntlet
+gb.nap	80748	2	C3E5BF3B	0.8	Game Boy
+gng.nap	198628	3	CA8D7557	0.3	Ghosts'n Goblins
+intv.nap	69136	2	A89D72E7	1.2	Intellivision
+lynx.nap	181484	3	C8E19C5C	0.3	Atari Lynx
+mspacman.nap	146068	3	EB0C4193	0.3	Ms. Pac-Man
+nes.nap	98944	2	9530F333	0.8	NES
+pc.nap	171756	2	01294603	1.2	PC
+pce.nap	73044	3	0F17CB03	0.8	PC Engine
+sci.nap	200440	3	184F166B	0.7	SCI
+snes.nap	126288	3	A5B01663	0.8	SNES
+text.nap	16148	2	F63EA42E	0.5	Text
+ti99.nap	44764	3	4D057C11	0.7	TI-99/4A
+vectrex.nap	59512	2	4F141D73	0.7	Vectrex
+vic20.nap	116684	3	B47FF640	0.3	VIC-20
+video.nap	86628	3	9F8F27B2	0.7	Video
+web.nap	264416	3	C2E04805	0.7	Web

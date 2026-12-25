@@ -1,3 +1,3 @@
 # What Galaga opens when it is in the menu's plugins/ folder (see NabuApp.h): zips the menu finds to be Galaga.
-version=0.6
+version=0.8
 kind=galaga

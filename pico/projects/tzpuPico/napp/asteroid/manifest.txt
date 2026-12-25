@@ -1,3 +1,3 @@
 # What Asteroids opens when it is in the menu's plugins/ folder (see NabuApp.h): MAME's sets, by their names.
-version=0.1
+version=0.3
 name=asteroid.zip asteroid1.zip asteroid2.zip

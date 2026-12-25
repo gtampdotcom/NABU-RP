@@ -1,4 +1,4 @@
 # What the Vectrex opens when it is in the menu's plugins/ folder (see NabuApp.h): what the menu takes to be a
 # Vectrex cartridge (.vec, .gam; .bin and .rom in a vectrex folder).
-version=0.6
+version=0.7
 kind=vectrex

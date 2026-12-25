@@ -1,4 +1,4 @@
 # What the C64 opens when it is in the menu's plugins/ folder (see NabuApp.h): what the menu takes to be a C64
 # disk, tape or program (.d64 .t64 .prg).
-version=0.9
+version=1.0
 kind=c64

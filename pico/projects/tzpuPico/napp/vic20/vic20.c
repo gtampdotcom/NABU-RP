@@ -90,8 +90,7 @@ static const char *vpHelp[] = {
     " Arrows: cursor keys   YES: RETURN",
     " NO: RUN/STOP   PAUSE: RESTORE",
     " >>> F1   <<< F7   SYM 1-8: F1-F8",
-    " SYM 9: picture sharp or wide",
-    " SYM 0: paddles or joystick",
+    " SYM 9: sharp or wide   SYM 0: paddles",
     " No keyboard? \"Key\" and \"Press\" here",
     " TV/NABU: this menu (Quit: the NABU's)",
     NULL

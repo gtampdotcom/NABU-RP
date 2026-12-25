@@ -1,4 +1,4 @@
 # What the NES opens when it is in the menu's plugins/ folder (see NabuApp.h).
-version=0.7
+version=0.8
 ext=.nes
 kind=nes

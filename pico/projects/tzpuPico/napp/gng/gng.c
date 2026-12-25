@@ -51,14 +51,14 @@ static void gngpBefore(void)
 static const char *gngpHelp[] = {
     " Joystick or the arrows: move, climb",
     " Fire, >>> or the space bar: throw,",
-    "   and a coin and start; with up: for two",
+    "   coin and start; with up: for two",
     " Up, button 2 or <<<: jump",
     " RETURN or 1, 2: start 1, 2 players",
     " Coin: TAB or 5",
     " TV/NABU: this menu (Quit: the NABU's)",
     NULL
 };
-static const char *gngpUp(void)     { return gngUpJumps ? "Jumps (no ladder there)" : "Climbs only"; }
+static const char *gngpUp(void)     { return gngUpJumps ? "Jumps or climbs" : "Climbs only"; }
 static void gngpUpDo(int d)         { (void)d; gngUpJumps = !gngUpJumps; napp_cfg_set("upjumps", gngUpJumps); }
 static const char *gngpFire(void)   { return nfwFire ? "Jumps" : "Throws"; }
 static void gngpFireDo(int d)       { (void)d; nfwFire = !nfwFire; napp_cfg_set("swapbuttons", nfwFire); }

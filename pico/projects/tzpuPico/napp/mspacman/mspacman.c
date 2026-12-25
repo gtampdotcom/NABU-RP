@@ -61,7 +61,7 @@ static const char *pacpHelp[] = {
 };
 static const char *pacpView(void)   { return pacFollow ? "Follows the player" : "All of the maze"; }
 static void pacpViewDo(int d)       { (void)d; pacFollow = !pacFollow; napp_cfg_set("follow", pacFollow); }
-static const char *pacpWide(void)   { return pacNarrow ? "Narrow, as the monitor" : "Wide"; }
+static const char *pacpWide(void)   { return pacNarrow ? "Narrow (arcade)" : "Wide"; }
 static void pacpWideDo(int d)       { (void)d; pacNarrow = !pacNarrow; pacWidth(); napp_cfg_set("narrow", pacNarrow); }
 static const char *pacpLivesIs(void) { static const char *const t[4] = { "1", "2", "3", "5" }; return t[pacpLives]; }
 static void pacpLivesDo(int d)      { pacpLives = (pacpLives + (d < 0 ? 3 : 1)) & 3; pac.dsw = pacpDsw(); napp_cfg_set("lives", pacpLives); }

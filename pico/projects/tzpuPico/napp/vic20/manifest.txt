@@ -1,4 +1,4 @@
 # What the VIC-20 opens when it is in the menu's plugins/ folder (see NabuApp.h).
-version=0.1
+version=0.3
 folder=vic20 vic-20 vic1001 vc20
 folderext=.zip .crt .prg .tap .d64 .t64 .a0 .b0 .20 .40 .60 .70 .bin .rom

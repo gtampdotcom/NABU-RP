@@ -45,7 +45,7 @@ static const char *astpHelp[] = {
     " Joystick or the arrows: left, right,",
     "   up: thrust, down: hyperspace",
     " Fire, >>> or the space bar: shoot,",
-    "   and a coin and start; with up: for two",
+    "   coin and start; with up: for two",
     " Button 2 or <<<: hyperspace",
     " RETURN or 1, 2: start 1, 2 players",
     " Coin: TAB or 5",

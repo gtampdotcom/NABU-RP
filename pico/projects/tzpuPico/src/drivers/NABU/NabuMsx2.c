@@ -1315,15 +1315,61 @@ static void m2MenuAt(t_Z80CPU *cpu, uint16_t a)
     (void)NabuPC_VDP(cpu, false, NABU_IO_VDP_CTRL, (uint8_t)(0x40 | (a >> 8)));
 }
 
-// A row of the screen (names at 1800h), inverted if so.
-static void m2MenuRow(t_Z80CPU *cpu, int row, const char *text, bool inv)
+#include "NabuTxtPic.inl"
+static bool m2MenuPic;                                  // A TMS9918A: Graphics II, for the colours.
+
+// A byte to a TMS9918A that shows Graphics II: it takes one each 8 us.
+static void m2MenuByte(t_Z80CPU *cpu, uint8_t v)
 {
-    m2MenuAt(cpu, (uint16_t)(0x1800 + row * 40));
+    (void)NabuPC_VDP(cpu, false, NABU_IO_VDP_DATA, v);
+#ifndef NABU_HOST
+    busy_wait_us_32(8);
+#endif
+}
+
+// Rows in the colours of the boot menu's: a title, one of the list (its value from column 25 green), the one chosen,
+// a line of help (its keys cyan), a grey one.
+enum { M2R_TITLE, M2R_ITEM, M2R_SEL, M2R_HELP, M2R_GREY };
+static void m2MenuRow(t_Z80CPU *cpu, int row, const char *text, int kind)
+{
+    uint8_t ch[40], at[40];
+    if (kind == M2R_HELP)
+    {
+        txpKeys(text, at, 40);
+        if (strncmp(text, " Controls:", 10) == 0)      // A heading, as the plugins' menus have it.
+            memset(at, TXP_TITLE, 10);
+    }
+    else
+        memset(at, kind == M2R_TITLE ? TXP_TITLE : kind == M2R_SEL ? TXP_SELECT : kind == M2R_GREY ? TXP_GREY : TXP_NORMAL, 40);
+    if (kind == M2R_ITEM && strlen(text) > 25 && text[24] == ' ')
+        memset(at + 25, TXP_VALUE, 15);
     for (int c = 0; c < 40; c++)
     {
-        char ch = *text != '\0' ? *text++ : ' ';
-        (void)NabuPC_VDP(cpu, false, NABU_IO_VDP_DATA, (uint8_t)((ch >= 0x20 && ch < 0x7F ? ch : ' ') | (inv ? 0x80 : 0)));
+        char k = *text != '\0' ? *text++ : ' ';
+        ch[c]  = (uint8_t)((k >= 0x20 && k < 0x7F ? k : ' ') | (kind == M2R_SEL ? 0x80 : 0));
     }
+    if (m2MenuPic)
+    {
+        uint8_t pat[256], col[32];
+        txpRow(NabuMenu_Font(), ch, at, pat, col);
+        m2MenuAt(cpu, (uint16_t)(row * 256));
+        for (int i = 0; i < 256; i++)
+            m2MenuByte(cpu, pat[i]);
+        m2MenuAt(cpu, (uint16_t)(0x2000 + row * 256));
+        for (int i = 0; i < 256; i++)
+            m2MenuByte(cpu, col[i >> 3]);
+#ifndef NABU_HOST
+        return;
+#endif
+    }
+    m2MenuAt(cpu, (uint16_t)((m2MenuPic ? 0x1C00 : 0x1800) + row * 40));    // The picture's: for the tests (mame/test.py).
+    for (int c = 0; c < 40; c++)
+        (void)NabuPC_VDP(cpu, false, NABU_IO_VDP_DATA, ch[c]);
+    if (m2MenuPic)
+        return;
+    m2MenuAt(cpu, (uint16_t)(0x2000 + row * 40));
+    for (int c = 0; c < 40; c++)
+        (void)NabuPC_VDP(cpu, false, NABU_IO_VDP_DATA, at[c]);
 }
 
 // An MSX1's VDP as the game had it: kept (in), or back (out).
@@ -1369,11 +1415,12 @@ static void m2MenuScreen(t_Z80CPU *cpu)
     }
     (void)NabuPC_VDP(cpu, true, NABU_IO_VDP_CTRL, 0);
     m2MenuReg(cpu, 1, 0x80);                            // Off meanwhile.
-    if (m2On ? !tmOn : NabuF18A_Present(cpu))
+    m2MenuPic = m2On ? tmOn : !NabuF18A_Present(cpu);
+    if (!m2MenuPic)
     {
         m2MenuReg(cpu, 57, 0x1C);
         m2MenuReg(cpu, 57, 0x1C);
-        m2MenuReg(cpu, 50, 0);
+        m2MenuReg(cpu, 50, 0x02);                       // Each position its colours, at 2000h.
         m2MenuReg(cpu, 56, 0);                          // A PICO9918's GPU stopped.
         m2MenuReg(cpu, 49, 0);
         m2MenuReg(cpu, 31, 0);
@@ -1390,21 +1437,38 @@ static void m2MenuScreen(t_Z80CPU *cpu)
         m2MenuReg(cpu, 47, 0);
     }
     // No sprites at 3F00h: an F18A or PICO9918 shows them in text mode too (and 1B00h is under the text).
-    static const uint8_t regs[8] = { 0x00, 0x90, 0x06, 0x80, 0x01, 0x7E, 0x07, 0xF1 };
+    static const uint8_t regs[2][8] = { { 0x00, 0x90, 0x06, 0x80, 0x01, 0x7E, 0x07, 0xF1 }, { 0x02, 0x80, 0x06, 0xFF, 0x03, 0x7E, 0x07, 0xF1 } };
     for (uint8_t r = 0; r < 8; r++)
         if (r != 1)
-            m2MenuReg(cpu, r, regs[r]);
-    m2MenuAt(cpu, 0x0800);
-    const uint8_t *font = NabuMenu_Font();
-    for (int i = 0; i < 2048; i++)
-        (void)NabuPC_VDP(cpu, false, NABU_IO_VDP_DATA, font[i]);
-    m2MenuAt(cpu, 0x1800);
-    for (int i = 0; i < 960; i++)
-        (void)NabuPC_VDP(cpu, false, NABU_IO_VDP_DATA, ' ');
+            m2MenuReg(cpu, r, regs[m2MenuPic][r]);
+    if (m2MenuPic)
+    {
+        m2MenuAt(cpu, 0);
+        for (int i = 0; i < 0x1800; i++)
+            m2MenuByte(cpu, 0);
+        for (int i = 0; i < 768; i++)                   // The names, 1800h.
+            m2MenuByte(cpu, (uint8_t)i);
+        m2MenuAt(cpu, 0x2000);
+        for (int i = 0; i < 0x1800; i++)
+            m2MenuByte(cpu, TXP_NORMAL);
+    }
+    else
+    {
+        m2MenuAt(cpu, 0x0800);
+        const uint8_t *font = NabuMenu_Font();
+        for (int i = 0; i < 2048; i++)
+            (void)NabuPC_VDP(cpu, false, NABU_IO_VDP_DATA, font[i]);
+        m2MenuAt(cpu, 0x1800);
+        for (int i = 0; i < 960; i++)
+            (void)NabuPC_VDP(cpu, false, NABU_IO_VDP_DATA, ' ');
+        m2MenuAt(cpu, 0x2000);
+        for (int i = 0; i < 960; i++)
+            (void)NabuPC_VDP(cpu, false, NABU_IO_VDP_DATA, TXP_NORMAL);
+    }
     m2MenuAt(cpu, 0x3F00);
     (void)NabuPC_VDP(cpu, false, NABU_IO_VDP_DATA, 0xD0);
     m2MenuAt(cpu, 0x3FFE);                              // 'M' and the columns, for the tests (mame/test.py).
-    (void)NabuPC_VDP(cpu, false, NABU_IO_VDP_DATA, 'M');
+    (void)NabuPC_VDP(cpu, false, NABU_IO_VDP_DATA, m2MenuPic ? 'G' : 'M');
     (void)NabuPC_VDP(cpu, false, NABU_IO_VDP_DATA, 40);
     static const char *const help[] = {
         " Controls: the NABU's keys are the MSX's",
@@ -1433,13 +1497,13 @@ static void m2MenuScreen(t_Z80CPU *cpu)
         m2MenuIds[m2MenuN++] = M2I_STEP;
     m2MenuIds[m2MenuN++] = M2I_QUIT;
     m2ShotWas = NMENU_SHOT_NONE;
-    m2MenuRow(cpu, 1, m2On ? " MSX2: help and settings" : " MSX: help and settings", true);
+    m2MenuRow(cpu, 1, m2On ? " MSX2: help and settings" : " MSX: help and settings", M2R_TITLE);
     for (int i = 0; i < 8; i++)
-        m2MenuRow(cpu, 13 + i, help[i], false);
+        m2MenuRow(cpu, 13 + i, help[i], M2R_HELP);
     if (m2On)
-        m2MenuRow(cpu, 21, " Frozen: >: next picture   ESC: go on", false);
-    m2MenuRow(cpu, 22, " Arrows: choose, change   ESC: back", false);
-    m2MenuReg(cpu, 1, 0xD0);
+        m2MenuRow(cpu, 21, " Frozen: >: next picture   ESC: go on", M2R_HELP);
+    m2MenuRow(cpu, 22, " Arrows: choose, change   ESC: back", M2R_GREY);
+    m2MenuReg(cpu, 1, m2MenuPic ? 0xC0 : 0xD0);
 }
 
 static void m2MenuItems(t_Z80CPU *cpu)
@@ -1486,7 +1550,7 @@ static void m2MenuItems(t_Z80CPU *cpu)
                 snprintf(text, sizeof(text), "  Quit to the menu");
                 break;
         }
-        m2MenuRow(cpu, 3 + i, text, i == m2MenuSel);
+        m2MenuRow(cpu, 3 + i, text, i == m2MenuSel ? M2R_SEL : M2R_ITEM);
     }
 }
 
@@ -1548,6 +1612,9 @@ static void m2MenuClose(t_Z80CPU *cpu, int how)
     m2Menu = m2MenuAsk = false;
     NabuMSX_KeysUp();
     NabuMSX_Quiet(cpu, false, !m2On);
+    m2MenuReg(cpu, 1, 0x80);                            // Off, and one pair of colours again.
+    if (!m2MenuPic)
+        m2MenuReg(cpu, 50, 0);
     if (how == 2)
     {
         m2Log("NabuMsx2: menu: quit");

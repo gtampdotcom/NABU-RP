@@ -2075,11 +2075,12 @@ static bool pkWanted(const t_NappDirEnt *e)
 static void pkTitle(const char *a, const char *b)
 {
     con_clear();
-    con_inverse(1);
-    con_fill(0, 0, con_cols(), ' ');
+    con_inverse(!con_colour(CON_TITLE));                // As the boot menu: the title yellow.
     con_text(0, 0, con_cols(), a);
     con_inverse(0);
+    con_colour(CON_GREY);
     con_text(0, 23, con_cols(), b);
+    con_colour(CON_NORMAL);
 }
 
 // s from (x, y), in lines of w (broken at a space if one is near), at most rows; the rest blank. The rows used.
@@ -2116,6 +2117,16 @@ static int pkWrap(int x, int y, int w, int rows, const char *s)
 
 // Where the list was: the folder and the name at the cursor (chosen last, or the folder come up from).
 static char pkLastDir[NAPP_PATH_LEN], pkLastName[NAPP_ENT_NAME];
+
+// A line of the menu or the list: at the cursor, inverse.
+static void a2Item(int y, int w, const char *text, bool on)
+{
+    con_colour(on ? CON_SELECT : CON_NORMAL);
+    con_inverse(on);
+    con_text(0, y, w, text);
+    con_inverse(0);
+    con_colour(CON_NORMAL);
+}
 
 // A file for drive (0, 1) from dir (which it changes); 1: chosen and loaded, 0: none wanted (empty), -1: back.
 static int pkChoose(int drive, char *dir)
@@ -2176,11 +2187,11 @@ static int pkChoose(int drive, char *dir)
                     snprintf(line, sizeof(line), "../");
                 else
                     snprintf(line, sizeof(line), "%s%s", pkEnt[i - 2].name, pkEnt[i - 2].isDir ? "/" : "");
-                con_inverse(i == at);
-                con_text(0, 2 + r, wide, line);
-                con_inverse(0);
+                a2Item(2 + r, wide, line, i == at);
             }
+            con_colour(CON_GREY);
             con_fill(0, 2 + rows, wide, '-');
+            con_colour(CON_NORMAL);
             if (at >= 2)
             {
                 char full[NAPP_ENT_NAME + 2];
@@ -2267,14 +2278,6 @@ static const char *a2ShotName(void)
     return a2Drv[0].kind != DK_NONE ? a2Drv[0].name : a2Hd.on ? a2Hd.name : a2Drv[1].kind != DK_NONE ? a2Drv[1].name : "Apple IIe";
 }
 
-// A line of the menu: at the cursor, inverse.
-static void a2Item(int y, int w, const char *text, bool on)
-{
-    con_inverse(on);
-    con_text(0, y, w, text);
-    con_inverse(0);
-}
-
 // The menu (>>>): 0 back, 1 leave, 2 start again. By its letters, or the arrows or joystick 1 and Enter or its button.
 static int a2Menu(void)
 {
@@ -2293,7 +2296,11 @@ static int a2Menu(void)
                      a2Drv[i].kind == DK_NONE ? " (none)" : a2Drv[i].zipped ? " (zip: not saved)" : "");
             a2Item(y++, w, line, sel == i);
             if (a2Drv[i].kind != DK_NONE)
+            {
+                con_colour(CON_GREEN);
                 y += pkWrap(4, y, w - 4, 2, a2Drv[i].name);
+                con_colour(CON_NORMAL);
+            }
             y++;
         }
         {
@@ -2301,7 +2308,11 @@ static int a2Menu(void)
             snprintf(line, sizeof(line), " H  Hard disk (slot 7):%s", a2Hd.on ? "" : " (none)");
             a2Item(y++, w, line, sel == 2);
             if (a2Hd.on)
+            {
+                con_colour(CON_GREEN);
                 y += pkWrap(4, y, w - 4, 2, a2Hd.name);
+                con_colour(CON_NORMAL);
+            }
             y++;
         }
         a2Item(y++, w, " R  Start again (power off and on)", sel == 3);
@@ -2315,7 +2326,7 @@ static int a2Menu(void)
         }
         a2Item(y++, w, " ESC  Back to the Apple", sel == 8);
         y++;
-        con_text(0, y++, w, " Keys: YES Open Apple, NO Closed Apple,");
+        con_help(y++, " Keys: YES Open Apple, NO Closed Apple,");
         con_text(0, y++, w, " <<< CONTROL-RESET, >>> or TV/NABU");
         con_text(0, y++, w, " this menu.");
         con_show();
@@ -2552,7 +2563,7 @@ NAPP_MAIN
 #endif
 
     // The first disk: the one the menu opened it for, or else asked for.
-    con_init(80);                                       // 40 on a TMS9918A.
+    con_init_menu(80);                                  // 40 on a TMS9918A.
     const char *file = napp->size >= offsetof(t_NappApi, file) + sizeof(napp->file) && napp->file != NULL ? napp->file : "";
     napp_strlcpy(pkDir, file[0] != 0 ? file : a2Dir, sizeof(pkDir));
     if (file[0] != 0)
@@ -2630,7 +2641,7 @@ NAPP_MAIN
                 }
                 vText(40);                              // From graphics: NabuPic's GPU, ECM, palette off first.
             }
-            con_init(80);
+            con_init_menu(80);
             int quit = a2Menu();
             if (quit == 1)
                 break;

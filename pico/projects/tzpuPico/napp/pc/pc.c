@@ -33,8 +33,7 @@ static const char *pcPlug(t_Z80CPU *cpu, const char *file)
 static void pcpRedraw(t_Z80CPU *cpu) { (void)cpu; pvKind = PV_NONE; sbAgain(); }     // Set up again at its next frame.
 static const char *pcpHelp[] = {
     " Keys as a PC's, US layout",
-    " <<< >>>: PgUp PgDn",
-    " YES NO: Insert Delete",
+    " <<< >>>: PgUp PgDn   YES NO: Ins Del",
     " DEL: backspace",
     " SYM then a digit: F1-F10",
     " SYM then a letter: Alt and it",

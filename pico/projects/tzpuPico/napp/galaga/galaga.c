@@ -43,7 +43,7 @@ static const char *galpHelp[] = {
     " TV/NABU: this menu (Quit: the NABU's)",
     NULL
 };
-static const char *galpWide(void)   { return galNarrow ? "Narrow, as the monitor" : "Wide"; }
+static const char *galpWide(void)   { return galNarrow ? "Narrow (arcade)" : "Wide"; }
 static void galpWideDo(int d)       { (void)d; galNarrow = !galNarrow; galWidth(); }
 static void galpRedraw(t_Z80CPU *cpu) { picRedraw(cpu); }
 static const t_NappSetting galpSet[] = { { "Picture", galpWide, galpWideDo } };

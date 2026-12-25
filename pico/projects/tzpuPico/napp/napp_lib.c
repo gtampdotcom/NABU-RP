@@ -519,7 +519,7 @@ void napp_init(const t_NappApi *api)
 
 static uint8_t conBuf[80 * CON_ROWS], conSent[80 * CON_ROWS];
 static uint8_t conAttr = CON_NORMAL;
-static bool    conColOn;
+static bool    conColOn, conPic;               // conPic: a TMS9918A, as Graphics II for its colours (con_init_menu).
 static int     conW = 40, conX, conY, conInv;
 static uint16_t conNames = NAMES40;
 
@@ -567,7 +567,7 @@ void con_init(int cols)
     memset(conBuf, ' ', sizeof(conBuf));
     memset(conSent, ' ', sizeof(conSent));
     conX = conY = conInv = 0;
-    conColOn = false;
+    conColOn = conPic = false;
     conAttr  = CON_NORMAL;
     if (conCol == NULL)                     // For con_colour(): in the program's memory (PSRAM), not its SRAM.
     {
@@ -583,8 +583,106 @@ int con_cols(void)
     return conW;
 }
 
+#pragma GCC push_options
+#pragma GCC optimize ("Os")
+#include "NabuTxtPic.inl"
+
+// A byte for a TMS9918A that shows Graphics II: it takes one each 8 us.
+static void conPicOut(uint8_t v)
+{
+#ifndef NAPP_HOST
+    uint32_t t = (uint32_t)napp->micros();
+    napp->out(VDP_DATA, v);
+    while ((uint32_t)napp->micros() - t < 9)
+        ;
+#else
+    napp->out(VDP_DATA, v);
+#endif
+}
+
+void con_init_menu(int cols)
+{
+    con_init(cols);
+    if (napp->vdp != NAPP_VDP_TMS || conCol == NULL)
+    {
+        vdpAt(0x3B00);                      // No sprites (con_init's table).
+        napp->out(VDP_DATA, 0xD0);
+        return;
+    }
+    static const uint8_t regs[8] = { 0x02, 0x80, 0x06, 0xFF, 0x03, 0x36, 0x00, 0xF1 };
+    for (int r = 1; r <= 8; r++)            // R1 first: off until con_show().
+        vdpReg(r & 7, regs[r & 7]);
+    vdpAt(0);                               // Black: patterns, and the colours at 2000h.
+    for (int i = 0; i < 0x1800; i++)
+        conPicOut(0);
+    for (int i = 0; i < 768; i++)           // The names at 1800h.
+        conPicOut((uint8_t)i);
+    conPicOut(0xD0);                           // The sprites, 1B00h: none.
+    vdpAt(COLT);
+    for (int i = 0; i < 0x1800; i++)
+        conPicOut(CON_NORMAL);
+    memset(conCol, CON_NORMAL, 80 * CON_ROWS);
+    memset(conColSent, CON_NORMAL, 80 * CON_ROWS);
+    vdpAt(MARK);
+    conPicOut('G');
+    conPic = true;
+}
+
+// con_show() as Graphics II: the rows that changed.
+static void conPicShow(void)
+{
+    uint8_t pat[256], col[32];
+    for (int y = 0; y < CON_ROWS; y++)
+    {
+        int o = y * 80;
+        if (memcmp(&conBuf[o], &conSent[o], 40) == 0 && memcmp(&conCol[o], &conColSent[o], 40) == 0)
+            continue;
+        memcpy(&conSent[o], &conBuf[o], 40);
+        memcpy(&conColSent[o], &conCol[o], 40);
+        txpRow(napp->font, &conBuf[o], &conCol[o], pat, col);
+        vdpAt((uint16_t)(y * 256));
+        for (int i = 0; i < 256; i++)
+            conPicOut(pat[i]);
+        vdpAt((uint16_t)(COLT + y * 256));
+        for (int i = 0; i < 256; i++)
+            conPicOut(col[i >> 3]);
+#ifdef NAPP_HOST
+        vdpAt((uint16_t)(0x1C00 + y * 40));  // The text, for the tests (mame/test.py).
+        for (int i = 0; i < 40; i++)
+            napp->out(VDP_DATA, conBuf[o + i]);
+#endif
+    }
+    vdpReg(1, 0xC0);
+}
+
+// The screen as con_init() had it, off: the program's own is next, and may not know of these registers.
+static void menuLeave(void)
+{
+    vdpReg(1, 0x80);
+    if (napp->vdp != NAPP_VDP_TMS)
+        vdpReg(50, 0);
+    vdpReg(0, 0);
+    conColOn = conPic = false;
+}
+
+void con_help(int y, const char *s)
+{
+    uint8_t at[80];
+    con_text(0, y, conW, s);
+    if (conCol == NULL || (!conColOn && !conPic))
+        return;
+    txpKeys(s, at, conW);
+    memcpy(&conCol[y * 80], at, (size_t)conW);
+}
+#pragma GCC pop_options
+
 int con_colour(int c)
 {
+    if (conPic)
+    {
+        conAttr = (uint8_t)(c != 0 ? c : CON_NORMAL);
+        return 1;
+    }
     if (napp->vdp == NAPP_VDP_TMS)
         return 0;
     if (!conColOn)                          // From now on: each position its colours, all as they were.
@@ -674,6 +772,11 @@ void con_text(int x, int y, int w, const char *s)
 
 void con_show(void)
 {
+    if (conPic)
+    {
+        conPicShow();
+        return;
+    }
     for (int y = 0; y < CON_ROWS; y++)
     {
         uint8_t *b = &conBuf[y * 80], *s = &conSent[y * 80];
@@ -1030,9 +1133,7 @@ int napp_help(const char *title, const char *const *help, const t_NappSetting *s
         vdpReg(47, 0);
     }
     napp->log("napp_help: shown");
-    con_init(0);
-    vdpAt(0x3B00);                                      // No sprites (con_init's table).
-    napp->out(VDP_DATA, 0xD0);
+    con_init_menu(0);
 
     key_menu(true);
     int  shot = shotGet != NULL ? nset + 1 : -1, quit = shotGet != NULL ? nset + 2 : nset + 1;
@@ -1046,26 +1147,35 @@ int napp_help(const char *title, const char *const *help, const t_NappSetting *s
             char line[100];
             con_clear();
             snprintf(line, sizeof(line), " %s: help and settings", title);
-            con_inverse(1);
+            con_inverse(!con_colour(CON_TITLE));        // As the boot menu: the title yellow, the bar cyan.
             con_text(0, 0, cols, line);
-            con_inverse(0);
             for (int i = 0; i < items; i++)
             {
                 if (i < nset)
                     snprintf(line, sizeof(line), "  %-19s %s", set[i].name, set[i].value != NULL ? set[i].value() : "");
                 else
                     snprintf(line, sizeof(line), "  %s", i == nset ? "Back to the game" : i == shot ? said : "Quit to the menu");
+                con_colour(i == sel ? CON_SELECT : CON_NORMAL);
                 con_inverse(i == sel);
                 con_text(0, 2 + i, cols, line);
+                if (i < nset && i != sel && set[i].value != NULL)   // What it is now: green.
+                {
+                    int x = 3 + (int)strlen(set[i].name);
+                    con_colour(CON_GREEN);
+                    con_text(x < 22 ? 22 : x, 2 + i, cols - (x < 22 ? 22 : x), set[i].value());
+                }
                 con_inverse(0);
             }
             int y = 3 + items;
             if (help != NULL)
             {
+                con_colour(CON_TITLE);
                 con_text(0, y++, cols, " Controls");
+                con_colour(CON_NORMAL);
                 for (int i = 0; help[i] != NULL && y < 23; i++)
-                    con_text(0, y++, cols, help[i]);
+                    con_help(y++, help[i]);
             }
+            con_colour(CON_GREY);
             con_text(0, 23, cols, cols >= 80 ? " Arrows or joystick 1: choose, change   Enter or button: take   Esc: back" :
                                                " Arrows, joystick 1: choose  Esc: back");
             con_show();
@@ -1077,6 +1187,7 @@ int napp_help(const char *title, const char *const *help, const t_NappSetting *s
         if (shot >= 0 && (k == 's' || k == 'S' || (k == K_ENTER && sel == shot)))
         {
             sel = shot;
+            con_colour(CON_SELECT);
             con_inverse(1);
             con_text(0, 2 + shot, cols, "  Saving ...");
             con_inverse(0);
@@ -1108,6 +1219,7 @@ int napp_help(const char *title, const char *const *help, const t_NappSetting *s
         draw = true;
     }
     key_menu(false);
+    menuLeave();
     for (int i = 0; i < 3; i++)
     {
         napp->out(0x41, (uint8_t)(8 + i));

@@ -846,7 +846,7 @@ static void lyRedraw(t_Z80CPU *cpu)
 // ---------------------------------------------------------------------------
 static const char *lyTurnName(void)
 {
-    return lyTurn == 0 ? "Upright" : lyTurn == 2 ? "Turned clockwise" : "Turned anticlockwise";
+    return lyTurn == 0 ? "Upright" : lyTurn == 2 ? "Turned right" : "Turned left";
 }
 static void lyTurnDo(int d)                                     // Upright, clockwise, anticlockwise.
 {
