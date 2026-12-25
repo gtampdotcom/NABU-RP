@@ -3,12 +3,14 @@ ball.nap	11380	2	774D865E		Checkered Ball
 bounce.nap	14984	2	4A13A9C9		Bouncing Logo
 city.nap	17968	2	70A434B0		Starry Night
 clock.nap	17380	2	1B5E0803		Clock
+cube.nap	16872	2	F4BB713F		Puzzle Cube
 DigiRain by eej.nabu	3828	0	C2FD75FE		DigiRain by eej
 DigiRain purple.nabu	3876	0	458AAEE4		DigiRain purple
 fire.nap	9132	2	27F6FC9D		Fire
 fireworks.nap	14808	2	1A50FF0E		Fireworks
 fishtank.nap	49652	2	FC43A9C1		Fish Tank
 flytext.nap	16764	2	776E7F45		Flying Text
+globe.nap	17568	2	587437B5		Spinning Globe
 kaleido.nap	13724	2	0DC65234		Kaleidoscope
 lava.nap	13616	2	18EC5C05		Lava Lamp
 life.nap	6416	2	A3034BC6		Life

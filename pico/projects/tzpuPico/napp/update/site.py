@@ -171,6 +171,8 @@ SAVERS = {
     'planets': ('Solar System', "The planets go round the sun, with moons, Saturn's rings and a comet."),
     'ants': ('Ant Farm', 'Ants dig a nest and carry the soil up, crumb by crumb.'),
     'train': ('Train Journey', "Hills, villages, bridges and tunnels go by a train's window."),
+    'cube': ('Puzzle Cube', 'A cube of coloured squares is mixed up, and put right again turn by turn.'),
+    'globe': ('Spinning Globe', 'The Earth turns through day and night, its towns lit in the dark, and the moon goes round it.'),
 }
 scards, nsav = '', 0
 if os.path.isdir(ssrc):
