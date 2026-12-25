@@ -2195,6 +2195,15 @@ static void menuKeyPort(t_Z80CPU *cpu, bool on)
     xip_cache_clean_all();                              // As in NabuPC_Init.
 }
 
+// A ROM of NABU's starts cold: A5 5A at FFFEh is a warm start to it, and Ver 14, 14p and 17 then do not look for the
+// adapter and the disks but go by what they left at FFECh. The fast boot and our boot ROM leave the one without the other.
+static void menuColdStart(t_Z80CPU *cpu)
+{
+    uint8_t *ram = &cpu->_z80PSRAM->RAM[NABU_RAM_BANK * MEMORY_PAGE_SIZE];
+
+    ram[0xFFFE] = ram[0xFFFF] = 0;
+}
+
 static void menuCommand(t_Z80CPU *cpu, uint8_t cmd)
 {
     uint16_t idx = menu->arg[0] | (menu->arg[1] << 8);
@@ -2321,6 +2330,7 @@ static void menuCommand(t_Z80CPU *cpu, uint8_t cmd)
             memcpy(&cpu->_z80PSRAM->RAM[NABU_MENU_IPL_BANK * MEMORY_PAGE_SIZE],
                    NMSX_CART(cpu), menu->romLen);
             NabuPC_SetRom(cpu, NABU_MENU_IPL_BANK, (uint16_t)menu->romLen);
+            menuColdStart(cpu);
             int real = menuWantsRealRam(menu->choicePath);
             if (real != 0)
                 (void)NabuPC_RealRam(cpu, NMENU_TRAMP, real == 2);
@@ -2340,6 +2350,8 @@ static void menuCommand(t_Z80CPU *cpu, uint8_t cmd)
         else
         {
             NabuPC_SetRom(cpu, NABU_ROM_BANK, 0);       // The motherboard's: NABU's ROM.
+            if (menu->choice != NMENU_BOOT_FILE)        // (a program has it under it too)
+                menuColdStart(cpu);
         }
         if (menu->choice == NMENU_BOOT_FILE && menu->msxLen > 0)
             NabuMSX_Start(cpu, menu->msxLen, menu->ownBios, false);
