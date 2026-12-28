@@ -26,3 +26,4 @@ vectrex.nap	59512	2	4F141D73	0.7	Vectrex
 vic20.nap	116684	3	B47FF640	0.3	VIC-20
 video.nap	86628	3	9F8F27B2	0.7	Video
 web.nap	264416	3	C2E04805	0.7	Web
+zx.nap	96804	3	2C87DAB0	0.1	ZX Spectrum

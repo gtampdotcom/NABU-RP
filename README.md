@@ -83,6 +83,7 @@ What several plugins share is in `napp/` itself (`napp.h` and `napp_*`) and in `
 | [`vic20`](pico/projects/tzpuPico/napp/vic20) | Commodore VIC-20 | `NabuVic20.c` |
 | [`video`](pico/projects/tzpuPico/napp/video) | Video files | `NabuVideo.c` |
 | [`web`](pico/projects/tzpuPico/napp/web) | Web pages | `NabuWeb.c` |
+| [`zx`](pico/projects/tzpuPico/napp/zx) | ZX Spectrum 128K +2, 48K and Pentagon | `NabuZx.c`, `NabuZx*.inl` |
 
 All of them run on the NABU's own TMS9918A. Most look better with an F18A or a PICO9918, which have more colours and a finer picture.
 

@@ -244,6 +244,9 @@ ROMS = [
         ('kernal.901486-06.bin', 8192, '06de7ec017a5e78bd6746d89c2ecebb646efeb19', 'The KERNAL of the NTSC machine'),
         ('kernal.901486-07.bin', 8192, 'ce0137ed69f003a299f43538fa9eee27898e621e', 'The KERNAL of the PAL machine'),
         ('characters.901460-03.bin', 4096, '4fd85ab6647ee2ac7ba40f729323f2472d35b9b4', 'The characters')]),
+    ('ZX Spectrum', 'zx', 'MAME\'s <code>specpls2.zip</code> in the same folder works in place of <code>plus2.rom</code>. Tapes and snapshots need only that one.', [
+        ('plus2.rom', 32768, '8cafb292af58617907b9e6b9093d3588a75849b8', 'The Spectrum 128K +2\'s ROM (English)'),
+        ('trdos.rom', 16384, '21695e3f2a8f796386ce66eea8a246b0ac44810c', 'For .trd, .scl and .fdi disks: TR-DOS 5.03')]),
 ]
 # Where games go: folders whose name says what a .bin or .rom in them is (NabuMenu.c menuFolders, and the plugins'
 # folder= and kind= in their manifests). The first name is the zip's folder. Names, files anywhere, files only there.
@@ -269,6 +272,7 @@ GAMES = [
     ('TI-99/4A', ['ti99', 'ti-99', 'ti994a', 'ti-994a', 'ti99_4a', 'ti-99_4a', 'ti-99-4a', 'ti99-4a'], '.ctg', '.zip .bin .c .d .g'),
     ('Vectrex', ['vectrex', 'vec'], '.vec .gam', '.bin .rom'),
     ('VIC-20', ['vic20', 'vic-20', 'vic1001', 'vc20'], '', '.crt .prg .tap .d64 .t64 .a0 .b0 .20 .40 .60 .70 .bin .rom .zip'),
+    ('ZX Spectrum', ['zx', 'spectrum', 'zxspectrum', 'sinclair'], '', '.tap .tzx .z80 .sna .szx .sp .trd .scl .fdi .zip'),
 ]
 ANYWHERE = [
     ('Commodore 64', '.d64 .t64 .prg'), ('Doom', 'a .wad'), ('Sierra AGI games', 'a folder with LOGDIR, or a .zip of it'),
@@ -372,7 +376,7 @@ saversec = '' if not nsav else '''<section class="wrap" id="screensavers">
 all_.sort(key=lambda a: a['name'].lower())
 # A plugin that has a game folder: what it opens, from GAMES, with every name of that folder.
 PLUGDIR = {'a26': 'atari2600', 'apple2e': 'apple2e', 'atari8': 'atari8bit', 'coco3': 'coco3', 'cpc': 'cpc', 'lynx': 'lynx', 'gb': 'gb', 'intv': 'intv', 'nes': 'nes', 'pc': 'pc', 'pce': 'pce',
-           'snes': 'snes', 'ti99': 'ti99', 'vectrex': 'vectrex', 'vic20': 'vic20'}
+           'snes': 'snes', 'ti99': 'ti99', 'vectrex': 'vectrex', 'vic20': 'vic20', 'zx': 'zx'}
 for a in all_:
     g = next((x for x in GAMES if a['id'] in PLUGDIR and x[1][0] == PLUGDIR[a['id']]), None)
     if g is not None:
@@ -403,7 +407,7 @@ for a in all_:
 </section>
 <dl class="facts">%s</dl>%s
 </main>''' % (icon(a), E(a['name']), E(a['short']), E(a.get('more', '')), a['file'], a['file'], SRC, a['id'], E(a['ver']), a['size'], pic, facts,
-               ('<p><a href="../../roms.html#%s">Its ROMs: names, hashes and where they go</a></p>' % a['id'] if a['id'] in ('apple2e', 'atari8', 'c64', 'coco3', 'cpc', 'intv', 'lynx', 'ti99', 'vectrex', 'vic20') else '') + ('<p><a href="../../games.html#%s">Where its games go</a></p>' % a['gamedir'] if a.get('gamedir') else '')), '../../', 'Plugins'))
+               ('<p><a href="../../roms.html#%s">Its ROMs: names, hashes and where they go</a></p>' % a['id'] if a['id'] in ('apple2e', 'atari8', 'c64', 'coco3', 'cpc', 'intv', 'lynx', 'ti99', 'vectrex', 'vic20', 'zx') else '') + ('<p><a href="../../games.html#%s">Where its games go</a></p>' % a['gamedir'] if a.get('gamedir') else '')), '../../', 'Plugins'))
 
 FW = 'NabuZ80_0x10020000.bin'
 top = os.path.normpath(os.path.join(NAPP, '..', '..', '..', '..'))

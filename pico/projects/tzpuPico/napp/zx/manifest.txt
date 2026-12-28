@@ -1,0 +1,4 @@
+# What the ZX Spectrum opens when it is in the menu's plugins/ folder (see NabuApp.h).
+version=0.1
+folder=zx spectrum zxspectrum sinclair
+folderext=.zip .tap .tzx .z80 .sna .szx .sp .trd .scl .fdi
