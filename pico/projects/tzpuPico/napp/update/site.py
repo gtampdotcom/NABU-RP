@@ -203,6 +203,9 @@ if os.path.isdir(ssrc):
 # The system ROMs: the folder in nabu/plugins/, the name, its size, the SHA-1 of the dump NABU-RP was tested with (test.py's
 # romdirs-*, and the Apple IIe's and Intellivision's own tests), and what that is.
 ROMS = [
+    ('Amstrad CPC', 'cpc', 'MAME\'s <code>cpc6128.zip</code> in the same folder works in place of the two files.', [
+        ('cpc6128.rom', 32768, '5977adbad3f7c1e0e082cd02fe76a700d9860c30', 'The CPC 6128\'s OS and BASIC 1.1 (English)'),
+        ('amsdos.rom', 16384, '39102c8e9cb55fcc0b9b62098780ed4a3cb6a4bb', 'For disks: AMSDOS')]),
     ('Apple IIe', 'apple2e', '', [
         ('AppleIIe.rom', 16384, 'b8ea90abe135a0031065e01697c4a3a20d51198b', 'The computer\'s ROM (Platinum, enhanced)'),
         ('apple2e-character.rom', 4096, 'b2b5d87f52693817fc747df087a4aa1ddcdb1f10', 'Its characters (342-0265-A)'),
@@ -245,6 +248,7 @@ ROMS = [
 # Where games go: folders whose name says what a .bin or .rom in them is (NabuMenu.c menuFolders, and the plugins'
 # folder= and kind= in their manifests). The first name is the zip's folder. Names, files anywhere, files only there.
 GAMES = [
+    ('Amstrad CPC', ['cpc', 'amstrad', 'cpc6128', 'amstradcpc'], '.cpr', '.dsk .rom .zip'),
     ('Apple IIe', ['apple2e', 'apple2', 'appleii', 'appleiie'], '.do .po .nib .hdv .2mg', '.dsk .zip'),
     ('Atari 2600', ['atari2600', 'atari 2600', 'atari-2600', 'a2600', '2600', 'vcs', 'atari vcs'], '.a26', '.bin .rom'),
     ('Atari 800XL', ['atari8bit', 'atari8', 'atari800', 'atari800xl', 'atarixl', 'a8bit', 'a800', 'atari-8bit'], '.atr .xex .xfd .car', '.com .rom .bin'),
@@ -367,7 +371,7 @@ saversec = '' if not nsav else '''<section class="wrap" id="screensavers">
 
 all_.sort(key=lambda a: a['name'].lower())
 # A plugin that has a game folder: what it opens, from GAMES, with every name of that folder.
-PLUGDIR = {'a26': 'atari2600', 'apple2e': 'apple2e', 'atari8': 'atari8bit', 'coco3': 'coco3', 'lynx': 'lynx', 'gb': 'gb', 'intv': 'intv', 'nes': 'nes', 'pc': 'pc', 'pce': 'pce',
+PLUGDIR = {'a26': 'atari2600', 'apple2e': 'apple2e', 'atari8': 'atari8bit', 'coco3': 'coco3', 'cpc': 'cpc', 'lynx': 'lynx', 'gb': 'gb', 'intv': 'intv', 'nes': 'nes', 'pc': 'pc', 'pce': 'pce',
            'snes': 'snes', 'ti99': 'ti99', 'vectrex': 'vectrex', 'vic20': 'vic20'}
 for a in all_:
     g = next((x for x in GAMES if a['id'] in PLUGDIR and x[1][0] == PLUGDIR[a['id']]), None)
@@ -399,7 +403,7 @@ for a in all_:
 </section>
 <dl class="facts">%s</dl>%s
 </main>''' % (icon(a), E(a['name']), E(a['short']), E(a.get('more', '')), a['file'], a['file'], SRC, a['id'], E(a['ver']), a['size'], pic, facts,
-               ('<p><a href="../../roms.html#%s">Its ROMs: names, hashes and where they go</a></p>' % a['id'] if a['id'] in ('apple2e', 'atari8', 'c64', 'coco3', 'intv', 'lynx', 'ti99', 'vectrex', 'vic20') else '') + ('<p><a href="../../games.html#%s">Where its games go</a></p>' % a['gamedir'] if a.get('gamedir') else '')), '../../', 'Plugins'))
+               ('<p><a href="../../roms.html#%s">Its ROMs: names, hashes and where they go</a></p>' % a['id'] if a['id'] in ('apple2e', 'atari8', 'c64', 'coco3', 'cpc', 'intv', 'lynx', 'ti99', 'vectrex', 'vic20') else '') + ('<p><a href="../../games.html#%s">Where its games go</a></p>' % a['gamedir'] if a.get('gamedir') else '')), '../../', 'Plugins'))
 
 FW = 'NabuZ80_0x10020000.bin'
 top = os.path.normpath(os.path.join(NAPP, '..', '..', '..', '..'))

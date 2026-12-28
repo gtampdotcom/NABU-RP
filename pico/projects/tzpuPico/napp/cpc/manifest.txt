@@ -1,0 +1,4 @@
+# What the Amstrad CPC opens when it is in the menu's plugins/ folder (see NabuApp.h).
+version=0.1
+folder=cpc amstrad cpc6128 amstradcpc
+folderext=.zip .dsk .cpr .rom

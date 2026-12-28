@@ -49,8 +49,12 @@
 
 typedef struct { uint32_t a, b; } t_HiPat;                      // Lines 0-3 and 4-7, the first in the low byte.
 
+#ifndef HI_FAR
+#define HI_FAR                                                  // A plugin's: its big tables in PSRAM (hiEnter clears what must be).
+#endif
+
 static bool       hiOn;
-static uint32_t   hiHash[HI_ROWS][HI_COLS];
+static uint32_t   hiHash[HI_ROWS][HI_COLS] HI_FAR;
 typedef struct
 {
     t_HiPat cell[HI_ROWS][HI_COLS];
@@ -62,7 +66,7 @@ _Static_assert(sizeof(t_HiShare) <= sizeof(picShare), "too big");
 #define HI_SHARE            ((t_HiShare *)&picShare)
 #define hiCell              HI_SHARE->cell
 #define hiMany              HI_SHARE->many
-static uint8_t    hiAttr[HI_ROWS][HI_COLS];
+static uint8_t    hiAttr[HI_ROWS][HI_COLS] HI_FAR;
 static uint8_t    hiFrom[HI_PARTS + 1];                         // The rows a part is for.
 static int        hiLevel, hiTry;                               // The most that is necessary.
 static uint8_t    hiLv[HI_PARTS];                               // And in this part.
@@ -75,11 +79,11 @@ static uint8_t    hiNear[16][16];                               // Distance of c
 static uint16_t   hiPalSeen[16];
 
 // Patterns.
-static t_HiPat    hiPat[HI_PARTS][256];
-static uint8_t    hiHead[HI_PARTS][256], hiNext[HI_PARTS][256], hiBucket[HI_PARTS][256];
-static uint16_t   hiUsed[HI_PARTS][256];
+static t_HiPat    hiPat[HI_PARTS][256] HI_FAR;
+static uint8_t    hiHead[HI_PARTS][256] HI_FAR, hiNext[HI_PARTS][256] HI_FAR, hiBucket[HI_PARTS][256] HI_FAR;
+static uint16_t   hiUsed[HI_PARTS][256] HI_FAR;
 static uint8_t    hiHand[HI_PARTS];
-static bool       hiValid[HI_PARTS][256];
+static bool       hiValid[HI_PARTS][256] HI_FAR;
 static uint16_t   hiFrame;
 static int        hiFar;                                        // For the PC build's report.
 
@@ -454,7 +458,9 @@ static void hiEnter(t_Z80CPU *cpu)
 {
     uint8_t gpu[sizeof(picGpu)], sat[128], first[9] = { 0xFF, 0, 0, 0, HF_PAT >> 11, 0x90, 0x40, 0, 0xFF };
 
+#ifdef PIC_BIG
     picBigLeave(cpu);
+#endif
     f18Reg(cpu, 31, 0);                                 // NabuPic.inl's mask.
     hiOn = true;
     memset(hiHash, 0, sizeof(hiHash));

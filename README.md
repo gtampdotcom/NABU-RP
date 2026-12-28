@@ -63,6 +63,7 @@ What several plugins share is in `napp/` itself (`napp.h` and `napp_*`) and in `
 | [`awe`](pico/projects/tzpuPico/napp/awe) | Another World | `NabuAwe.c` |
 | [`c64`](pico/projects/tzpuPico/napp/c64) | Commodore 64 | `NabuC64.c` |
 | [`coco3`](pico/projects/tzpuPico/napp/coco3) | Tandy Color Computer 3 | `NabuCoco3.c`, `NabuCoco*.inl`, `Nabu6309.inl` |
+| [`cpc`](pico/projects/tzpuPico/napp/cpc) | Amstrad CPC 6128, CPC Plus and GX4000 | `NabuCpc.c`, `NabuCpc*.inl` |
 | [`doom`](pico/projects/tzpuPico/napp/doom) | Doom | `NabuDoom.c`, `doom/` |
 | [`galaga`](pico/projects/tzpuPico/napp/galaga) | Galaga | `NabuGal.c`, `galaga/` |
 | [`gauntlet`](pico/projects/tzpuPico/napp/gauntlet) | Gauntlet | `NabuGaunt.c`, `m68k.inl`, `tms5220.inl` |
