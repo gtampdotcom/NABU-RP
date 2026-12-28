@@ -215,6 +215,8 @@ ROMS = [
         ('ataribas.rom', 8192, '3693c9cb9bf3b41bae1150f7a8264992468fc8c0', 'Optional: BASIC, revision C')]),
     ('Atari Lynx', 'lynx', '', [
         ('lynxboot.img', 512, 'e4ed47fae31693e016b081c6bda48da5b70d7ccb', 'The Lynx\'s boot ROM')]),
+    ('Bally Astrocade', 'astrocade', 'MAME\'s <code>astrocde.zip</code> in the same folder works in place of the file.', [
+        ('astro.bin', 8192, 'b902c941997c9d150a560435bf517c6a28137ecc', 'The console\'s ROM, with its built-in games')]),
     ('CoCo 3', 'coco3', 'MAME\'s <code>coco3.zip</code> and <code>coco_fdc_v11.zip</code> in the same folder work in place of the two files.', [
         ('coco3.rom', 32768, 'e0d82953fb6fd03768604933df1ce8bc51fc427d', 'The Color Computer 3\'s BASIC (NTSC)'),
         ('disk11.rom', 8192, '10bdc5aa2d7d7f205f67b47b19003a4bd89defd1', 'For disks and hard disks: Disk BASIC 1.1')]),
@@ -224,6 +226,8 @@ ROMS = [
         ('basic.901226-01.bin', 8192, '79015323128650c742a3694c9429aa91f355905e', 'BASIC'),
         ('kernal.901227-03.bin', 8192, '1d503e56df85a62fee696e7618dc5b4e781df1bb', 'The KERNAL, revision 3'),
         ('characters.901225-01.bin', 4096, 'adc7c31e18c7c7413d54802ef2f4193da14711aa', 'The characters')]),
+    ('CreatiVision', 'creativision', 'MAME\'s <code>crvision.zip</code> in the same folder works in place of the file.', [
+        ('bioscv.rom', 2048, '5ac620c529e4965efb5560fe824854a44c983757', 'The console\'s BIOS')]),
     ('Intellivision', 'intv', '', [
         ('exec.bin', 8192, '5a65b922b562cb1f57dab51b73151283f0e20c7a', 'The Executive ROM'),
         ('grom.bin', 2048, 'f9608bb4ad1cfe3640d02844c7ad8e0bcd974917', 'The graphics ROM'),
@@ -254,10 +258,13 @@ GAMES = [
     ('Amstrad CPC', ['cpc', 'amstrad', 'cpc6128', 'amstradcpc'], '.cpr', '.dsk .rom .zip'),
     ('Apple IIe', ['apple2e', 'apple2', 'appleii', 'appleiie'], '.do .po .nib .hdv .2mg', '.dsk .zip'),
     ('Atari 2600', ['atari2600', 'atari 2600', 'atari-2600', 'a2600', '2600', 'vcs', 'atari vcs'], '.a26', '.bin .rom'),
+    ('Atari 7800', ['atari7800', 'atari-7800', 'a7800', '7800'], '.a78', '.bin .zip'),
     ('Atari 800XL', ['atari8bit', 'atari8', 'atari800', 'atari800xl', 'atarixl', 'a8bit', 'a800', 'atari-8bit'], '.atr .xex .xfd .car', '.com .rom .bin'),
     ('Atari Lynx', ['lynx', 'atarilynx', 'atari-lynx'], '.lnx .lyx', '.o .zip'),
+    ('Bally Astrocade', ['astrocade', 'bally', 'astrocde'], '', '.bin .rom .zip'),
     ('CoCo 3', ['coco3', 'coco', 'coco2', 'trs80coco'], '', '.ccc .rom .dsk .vdk .jvc .vhd .zip'),
     ('ColecoVision', ['coleco', 'colecovision', 'cv'], '.col', '.bin .rom'),
+    ('CreatiVision', ['creativision', 'crvision', 'funvision', 'wizzard'], '', '.bin .rom .zip'),
     ('Game Boy and Game Boy Color', ['gb', 'gbc', 'gameboy', 'game boy', 'gameboy color', 'game boy color', 'dmg', 'cgb'], '.gb .gbc', '.bin .rom'),
     ('Game Gear', ['gg', 'gamegear', 'game gear'], '.gg', '.bin .rom'),
     ('Intellivision', ['intv', 'intellivision', 'inty'], '.int .itv', '.bin .rom .zip'),
@@ -375,7 +382,7 @@ saversec = '' if not nsav else '''<section class="wrap" id="screensavers">
 
 all_.sort(key=lambda a: a['name'].lower())
 # A plugin that has a game folder: what it opens, from GAMES, with every name of that folder.
-PLUGDIR = {'a26': 'atari2600', 'apple2e': 'apple2e', 'atari8': 'atari8bit', 'coco3': 'coco3', 'cpc': 'cpc', 'lynx': 'lynx', 'gb': 'gb', 'intv': 'intv', 'nes': 'nes', 'pc': 'pc', 'pce': 'pce',
+PLUGDIR = {'a26': 'atari2600', 'apple2e': 'apple2e', 'astrocade': 'astrocade', 'atari7800': 'atari7800', 'atari8': 'atari8bit', 'coco3': 'coco3', 'cpc': 'cpc', 'creativision': 'creativision', 'lynx': 'lynx', 'gb': 'gb', 'intv': 'intv', 'nes': 'nes', 'pc': 'pc', 'pce': 'pce',
            'snes': 'snes', 'ti99': 'ti99', 'vectrex': 'vectrex', 'vic20': 'vic20', 'zx': 'zx'}
 for a in all_:
     g = next((x for x in GAMES if a['id'] in PLUGDIR and x[1][0] == PLUGDIR[a['id']]), None)
@@ -407,7 +414,7 @@ for a in all_:
 </section>
 <dl class="facts">%s</dl>%s
 </main>''' % (icon(a), E(a['name']), E(a['short']), E(a.get('more', '')), a['file'], a['file'], SRC, a['id'], E(a['ver']), a['size'], pic, facts,
-               ('<p><a href="../../roms.html#%s">Its ROMs: names, hashes and where they go</a></p>' % a['id'] if a['id'] in ('apple2e', 'atari8', 'c64', 'coco3', 'cpc', 'intv', 'lynx', 'ti99', 'vectrex', 'vic20', 'zx') else '') + ('<p><a href="../../games.html#%s">Where its games go</a></p>' % a['gamedir'] if a.get('gamedir') else '')), '../../', 'Plugins'))
+               ('<p><a href="../../roms.html#%s">Its ROMs: names, hashes and where they go</a></p>' % a['id'] if a['id'] in ('apple2e', 'astrocade', 'atari8', 'c64', 'coco3', 'cpc', 'creativision', 'intv', 'lynx', 'ti99', 'vectrex', 'vic20', 'zx') else '') + ('<p><a href="../../games.html#%s">Where its games go</a></p>' % a['gamedir'] if a.get('gamedir') else '')), '../../', 'Plugins'))
 
 FW = 'NabuZ80_0x10020000.bin'
 top = os.path.normpath(os.path.join(NAPP, '..', '..', '..', '..'))

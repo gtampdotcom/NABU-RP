@@ -1,0 +1,5 @@
+# What the Atari 7800 opens when it is in the menu's plugins/ folder (see NabuApp.h).
+version=0.1
+ext=.a78
+folder=atari7800 atari-7800 a7800 7800
+folderext=.a78 .bin .zip

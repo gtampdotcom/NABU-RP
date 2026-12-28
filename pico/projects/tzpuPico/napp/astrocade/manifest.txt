@@ -1,0 +1,4 @@
+# What the Astrocade opens when it is in the menu's plugins/ folder (see NabuApp.h).
+version=0.1
+folder=astrocade bally astrocde
+folderext=.zip .bin .rom

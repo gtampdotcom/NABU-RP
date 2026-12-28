@@ -59,11 +59,14 @@ What several plugins share is in `napp/` itself (`napp.h` and `napp_*`) and in `
 | [`agi`](pico/projects/tzpuPico/napp/agi) | Sierra AGI games | `NabuAgi.c`, `NabuAgi.inl` |
 | [`apple2e`](pico/projects/tzpuPico/napp/apple2e) | Apple IIe | `apple2e.c` |
 | [`asteroid`](pico/projects/tzpuPico/napp/asteroid) | Asteroids | `NabuAst.c`, `astboard.c` |
+| [`astrocade`](pico/projects/tzpuPico/napp/astrocade) | Bally Astrocade | `NabuAstro.c` (the Z80 is in `zx/`) |
+| [`atari7800`](pico/projects/tzpuPico/napp/atari7800) | Atari 7800 | `NabuA78.c` |
 | [`atari8`](pico/projects/tzpuPico/napp/atari8) | Atari 800XL | `NabuA8.c`; its FujiNet: `napp_fuji.inl`, `napp_tnfs.inl` |
 | [`awe`](pico/projects/tzpuPico/napp/awe) | Another World | `NabuAwe.c` |
 | [`c64`](pico/projects/tzpuPico/napp/c64) | Commodore 64 | `NabuC64.c` |
 | [`coco3`](pico/projects/tzpuPico/napp/coco3) | Tandy Color Computer 3 | `NabuCoco3.c`, `NabuCoco*.inl`, `Nabu6309.inl` |
 | [`cpc`](pico/projects/tzpuPico/napp/cpc) | Amstrad CPC 6128, CPC Plus and GX4000 | `NabuCpc.c`, `NabuCpc*.inl` |
+| [`creativision`](pico/projects/tzpuPico/napp/creativision) | VTech CreatiVision | `NabuCrv.c` |
 | [`doom`](pico/projects/tzpuPico/napp/doom) | Doom | `NabuDoom.c`, `doom/` |
 | [`galaga`](pico/projects/tzpuPico/napp/galaga) | Galaga | `NabuGal.c`, `galaga/` |
 | [`gauntlet`](pico/projects/tzpuPico/napp/gauntlet) | Gauntlet | `NabuGaunt.c`, `m68k.inl`, `tms5220.inl` |
@@ -168,7 +171,7 @@ trademarks, named here only to say what this is made from and for.
 With work by others, each under its own licence, named in the sources:
 the [Z80 library](https://github.com/redcode/Z80) (Manuel Sainz de Baranda y Goñi),
 [doomgeneric](https://github.com/ozkl/doomgeneric) and Chocolate Doom (id Software, Simon Howard and others),
-[MAME](https://github.com/mamedev/mame) (Asteroids', Galaga's, Gauntlet's, Ghosts'n Goblins' and Ms. Pac-Man's boards, the CoCo 3's characters, and how many chips behave), Musashi (Karl Stenerud),
+[MAME](https://github.com/mamedev/mame) (Asteroids', Galaga's, Gauntlet's, Ghosts'n Goblins' and Ms. Pac-Man's boards, the CoCo 3's characters, the Astrocade, the Atari 7800, the CreatiVision, and how many chips behave), Musashi (Karl Stenerud),
 [ScummVM](https://www.scummvm.org) (what is known of AGI, SCI and Another World), the Parrot Cart plugins,
 [Handy](https://github.com/libretro/libretro-handy) (K. Wilkins, zlib; the Atari Lynx, by way of [parrot-plugin-lynx](https://github.com/plasticbugs/parrot-plugin-lynx)),
 [C-BIOS](http://cbios.sourceforge.net/), [BearSSL](https://bearssl.org) (Thomas Pornin),
