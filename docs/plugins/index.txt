@@ -16,7 +16,7 @@ intv.nap	69136	2	A89D72E7	1.2	Intellivision
 lynx.nap	181484	3	C8E19C5C	0.3	Atari Lynx
 mspacman.nap	146068	3	EB0C4193	0.3	Ms. Pac-Man
 nes.nap	98944	2	9530F333	0.8	NES
-pc.nap	171756	2	01294603	1.2	PC
+pc.nap	177180	2	4520D074	1.6	PC
 pce.nap	73044	3	0F17CB03	0.8	PC Engine
 sci.nap	200440	3	184F166B	0.7	SCI
 snes.nap	126288	3	A5B01663	0.8	SNES

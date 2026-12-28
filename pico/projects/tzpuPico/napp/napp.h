@@ -176,7 +176,7 @@ typedef struct
     void        (*change)(int dir);
 } t_NappSetting;
 // The program's picture for napp_help()'s "Save a screenshot" (S), which is there once napp_shot() was called. get fills
-// in: w (at most 640) and h, line: the w dots of line y (0 the top), 0RGB, 4 bits each; work: 16K or more the menu may
+// in: w (at most NAPP_SHOT_W) and h, line: the w dots of line y (0 the top), 0RGB, 4 bits each; work: 16K or more the menu may
 // write over. false: no picture now. folder: name it after napp->file's folder, not the file. It is a .bmp in shots/ in
 // the menu's folder. napp_shot_save(): that, for a program with a menu of its own; what to say ("Saved: Zelda 1.bmp").
 typedef struct
@@ -188,6 +188,7 @@ typedef struct
     const char *file;           // Named after this file (napp->file if NULL).
 } t_NappShot;
 #define NAPP_SHOT_WORK      0x4000
+#define NAPP_SHOT_W         1024
 void        napp_shot(bool (*get)(t_NappShot *shot));
 const char *napp_shot_save(void);
 

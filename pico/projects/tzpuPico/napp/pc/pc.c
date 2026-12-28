@@ -2,8 +2,8 @@
 // with napp_fw.h as the firmware, and napp_drv.inl. In the menu's plugins/ folder it opens what the menu takes to be
 // a PC's disk (manifest.txt: kind=pc): .ima .vfd, or an .img in a pc folder; HDD.IMG beside it is C:, and the
 // "share" folder beside it a drive. The keyboard is the PC's.
-// Its settings (TV/NABU, kept in plugins/pc.cfg): the CPU, a 186 or a 386 (real mode: NabuXt386.inl), and the
-// video, a CGA or a VGA (mode 13h and the DAC), and the clock, 4.77 to 33 MHz, each CPU its own (the 186 an XT's
+// Its settings (TV/NABU, kept in plugins/pc.cfg): the CPU, a 186 or a 386 (real mode: NabuXt386.inl), the video card, a
+// CGA, a VGA, a Tandy 1000's, a Hercules or a Plantronics ColorPlus (NabuXtVid.inl), and the clock, 4.77 to 33 MHz, each CPU its own (the 186 an XT's
 // 4.77 MHz, the 386 16 MHz, about a 386SX-16, at first). They change at once; a program finds
 // out when it next asks (Ctrl+Alt+Del starts the PC again). The sound: the speaker, or with an AdLib and a Sound
 // Blaster 2.0 (220h, IRQ 7, DMA 1) too, on the AY (NabuXtSb.inl). A faster clock is more of the Pico's time: past what it
@@ -11,18 +11,25 @@
 // Copyright (c) 2026 NABU persona contributors. GNU General Public License v3.0.
 #define NAPP_PLUGIN
 #define XT_386
-#define XT_VGA
 #define XT_SB
 #include "napp_fw.h"
 #include "NabuXt.c"
 
+static uint8_t pcpCard;                                 // The card chosen: the PC's as its menu closes.
+
 static const char *pcPlug(t_Z80CPU *cpu, const char *file)
 {
-    if ((size_t)(MEMORY_PAGE_BANKS - NABU_MSX_CART_BANK) * MEMORY_PAGE_SIZE < NXT_VGA_RAM + NXT_VGA_SIZE)
+    if ((size_t)(MEMORY_PAGE_BANKS - NABU_MSX_CART_BANK) * MEMORY_PAGE_SIZE < NXT_END)
         return "Not enough memory for";             // Its memory, its disk, its hard disk's buffer, share's, the VGA's.
     c386  = napp_cfg_get("cpu386", 0) != 0;
-    pcVga = napp_cfg_get("vga", 0) != 0;
+    pcCard = (uint8_t)napp_cfg_get("vga", 0);           // 0 the CGA, 1 the VGA, 2 the Tandy, 3 the Hercules, 4 the Plantronics.
+    if (pcCard >= PC_CARDS)
+        pcCard = PC_CGA;
+    pcpCard = pcCard;
     sbOn  = napp_cfg_get("sb", 1) != 0;
+    msStick = (uint8_t)napp_cfg_get("stick", MS_AUTO);
+    if (msStick >= MS_STICKS)
+        msStick = MS_AUTO;
     pcClockOf[0] = napp_cfg_get("clock", 0);
     pcClockOf[1] = napp_cfg_get("clock386", 4);
     NabuXt_SetClock(pcClock);
@@ -30,26 +37,39 @@ static const char *pcPlug(t_Z80CPU *cpu, const char *file)
     return NULL;
 }
 
-static void pcpRedraw(t_Z80CPU *cpu) { (void)cpu; pvKind = PV_NONE; sbAgain(); }     // Set up again at its next frame.
+static void pcpRedraw(t_Z80CPU *cpu)                    // Set up again at its next frame.
+{
+    (void)cpu;
+    NabuXt_SetCard(pcpCard);
+    pvKind = PV_NONE;
+    sbAgain();
+}
 static const char *pcpHelp[] = {
-    " Keys as a PC's, US layout",
     " <<< >>>: PgUp PgDn   YES NO: Ins Del",
     " DEL: backspace",
     " SYM then a digit: F1-F10",
     " SYM then a letter: Alt and it",
     " SYM then / ? -: \\ | ~",
     " SYM then left, right: Home, End",
-    " Joystick 1: the game port",
-    " Clock: past the Pico's speed, slow",
-    " CPU, Video: a program sees them when",
-    "  it next looks (Ctrl+Alt+Del: again)",
-    " TV/NABU: this menu (Quit: the NABU's)",
+    " SYM then up, down: 43, 50 line text",
+    " Joystick 1: mouse or game port",
+    " Joystick 2: always the mouse",
+    " Fire: left button; SYM then fire: right",
+    " CPU, Video: then Ctrl+Alt+Del",
     NULL
 };
 static const char *pcpCpu(void) { return c386 ? "386" : "186"; }
 static void pcpCpuSet(int dir) { (void)dir; NabuXt_Set386(!c386); napp_cfg_set("cpu386", c386); }
-static const char *pcpVid(void) { return pcVga ? "VGA" : "CGA"; }
-static void pcpVidSet(int dir) { (void)dir; NabuXt_SetVga(!pcVga); napp_cfg_set("vga", pcVga); }
+static const char *pcpVid(void)
+{
+    static const char *const name[PC_CARDS] = { "CGA", "VGA", "Tandy", "Hercules", "Plantronics" };
+    return name[pcpCard];
+}
+static void pcpVidSet(int dir)
+{
+    pcpCard = (uint8_t)((pcpCard + (dir < 0 ? PC_CARDS - 1 : 1)) % PC_CARDS);
+    napp_cfg_set("vga", pcpCard);
+}
 static const char *pcpClk(void)
 {
     static const char *const name[PC_NCLOCKS] = { "4.77 MHz", "8 MHz", "10 MHz", "12 MHz", "16 MHz", "20 MHz", "25 MHz", "33 MHz" };
@@ -62,11 +82,21 @@ static void pcpClkSet(int dir)
 }
 static const char *pcpSnd(void) { return sbOn ? "SB + AdLib" : "Speaker"; }
 static void pcpSndSet(int dir) { (void)dir; sbSet(!sbOn); napp_cfg_set("sb", sbOn); }
+static const char *pcpStick(void)
+{
+    static const char *const name[MS_STICKS] = { "Auto", "Mouse", "Game port" };
+    return name[msStick];
+}
+static void pcpStickSet(int dir)
+{
+    msStick = (uint8_t)((msStick + (dir < 0 ? MS_STICKS - 1 : 1)) % MS_STICKS);
+    napp_cfg_set("stick", msStick);
+}
 static const t_NappSetting pcpSet[] = { { "CPU", pcpCpu, pcpCpuSet }, { "Video", pcpVid, pcpVidSet }, { "Clock", pcpClk, pcpClkSet },
-                                        { "Sound", pcpSnd, pcpSndSet } };
+                                        { "Sound", pcpSnd, pcpSndSet }, { "Joystick 1", pcpStick, pcpStickSet } };
 #define NAPD_HELP           ((const char *const *)pcpHelp)
 #define NAPD_SET            pcpSet
-#define NAPD_NSET           4
+#define NAPD_NSET           5
 #define NAPD_REDRAW         pcpRedraw
 #define NAPD_TITLE          "PC"
 #define NAPD_HINT           ".ima .vfd .img"
@@ -75,57 +105,40 @@ static const t_NappSetting pcpSet[] = { { "CPU", pcpCpu, pcpCpuSet }, { "Video",
 #define NAPD_START(c, f)    pcPlug(c, f)
 #define NAPD_LINE           NabuXt_Line
 #define NAPD_RUN            NabuXt_Run
-// The PC's own picture, not the 256 dots across the screen has of it: 320 x 200, or text. 640 dots across, or 80
-// columns: each line twice.
-static int pcpShotW;
+// The PC's own picture, not the 256 dots across the screen has of it: every dot of its rows, or text. 640 dots across or
+// more, or 80 columns: 200 lines each twice.
+static int pcpShotW, pcpShotH;
 static void pcpLine(int y, uint16_t *rgb)
 {
-    if (pcpShotW > 320)
-        y >>= 1;
     if (pvKind == PV_TEXT)
     {
+        if (pcpShotW > 320)
+            y >>= 1;
         for (int x = 0; x < pcpShotW; x++)
         {
             int at = (y >> 3) * pvCols + x / 6;
-            rgb[x] = pcRgb[(xtFont[pvName[at] * 8 + (y & 7)] >> (7 - x % 6)) & 1 ? pvAttr[at] >> 4 : pvAttr[at] & 15];
+            rgb[x] = pvRgb[(pvFont[pvName[at] * 8 + (y & 7)] >> (7 - x % 6)) & 1 ? pvAttr[at] >> 4 : pvAttr[at] & 15];
         }
         return;
     }
-    memset(rgb, 0, (size_t)pcpShotW * sizeof(rgb[0]));
-    if (vgaOn13)                                        // As pvVgaFrame().
-    {
-        uint32_t lines = (vgaCrtc[0x12] | ((vgaCrtc[0x07] & 2) << 7) | ((vgaCrtc[0x07] & 0x40) << 3)) + 1u;
-        int      rows  = (int)(lines / (((vgaCrtc[0x09] & 0x1F) + 1u) << (vgaCrtc[0x09] >> 7)));
-        uint32_t at = (((((uint32_t)vgaCrtc[0x0C] << 8) | vgaCrtc[0x0D]) + (uint32_t)y * vgaCrtc[0x13] * 2) << 2);
-        if (rows >= 1 && rows < 200 && y >= rows)
-            return;
-        for (uint32_t x = 0; x < 320; x++)
-            rgb[x] = picRgb[vgaRam[(at + x) & (NXT_VGA_SIZE - 1)]];
-        return;
-    }
-    if (!(cgaMode & 8))
-        return;
-    const uint8_t *s = &pcVram[(y & 1) * 0x2000 + (y >> 1) * 80];   // As pvGraphicsFrame().
-    uint8_t        c = cgaColour;
+    pvDecode((uint32_t)y * vp.lines / (uint32_t)pcpShotH, vpLine[0], true);
+    pvMouse((uint32_t)y * vp.lines / (uint32_t)pcpShotH, vpLine[0]);
     for (int x = 0; x < pcpShotW; x++)
-    {
-        if (pcpShotW == 640)
-            rgb[x] = (s[x >> 3] >> (7 - (x & 7))) & 1 ? pcRgb[c & 15] : 0;
-        else
-        {
-            int v = (s[x >> 2] >> ((3 - (x & 3)) * 2)) & 3;
-            int p = (cgaMode & 4) ? (v == 1 ? 3 : v == 2 ? 4 : 7) : v * 2 + ((c & 0x20) ? 1 : 0);
-            rgb[x] = pcRgb[v == 0 ? c & 15 : p | ((c & 0x10) ? 8 : 0)];
-        }
-    }
+        rgb[x] = picRgb[vpLine[0][x]];
 }
 static bool pcpShot(t_NappShot *s)
 {
     if (pvKind == PV_NONE)
         return false;
-    pcpShotW = pvKind == PV_TEXT ? pvCols * 6 : !vgaOn13 && (cgaMode & 0x10) ? 640 : 320;
+    pcpShotW = pvKind == PV_TEXT ? pvCols * 6 : vp.w;
+    if (pvKind == PV_TEXT)
+        pcpShotH = (pvRows > PV_ROWS ? PV_ROWS : pvRows) * (pcpShotW > 320 ? 16 : 8);
+    else if (pcpShotW > 320)
+        pcpShotH = vp.lines < 300 ? vp.lines * 2 : vp.lines;
+    else
+        pcpShotH = vp.lines / vp.per < 200 ? 200 : vp.lines / vp.per;
     s->w    = pcpShotW;
-    s->h    = pcpShotW > 320 ? 400 : 200;
+    s->h    = pcpShotH;
     s->line = pcpLine;
     return true;
 }

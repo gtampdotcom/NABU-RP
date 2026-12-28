@@ -3,7 +3,7 @@ type: Computers
 short: An IBM compatible PC that starts DOS from a disk image.
 roms: None: the BIOS is its own. Your own DOS disk
 opens: .ima .vfd anywhere; .img in a folder named pc or dos
-more: An XT, or a 386 from its menu (real mode only, no DOS extenders), with CGA or VGA, AdLib and Sound Blaster. A folder named share next to the disk image is a drive in DOS. A TMS9918A shows 40 of its 80 columns, in fewer colours.
+more: An XT, or a 386 from its menu (real mode only, no DOS extenders), with AdLib and Sound Blaster, and EMS and XMS memory. Its video card is a CGA, a VGA (all its modes, and VESA's to 800x600), a Tandy 1000's (its sound too), a Hercules or a Plantronics ColorPlus. The joystick is a mouse for the programs that use one. A folder named share next to the disk image is a drive in DOS. A TMS9918A shows 40 of its 80 columns, in fewer colours.
 icon:
 ............
 ..########..

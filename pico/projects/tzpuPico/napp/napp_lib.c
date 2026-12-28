@@ -984,7 +984,7 @@ const char *napp_shot_save(void)
     t_NappShot s;
     memset(&s, 0, sizeof(s));
     napp_strlcpy(shotSaid, "No picture yet", sizeof(shotSaid));
-    if (shotGet == NULL || !shotGet(&s) || s.work == NULL || s.w > 640)
+    if (shotGet == NULL || !shotGet(&s) || s.work == NULL || s.w > NAPP_SHOT_W)
         return shotSaid;
 
     // Its name: the file's (a zip's too), or of one of a game's files the folder's.
@@ -1025,7 +1025,7 @@ const char *napp_shot_save(void)
     shotPath = path;
 
     // Its colours: work has each one's number first, then what is to be written.
-    uint16_t rgb[640], pal[256];
+    uint16_t rgb[NAPP_SHOT_W], pal[256];
     uint8_t *map = s.work;
     int      colours = 0;
     memset(map, 0, 4096);

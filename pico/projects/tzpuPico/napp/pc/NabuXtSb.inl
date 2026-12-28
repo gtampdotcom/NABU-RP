@@ -120,9 +120,81 @@ static float oplRate(int r)                             // dB a second: 96 in 39
     return r == 0 ? 0.0f : 96.0f * (float)(1u << (r - 1)) / 39.28f;
 }
 
+// The Tandy's three voices and its noise (an SN76489 at C0h): the AY's tones are the same numbers. The noise is on the
+// quietest voice's channel. The speaker has A while it sounds.
+static uint16_t tsTone[4];
+static uint8_t  tsVol[4] = { 15, 15, 15, 15 }, tsReg;
+static bool     tsOn, tsNew;
+
+static void tsOut(uint8_t v)
+{
+    int c;
+    if (v & 0x80)
+        tsReg = (v >> 4) & 7;
+    c = tsReg >> 1;
+    if (tsReg & 1)
+        tsVol[c] = v & 15;
+    else if (c == 3)
+        tsTone[3] = v & 7;
+    else if (v & 0x80)
+        tsTone[c] = (uint16_t)((tsTone[c] & 0x3F0) | (v & 15));
+    else
+        tsTone[c] = (uint16_t)((tsTone[c] & 0x00F) | ((v & 0x3F) << 4));
+    tsOn = tsNew = true;
+}
+
+static void tsOff(void)
+{
+    memset(tsVol, 15, sizeof(tsVol));
+    if (tsOn)
+        tsNew = true;
+}
+
+static void tsFrame(void)
+{
+    static bool spk;
+    if (!tsNew && spk == pcAyOn)
+        return;
+    tsNew = false;
+    spk   = pcAyOn;
+    int     nc  = -1;
+    uint8_t mix = 0x78;
+    if (tsVol[3] < 15)
+    {
+        for (int c = spk ? 1 : 0; c < 3; c++)
+            if (nc < 0 || tsVol[c] >= tsVol[nc])
+                nc = c;
+        mix &= (uint8_t)~(8 << nc);
+        if (tsVol[nc] == 15)
+            mix |= (uint8_t)(1 << nc);
+        static const uint8_t per[3] = { 4, 8, 16 };     // 3.58 MHz / 512, 1024, 2048.
+        pcAy(6, (tsTone[3] & 3) == 3 ? (uint8_t)(tsTone[2] / 8 > 31 ? 31 : tsTone[2] / 8 < 1 ? 1 : tsTone[2] / 8) : per[tsTone[3] & 3]);
+    }
+    if (mix != sbMix)
+    {
+        sbMix = mix;
+        pcAy(7, mix);
+    }
+    for (int c = spk ? 1 : 0; c < 3; c++)
+    {
+        uint8_t  vol = c == nc && tsVol[3] < tsVol[c] ? tsVol[3] : tsVol[c];
+        uint16_t per = tsTone[c] ? tsTone[c] : 0x400;
+        pcAy((uint8_t)(c * 2), (uint8_t)per);
+        pcAy((uint8_t)(c * 2 + 1), (uint8_t)(per >> 8));
+        pcAy((uint8_t)(8 + c), vol == 15 ? 0 : (uint8_t)(15 - vol * 2 / 3));
+        if (c == 0)
+            pcAyKnown = false;
+    }
+}
+
 static void oplFrame(void)
 {
     uint8_t own = (uint8_t)((pcAyOn ? 0 : 1) | 2 | (dspLevel >= 0 ? 0 : 4));
+    if (tsOn)
+    {
+        tsFrame();
+        return;
+    }
     if (!sbOn)
         own = 0;
     for (int c = 0; c < 3; c++)
@@ -562,6 +634,8 @@ static bool sbOut(uint16_t port, uint8_t v)
 
 static void sbStart(void)
 {
+    tsOn = tsNew = false;
+    memset(tsVol, 15, sizeof(tsVol));
     memset(opl, 0, sizeof(opl));
     oplKey = oplEdge = 0;
     oplFlags = 0;

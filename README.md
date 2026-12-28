@@ -73,7 +73,7 @@ What several plugins share is in `napp/` itself (`napp.h` and `napp_*`) and in `
 | [`lynx`](pico/projects/tzpuPico/napp/lynx) | Atari Lynx | `lynx.c`, `handy/` |
 | [`mspacman`](pico/projects/tzpuPico/napp/mspacman) | Ms. Pac-Man and Pac-Man | `NabuPac.c`, `pacboard.c` (the Z80 is in `galaga/`) |
 | [`nes`](pico/projects/tzpuPico/napp/nes) | NES | `NabuNes.c`, `NabuNesMap.inl` |
-| [`pc`](pico/projects/tzpuPico/napp/pc) | PC: XT or 386, VGA, AdLib, Sound Blaster | `NabuXt.c`, `NabuXt*.inl` |
+| [`pc`](pico/projects/tzpuPico/napp/pc) | PC: XT or 386, CGA, VGA, Tandy, Hercules, Plantronics, AdLib, Sound Blaster, EMS, XMS, a mouse | `NabuXt.c`, `NabuXt*.inl` |
 | [`pce`](pico/projects/tzpuPico/napp/pce) | PC Engine | `NabuPce.c` |
 | [`sci`](pico/projects/tzpuPico/napp/sci) | Sierra SCI games | `NabuSci.c`, `NabuSci*.inl` |
 | [`snes`](pico/projects/tzpuPico/napp/snes) | SNES | `NabuSnes.c` |

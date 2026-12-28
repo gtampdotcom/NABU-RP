@@ -6,9 +6,9 @@
 // Description:     NABU PC - an IBM PC/XT of its own (a prototype): DOS from a floppy disk image on the SD
 //                  card, with an F18A or a PICO9918.
 //
-//                  The machine: an 80186 in real mode (NabuXtCpu.inl) at about an XT's 4.77 MHz, 640K, a CGA,
+//                  The machine: an 80186 in real mode (NabuXtCpu.inl) at about an XT's 4.77 MHz, 640K, a video card,
 //                  the 8259 and the 8253 (the timer's channel 2 is the speaker, on the AY's channel A), the
-//                  keyboard on port 60h, a game port at 201h (the NABU's joystick 1).
+//                  keyboard on port 60h, a game port at 201h and a mouse (the NABU's joysticks: NabuXtMouse.inl).
 //
 //                  The BIOS is this file's own, in C: no ROM of IBM's or anyone's. Its interrupts are short
 //                  pieces of code in segment F000h that call it (0F FF nn, an opcode the 186 does not have), so
@@ -16,19 +16,16 @@
 //                  is in PSRAM; what is written goes to the card too. The character set is the menu's font with
 //                  code page 437's other characters drawn (menu/mkxtfont.py).
 //
-//                  The picture: CGA text as the F18A's 40 or 80 column text with a colour per position (30
-//                  rows, of which 25); the graphics modes (320x200 in 4 colours, 640x200 in 2) as tiles
-//                  (NabuPic.inl), 320 columns to 256.
+//                  The video cards, one of five: NabuXtVid.inl, NabuXtVidBios.inl, NabuXtVidPic.inl.
 //
 //                  The disk: a .ima or .vfd, or a .img in a folder named pc or dos (else a .img is the NABU's
 //                  own). 160K to 2.88M; its size gives the geometry.
 //
 //                  A folder named "share" beside the disk image is a drive too, D: with a hard disk (NabuXtFs.inl).
 //
-//                  The plugin's (napp/pc) has two settings more. XT_386: the CPU a 386 in real mode instead
-//                  (NabuXt386.inl, c386). XT_VGA: a VGA instead of the CGA (pcVga): mode 13h (320x200 in 256
-//                  colours, at A0000h), the DAC (3C7h-3C9h) and INT 10h's palette calls (AH=10h), and what a
-//                  program asks to find a VGA (INT 10h AX=1A00h, AH=12h BL=10h); its text modes are the CGA's.
+//                  Expanded and extended memory, some 3M, in what the PC leaves of the PSRAM: NabuXtMem.inl.
+//
+//                  The plugin's (napp/pc) XT_386: the CPU a 386 in real mode instead (NabuXt386.inl, c386).
 //
 //                  Keys: as a PC's, US layout. The arrows are the arrows; <<< and >>> PgUp and PgDn; YES and NO
 //                  Insert and Delete; DEL backspace. SYM then a digit: F1-F10; SYM then a letter: Alt and it;
@@ -78,20 +75,16 @@
 #define XT_HOT
 #endif
 
-#ifdef XT_VGA
 #define PIC_COLOURS     256                             // The VGA's DAC.
-#else
-#define PIC_COLOURS     16
-#endif
 #define PIC_PIX         uint8_t
 #define PIC_REUSE
 #include "NabuPic.inl"
 
 #define PC_LINE_CYCLES  304                             // 4.77 MHz / the NABU's 15.7 kHz lines.
 #define PC_FRAME_CYCLES (PC_LINE_CYCLES * 262)
-#define PC_TOP          20                              // 200 lines in the middle of 240.
 #define PC_ROM_SEG      0xF000
 #define PC_KEYQ         64
+#define PC_DISK_USUAL   (1760u * 1024u)                 // 1.44M, and those written with more to a track.
 #define PC_HOLD_US      120000                          // A key of the NABU's that sends no release: let go so long after.
 
 static bool       pcOn;
@@ -112,12 +105,11 @@ static int32_t    pitIrqLeft = INT32_MIN;
 // Memory: 4K pages. What is not there reads FFh; ROM and what is not there take writes to nowhere.
 static uint8_t   *pcRd[256], *pcWr[256];
 static uint8_t   *pcRam, *pcRom, *pcDisk;
-static uint8_t    pcVram[16384];                        // The CGA's, at B8000h and again at BC000h.
 static uint8_t    pcSink[4096];
 static uint8_t    pcOpen[4096];
 
 // The disk image.
-static uint32_t   pcDiskSize;
+static uint32_t   pcDiskSize, pcDiskMax;                // The largest that goes in: past it is NabuXtMem.inl's.
 static uint8_t    pcSpt, pcHeads, pcDriveType;
 static uint16_t   pcCyls;
 static char       pcDiskPath[MAX_IC_FILENAME_LEN];
@@ -147,13 +139,11 @@ static void     pcWatch(uint32_t a, uint8_t v);
 static void     pcWatchR(uint32_t a, uint8_t v);
 #endif
 
-#ifdef XT_VGA
 // A0000h when the VGA's planes are not one after another (chain 4 off: Mode X, the 16 colours'): pages that are this
 // go to vgaRd()/vgaWr(), the sequencer's and the graphics controller's ways.
 static uint8_t  vgaTrapPg[16];
 static uint8_t  vgaRd(uint32_t a);
 static void     vgaWr(uint32_t a, uint8_t v);
-#endif
 
 static inline uint8_t pcRead8(uint32_t a)
 {
@@ -161,10 +151,8 @@ static inline uint8_t pcRead8(uint32_t a)
     if (pcWatchRd && a - pcWatchA < pcWatchN)
         pcWatchR(a, pcRd[a >> 12][a & 0xFFF]);
 #endif
-#ifdef XT_VGA
     if (__builtin_expect(pcRd[a >> 12] == vgaTrapPg, 0))
         return vgaRd(a);
-#endif
     return pcRd[a >> 12][a & 0xFFF];
 }
 
@@ -177,13 +165,11 @@ static inline void pcWrite8(uint32_t a, uint8_t v)
     XTCPU_WRITE(a);
 #endif
 #endif
-#ifdef XT_VGA
     if (__builtin_expect(pcWr[a >> 12] == vgaTrapPg, 0))
     {
         vgaWr(a, v);
         return;
     }
-#endif
     pcWr[a >> 12][a & 0xFFF] = v;
 }
 
@@ -195,10 +181,13 @@ static int     pcIrq(void);
 static bool fsArmed;                                    // NabuXtFs.inl: DOS's first program is to be held;
 static bool fsHave, fsOn;                               // there is a folder; it is a drive.
 static bool fsHook(void);
+static bool msArmed;                                    // NabuXtMouse.inl: the same, for INT 33h's vector.
+static void msDosHook(void);
+#define PC_DOS_HOOK(n) ((n) == 0x21 && AX == 0x4B00 && (msArmed ? msDosHook() : (void)0, fsArmed && fsHook()))
 #ifdef NABU_HOST
 static int  pcIntLog = -1;                              // The host's: XT_INTLOG=<lines>, the INTs programs call, logged.
 static void pcIntShow(uint8_t n);
-#define XTCPU_INT_HOOK(n) ((pcIntLog > 0 ? pcIntShow(n) : (void)0), (n) == 0x21 && fsArmed && AX == 0x4B00 && fsHook())
+#define XTCPU_INT_HOOK(n) ((pcIntLog > 0 ? pcIntShow(n) : (void)0), PC_DOS_HOOK(n))
 static int  pcTraceAt = -1;                             // XT_TRACE=<AX, hex>: at INT 10h with it, the last instructions.
 static void pcTrace(void);
 #ifndef XTCPU_PRE                                       // mame/picoz80xt.c's XT_DIFF: each instruction, another CPU's too.
@@ -206,7 +195,7 @@ static void pcTrace(void);
 #endif
 #define XTCPU_TRACE() ((pcTraceAt >= 0 ? pcTrace() : (void)0), XTCPU_PRE())
 #else
-#define XTCPU_INT_HOOK(n) ((n) == 0x21 && fsArmed && AX == 0x4B00 && fsHook())
+#define XTCPU_INT_HOOK(n) PC_DOS_HOOK(n)
 #endif
 
 #define XTCPU_HOT       XT_HOT
@@ -519,7 +508,15 @@ static uint64_t kbNextAt;                               // Cycles: the next not 
 static uint8_t  kbHeld, kbHeldMod;                      // A key of the NABU's that sends no release: its scan code.
 static uint64_t kbHeldUntil;
 static bool     kbSym;
-static uint8_t  pcJoySel, pcJoy;                        // The NABU's joystick 1: left down right up fire.
+static uint8_t  pcJoySel, pcJoy, pcJoy2;                // The NABU's joysticks: left down right up fire.
+static uint8_t  pcJoyPort;                              // The first as the game port has it: nothing while it is the mouse.
+static uint32_t joyAt;                                  // The frame the game port was last asked in.
+static uint8_t  msQIn, msQOut;                          // NabuXtMouse.inl: what waits for a program's mouse routine.
+static void     msJoy(int n, uint8_t v);
+static void     msNewMode(void);
+static void     msRows(void);
+static int      msIrq(void);
+static void     msCall(void);
 
 static void kbPut(uint8_t sc)
 {
@@ -572,6 +569,7 @@ static void kbTap(uint8_t sc, uint8_t mod)
 static const uint8_t kbSpecial[8] = { 0x4D, 0x4B, 0x48, 0x50, 0x51, 0x49, 0x53, 0x52 };  // E0h-E7h
 
 static bool pcDiskLoad(void);
+static bool pvPanKey(int dir);
 static uint32_t pcFileSize(const char *path);
 
 // The floppy disks are the one it started with and those named as it with another number (disk1.img, disk2.img...),
@@ -654,8 +652,8 @@ static void pcKeys(void)
         }
         if (b >= 0xA0 && b < 0xC0)
         {
-            if (pcJoySel == 0)
-                pcJoy = b & 0x1F;
+            if (pcJoySel < 2)
+                msJoy(pcJoySel, b & 0x1F);
             continue;
         }
         if (b == 0xE8)                                  // SYM: the next key with Alt, or an F key.
@@ -667,6 +665,11 @@ static void pcKeys(void)
         {
             kbSym = false;
             pcFloppySwap(b == 0xE4 ? 1 : -1);
+            continue;
+        }
+        if (kbSym && (b == 0xE2 || b == 0xE3) && pvPanKey(b == 0xE2 ? -1 : 1))
+        {
+            kbSym = false;
             continue;
         }
         if (b >= 0xE0 && b < 0xE8)                      // Pressed; F0h-F7h let go.
@@ -737,210 +740,16 @@ static void pcKeys(void)
 }
 
 // ---------------------------------------------------------------------------
-// The CGA's registers
+// The video cards
 // ---------------------------------------------------------------------------
-static uint8_t cgaIndex, cgaReg[18], cgaMode = 0x29, cgaColour = 0x30;
-
-#ifdef XT_VGA
-#define NXT_VGA_RAM     0x410000                        // Its 256K in the PC's PSRAM: after share's (NabuXtFs.inl).
-#define NXT_VGA_SIZE    0x40000
-static bool     pcVga;                                  // The setting: a VGA (else the CGA).
-static bool     vgaOn13;                                // Mode 13h, and Mode X (it unchained).
-static uint8_t *vgaRam;                                 // The four planes, a byte of each in turn: plane p's byte o at
-                                                        // o * 4 + p. Chained (mode 13h) A0000h-AFFFFh is its first 64K.
-static uint8_t  vgaCrtc[32];                            // 3D4h/3D5h, as the VGA's (cgaReg the CGA's first 18).
-static uint8_t  vgaLatch[4];
-static uint8_t  vgaDac[256][3];                         // 6 bits each.
-static uint8_t  vgaDacW, vgaDacR, vgaDacWc, vgaDacRc;   // The DAC's indexes, and which of R G B is next.
-static bool     vgaDacReading;
-static uint8_t  vgaPel = 0xFF;
-static uint8_t  vgaSeqI, vgaSeq[8], vgaGcI, vgaGc[16], vgaAcI, vgaAc[32], vgaMisc = 0x67;
-static bool     vgaAcData;                              // 3C0h: the index or the data next.
-
-static void vgaDefaultDac(bool all)                     // The VGA's BIOS's: the EGA's 16, greys, then 24 hues x 9.
-{
-    static const uint8_t ega[16][3] = { {0,0,0}, {0,0,42}, {0,42,0}, {0,42,42}, {42,0,0}, {42,0,42}, {42,21,0}, {42,42,42},
-                                        {21,21,21}, {21,21,63}, {21,63,21}, {21,63,63}, {63,21,21}, {63,21,63}, {63,63,21}, {63,63,63} };
-    static const uint8_t grey[16] = { 0, 5, 8, 11, 14, 17, 20, 24, 28, 32, 36, 40, 45, 50, 56, 63 };
-    static const uint8_t lv[9][5] = { {0,16,31,47,63}, {31,39,47,55,63}, {45,49,54,58,63},
-                                      {0,7,14,21,28}, {14,17,21,24,28}, {20,22,24,26,28},
-                                      {0,4,8,12,16}, {8,10,12,14,16}, {11,12,13,15,16} };
-    memcpy(vgaDac, ega, sizeof(ega));
-    if (!all)
-        return;
-    for (int i = 0; i < 16; i++)
-        vgaDac[16 + i][0] = vgaDac[16 + i][1] = vgaDac[16 + i][2] = grey[i];
-    for (int ring = 0; ring < 9; ring++)
-        for (int h = 0; h < 24; h++)
-        {
-            // Around the wheel: blue, magenta, red, yellow, green, cyan; 4 steps between each.
-            int     seg = h / 4, k = h % 4;
-            uint8_t lo = lv[ring][0], hi = lv[ring][4], up = lv[ring][k], dn = lv[ring][4 - k];
-            uint8_t r, g, b;
-            switch (seg)
-            {
-            case 0:  r = up; g = lo; b = hi; break;     // blue -> magenta
-            case 1:  r = hi; g = lo; b = dn; break;     // magenta -> red
-            case 2:  r = hi; g = up; b = lo; break;     // red -> yellow
-            case 3:  r = dn; g = hi; b = lo; break;     // yellow -> green
-            case 4:  r = lo; g = hi; b = up; break;     // green -> cyan
-            default: r = lo; g = dn; b = hi; break;     // cyan -> blue
-            }
-            uint8_t *d = vgaDac[32 + ring * 24 + h];
-            d[0] = r;
-            d[1] = g;
-            d[2] = b;
-        }
-    memset(vgaDac[248], 0, 8 * 3);
-}
-
-static void vgaMap(void)                                // A0000h: the planes as one (chain 4), the trap, or nothing.
-{
-    for (int i = 0; i < 16; i++)
-    {
-        uint8_t *chained = vgaRam + i * 4096;
-        pcRd[0xA0 + i] = !pcVga ? pcOpen : (vgaSeq[4] & 8) ? chained : vgaTrapPg;
-        pcWr[0xA0 + i] = !pcVga ? pcSink : (vgaSeq[4] & 8) ? chained : vgaTrapPg;
-    }
-}
-
-static uint8_t vgaRd(uint32_t a)                        // The latches loaded; read mode 0 a plane, 1 the colour compare.
-{
-    const uint8_t *m = &vgaRam[(a & 0xFFFF) << 2];
-    memcpy(vgaLatch, m, 4);
-    if (!(vgaGc[5] & 8))
-        return m[vgaGc[4] & 3];
-    uint8_t r = 0xFF;
-    for (int p = 0; p < 4; p++)
-        if (vgaGc[7] & (1u << p))
-            r &= (uint8_t)~(m[p] ^ ((vgaGc[2] >> p) & 1 ? 0xFF : 0));
-    return r;
-}
-
-static void vgaWr(uint32_t a, uint8_t v)                // Write modes 0-3: the rotate, set/reset, the ALU, the bit mask.
-{
-    uint8_t *m    = &vgaRam[(a & 0xFFFF) << 2];
-    uint8_t  mask = vgaSeq[2] & 15, wm = vgaGc[5] & 3;
-    if (wm == 0 && (vgaGc[1] & 15) == 0 && vgaGc[3] == 0 && vgaGc[8] == 0xFF)
-    {                                                   // Mode X's: the byte to the planes the map mask has.
-        if (mask == 15)
-            m[0] = m[1] = m[2] = m[3] = v;
-        else
-            for (int p = 0; p < 4; p++)
-                if (mask & (1u << p))
-                    m[p] = v;
-        return;
-    }
-    if (wm == 1)                                        // The latches: copying within its memory.
-    {
-        for (int p = 0; p < 4; p++)
-            if (mask & (1u << p))
-                m[p] = vgaLatch[p];
-        return;
-    }
-    int     rot = vgaGc[3] & 7, fn = (vgaGc[3] >> 3) & 3;
-    uint8_t bm  = vgaGc[8];
-    if (wm != 2 && rot)
-        v = (uint8_t)((v >> rot) | (v << (8 - rot)));
-    if (wm == 3)
-        bm &= v;
-    for (int p = 0; p < 4; p++)
-    {
-        if (!(mask & (1u << p)))
-            continue;
-        uint8_t sr = (vgaGc[0] >> p) & 1 ? 0xFF : 0, x;
-        if (wm == 0)
-            x = (vgaGc[1] >> p) & 1 ? sr : v;
-        else if (wm == 2)
-            x = (v >> p) & 1 ? 0xFF : 0;
-        else
-            x = sr;
-        if (fn == 1)
-            x &= vgaLatch[p];
-        else if (fn == 2)
-            x |= vgaLatch[p];
-        else if (fn == 3)
-            x ^= vgaLatch[p];
-        m[p] = (uint8_t)((x & bm) | (vgaLatch[p] & ~bm));
-    }
-}
-
-static void vgaOut(uint16_t port, uint8_t v)
-{
-    switch (port)
-    {
-    case 0x3C0:
-        if (vgaAcData)
-            vgaAc[vgaAcI & 31] = v;
-        else
-            vgaAcI = v;
-        vgaAcData = !vgaAcData;
-        break;
-    case 0x3C2: vgaMisc = v; break;
-    case 0x3C4: vgaSeqI = v & 7; break;
-    case 0x3C5:
-        vgaSeq[vgaSeqI] = v;
-        if (vgaSeqI == 4)
-            vgaMap();
-        break;
-    case 0x3C6: vgaPel = v; break;
-    case 0x3C7: vgaDacR = v; vgaDacRc = 0; vgaDacReading = true; break;
-    case 0x3C8: vgaDacW = v; vgaDacWc = 0; vgaDacReading = false; break;
-    case 0x3C9:
-        vgaDac[vgaDacW][vgaDacWc] = v & 63;
-        if (++vgaDacWc == 3)
-        {
-            vgaDacWc = 0;
-            vgaDacW++;
-        }
-        break;
-    case 0x3CE: vgaGcI = v & 15; break;
-    case 0x3CF: vgaGc[vgaGcI] = v; break;
-    default: break;
-    }
-}
-
-static uint8_t vgaIn(uint16_t port)
-{
-    switch (port)
-    {
-    case 0x3C0: return vgaAcI;
-    case 0x3C1: return vgaAc[vgaAcI & 31];
-    case 0x3C4: return vgaSeqI;
-    case 0x3C5: return vgaSeq[vgaSeqI];
-    case 0x3C6: return vgaPel;
-    case 0x3C7: return vgaDacReading ? 3 : 0;
-    case 0x3C8: return vgaDacW;
-    case 0x3C9:
-    {
-        uint8_t v = vgaDac[vgaDacR][vgaDacRc];
-        if (++vgaDacRc == 3)
-        {
-            vgaDacRc = 0;
-            vgaDacR++;
-        }
-        return v;
-    }
-    case 0x3CC: return vgaMisc;
-    case 0x3CE: return vgaGcI;
-    case 0x3CF: return vgaGc[vgaGcI];
-    default: return 0xFF;
-    }
-}
-#endif
-
-static uint8_t cgaStatus(void)
-{
-    uint32_t at   = (uint32_t)(pcNow() % PC_FRAME_CYCLES);
-    uint32_t line = at / PC_LINE_CYCLES, x = at % PC_LINE_CYCLES;
-    bool     v    = line >= 224 && line < 240;
-    return (uint8_t)((v ? 0x08 : 0) | (v || line >= 200 || x >= 240 ? 0x01 : 0));
-}
+#include "NabuXtVid.inl"
 
 // ---------------------------------------------------------------------------
 // Ports
 // ---------------------------------------------------------------------------
 static uint64_t joyStart;
+static uint8_t  cmosAt;
+static uint16_t xmsAll(void);
 
 #ifdef NABU_HOST
 static uint8_t pcPortSeen[8192];
@@ -1012,7 +821,7 @@ static void pcIntShow(uint8_t n)
                   t->cs, t->ip, pcRead8(a), pcRead8(a + 1), pcRead8(a + 2), pcRead8(a + 3), t->ax, t->bx, t->cx, t->dx, t->si, t->di, t->ds, t->es, t->sp, t->f);
         }
     }
-    if (n == 0x28 || n == 0x2A || (n == 0x16 && (AH == 1 || AH == 0x11)) || (n == 0x21 && (AH == 0x0B || AH == 0x2C)))
+    if (n == 0x28 || n == 0x2A || (n == 0x16 && (AH == 1 || AH == 2 || AH == 0x11)) || (n == 0x21 && (AH == 0x0B || AH == 0x2C)))
         return;
     pcIntLog--;
     pcLog("XTI %02X AX=%04X BX=%04X CX=%04X DX=%04X DS=%04X ES=%04X at %04X:%04X", n, AX, BX, CX, DX, cS[S_DS], cS[S_ES], cS[S_CS], cIp);
@@ -1042,25 +851,22 @@ static XT_HOT uint8_t pcIn(uint16_t port)
         return (uint8_t)((pcPort61 & 0x0F) | (pitOut(2) ? 0x20 : 0) | ((pcNow() / 72) & 1 ? 0x10 : 0));
     case 0x62:
         return (uint8_t)(pitOut(2) ? 0x20 : 0);
+    case 0x71:                                          // An AT's memory of its settings: how much extended memory.
+        return cmosAt == 0x17 || cmosAt == 0x30 ? (uint8_t)xmsAll() : cmosAt == 0x18 || cmosAt == 0x31 ? (uint8_t)(xmsAll() >> 8) : 0xFF;
     case 0x201:                                         // The game port: the one-shots, then the buttons (0: pressed).
     {
         uint64_t e = pcNow() - joyStart;
-        uint32_t x = (pcJoy & 1) ? 100 : (pcJoy & 4) ? 5000 : 2400;
-        uint32_t y = (pcJoy & 8) ? 100 : (pcJoy & 2) ? 5000 : 2400;
-        return (uint8_t)(0xE0 | ((pcJoy & 0x10) ? 0 : 0x10) | (e < x ? 1 : 0) | (e < y ? 2 : 0));
+        uint32_t x = (pcJoyPort & 1) ? 100 : (pcJoyPort & 4) ? 5000 : 2400;
+        uint32_t y = (pcJoyPort & 8) ? 100 : (pcJoyPort & 2) ? 5000 : 2400;
+        return (uint8_t)(0xE0 | ((pcJoyPort & 0x10) ? 0 : 0x10) | (e < x ? 1 : 0) | (e < y ? 2 : 0));
     }
-    case 0x3D5:
-#ifdef XT_VGA
-        if (pcVga)
-            return vgaCrtc[cgaIndex];
-#endif
-        return cgaIndex < 18 ? cgaReg[cgaIndex] : 0xFF;
-    case 0x3DA:
-#ifdef XT_VGA
-        vgaAcData = false;                              // The attribute controller's index next.
-#endif
-        return cgaStatus();
     default:
+        if (port >= 0x3B0 && port <= 0x3DF)
+        {
+            int r = vidIn(port);
+            if (r >= 0)
+                return (uint8_t)r;
+        }
 #ifdef XT_SB
         if (sbOn)
         {
@@ -1068,10 +874,6 @@ static XT_HOT uint8_t pcIn(uint16_t port)
             if (r >= 0)
                 return (uint8_t)r;
         }
-#endif
-#ifdef XT_VGA
-        if (pcVga && port >= 0x3C0 && port <= 0x3CF)
-            return vgaIn(port);
 #endif
         pcPortLog(port, false, 0xFF);
         return 0xFF;
@@ -1093,28 +895,19 @@ static XT_HOT void pcOut(uint16_t port, uint8_t v)
         pcPort61 = v;
         pcSpeaker();
         break;
-    case 0x201: joyStart = pcNow(); break;
-    case 0x3D4: cgaIndex = v & 31; break;
-    case 0x3D5:
-#ifdef XT_VGA
-        vgaCrtc[cgaIndex] = v;
-#endif
-        if (cgaIndex < 18)
-            cgaReg[cgaIndex] = v;
-        break;
-    case 0x3D8: cgaMode = v; break;
-    case 0x3D9: cgaColour = v; break;
+    case 0x70: cmosAt = v & 0x7F; break;
+    case 0x201: joyStart = pcNow(); joyAt = pcFrames; break;
     default:
-#ifdef XT_SB
-        if (sbOn && sbOut(port, v))
+        if (port >= 0x3B0 && port <= 0x3DF && vidOut(port, v))
             break;
-#endif
-#ifdef XT_VGA
-        if (pcVga && port >= 0x3C0 && port <= 0x3CF)
+#ifdef XT_SB
+        if ((port & 0xFFF8) == 0xC0 && pcCard == PC_TANDY)
         {
-            vgaOut(port, v);
+            tsOut(v);
             break;
         }
+        if (sbOn && sbOut(port, v))
+            break;
 #endif
         pcPortLog(port, true, v);
         break;
@@ -1137,7 +930,7 @@ static XT_HOT int pcIrq(void)
     kbDeliver();
     uint8_t pend = pic8Irr & (uint8_t)~pic8Imr;
     if (pend == 0)
-        return -1;
+        return msQIn != msQOut ? msIrq() : -1;
     int n = __builtin_ctz(pend);
     if (pic8Isr & ((2u << n) - 1))                      // One as high is being served.
         return -1;
@@ -1149,15 +942,25 @@ static XT_HOT int pcIrq(void)
 // ---------------------------------------------------------------------------
 // The BIOS: its pieces of code in F000h, what they call.
 // ---------------------------------------------------------------------------
-#define ROM_FONT_HI     0xC000                          // Characters 80h-FFh (INT 1Fh).
+#define ROM_FONT_HI     0xC100                          // Characters 80h-FFh (INT 1Fh).
 #define ROM_STUBS       0xD000
 #define ROM_DISKPARM    0xEFC7
 #define ROM_HDPARM      0xE401                          // Drive C:'s (INT 41h).
 #define ROM_FONT        0xFA6E                          // 00h-7Fh, where a PC has them.
 #define ROM_VIDPARM     0xF0A4
 
-enum { CB_FS = 0xF0, CB_FS1, CB_FS2, CB_FS3, CB_POST = 0xFE };      // 0F FF nn: the calls into C.
+enum { CB_FS = 0xF0, CB_FS1, CB_FS2, CB_FS3, CB_MS, CB_MS1, CB_EMS, CB_EMS1, CB_XMS, CB_POST = 0xFE };      // 0F FF nn: the calls into C.
 static void fsRom(void);
+static void msRom(void);
+static void xmsRom(void);
+static void emReset(void);
+static void emDevice(uint32_t lol);
+static bool xms2f(void);
+static void int67(void);
+static void xmsCall(void);
+static void emDevDo(void);
+static bool xmsOn(void);
+static uint16_t emDevEs, emDevBx;
 static void fs2f(void);
 static void fsBootStep(uint8_t n);
 
@@ -1172,6 +975,8 @@ static uint16_t romPut(const uint8_t *code, int n)
     return at;
 }
 
+#pragma GCC push_options                                // Not in a hurry: small.
+#pragma GCC optimize ("Os")
 static void romBuild(void)
 {
     memset(pcRom, 0xFF, 65536);
@@ -1184,7 +989,7 @@ static void romBuild(void)
         romVec[i] = dummy;
     for (int i = 0x0A; i <= 0x0F; i++)
         romVec[i] = irq;
-    const uint8_t services[] = { 0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x17, 0x18, 0x19, 0x1A };
+    const uint8_t services[] = { 0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x17, 0x18, 0x19, 0x1A, 0x33 };
     for (unsigned i = 0; i < sizeof(services); i++)
     {
         uint8_t code[] = { 0x0F, 0xFF, services[i], 0xCF };
@@ -1202,6 +1007,8 @@ static void romBuild(void)
     const uint8_t post[] = { 0x0F, 0xFF, CB_POST, 0xF4, 0xEB, 0xFD };                        // HLT if it did not boot.
     uint16_t      postAt = romPut(post, sizeof(post));
     fsRom();
+    msRom();
+    xmsRom();
 
     memcpy(&pcRom[ROM_FONT], xtFont, 1024);
     memcpy(&pcRom[ROM_FONT_HI], xtFont + 1024, 1024);
@@ -1224,6 +1031,11 @@ static void romBuild(void)
     memcpy(&pcRom[0xFFF0], reset, sizeof(reset));
     memcpy(&pcRom[0xFFF5], "12/10/26", 8);
     pcRom[0xFFFE] = 0xFE;                               // An XT.
+    if (pcCard == PC_TANDY)                             // A Tandy 1000 by these two.
+    {
+        pcRom[0xFFFE] = 0xFF;
+        pcRom[0xC000] = 0x21;
+    }
 }
 
 // The flags the caller gets back: CF and ZF as they are now.
@@ -1240,523 +1052,8 @@ static void biosCarry(bool on)
     cSetF(F_CF, on);
 }
 
-// ---------------------------------------------------------------------------
-// INT 10h: the CGA's.
-// ---------------------------------------------------------------------------
-static bool vidGraphics(void)
-{
-    uint8_t m = bda8(0x49);
-    return (m >= 4 && m <= 6) || m == 0x13;
-}
-
-static uint16_t vidCols(void)
-{
-    return bda16(0x4A);
-}
-
-static void vidCursorHw(void)
-{
-    uint8_t  page = bda8(0x62);
-    uint16_t pos  = bda16(0x50 + page * 2);
-    uint16_t at   = (uint16_t)(bda16(0x4E) / 2 + (pos >> 8) * vidCols() + (pos & 0xFF));
-    cgaReg[14] = (uint8_t)(at >> 8);
-    cgaReg[15] = (uint8_t)at;
-}
-
-static void vidSetMode(uint8_t mode)
-{
-    static const uint8_t modeReg[7] = { 0x2C, 0x28, 0x2D, 0x29, 0x2A, 0x2E, 0x1E };
-    bool keep = mode & 0x80;
-    mode &= 0x7F;
-#ifdef XT_VGA
-    vgaOn13 = false;
-    if (pcVga)
-    {
-        vgaDefaultDac(mode == 0x13);
-        vgaPel = 0xFF;
-        static const uint8_t gc[9] = { 0, 0, 0, 0, 0, 0x40, 0x05, 0x0F, 0xFF };
-        memcpy(vgaGc, gc, sizeof(gc));
-        if (mode != 0x13)
-            vgaGc[5] = 0x10, vgaGc[6] = 0x0E;
-        vgaSeq[2] = 0x0F;
-        vgaSeq[4] = mode == 0x13 ? 0x0E : 0x02;
-        memset(vgaCrtc, 0, sizeof(vgaCrtc));
-        vgaCrtc[0x09] = mode == 0x13 ? 0x41 : 0x4F;
-        vgaCrtc[0x12] = 0x8F;                           // 400 lines (and 0x07's bit 1).
-        vgaCrtc[0x07] = 0x1F;
-        vgaCrtc[0x13] = 40;
-        vgaCrtc[0x14] = mode == 0x13 ? 0x40 : 0x1F;
-        vgaCrtc[0x17] = 0xA3;
-        vgaMap();
-        bdaSet8(0x87, 0x60);                            // The EGA's and the VGA's bytes: 256K, a colour monitor.
-        bdaSet8(0x88, 0x09);
-        bdaSet8(0x89, 0x51);
-        bdaSet8(0x8A, 0x08);
-    }
-    if (pcVga && mode == 0x13)
-    {
-        vgaOn13 = true;
-        bdaSet8(0x49, 0x13);
-        bdaSet16(0x4A, 40);
-        bdaSet16(0x4C, 0xFA00);
-        bdaSet16(0x4E, 0);
-        for (int p = 0; p < 8; p++)
-            bdaSet16(0x50 + p * 2, 0);
-        bdaSet8(0x62, 0);
-        bdaSet16(0x63, 0x3D4);
-        bdaSet8(0x84, 24);
-        bdaSet16(0x85, 8);
-        cgaMode = 0x0A;                                 // Graphics, on: for what reads the CGA's (the tests').
-        memset(cgaReg, 0, sizeof(cgaReg));
-        if (!keep)
-            memset(vgaRam, 0, NXT_VGA_SIZE);
-        return;
-    }
-#endif
-    if (mode > 6)
-        mode = 3;                                       // A monochrome mode, or one of the EGA's: the nearest.
-    bdaSet8(0x49, mode);
-    bdaSet16(0x4A, mode == 0 || mode == 1 || mode == 4 || mode == 5 ? 40 : 80);
-    bdaSet16(0x4C, mode <= 1 ? 2048 : mode <= 3 ? 4096 : 16384);
-    bdaSet16(0x4E, 0);
-    for (int p = 0; p < 8; p++)
-        bdaSet16(0x50 + p * 2, 0);
-    bdaSet16(0x60, 0x0607);
-    bdaSet8(0x62, 0);
-    bdaSet16(0x63, 0x3D4);
-    bdaSet8(0x65, modeReg[mode]);
-    bdaSet8(0x66, mode == 6 ? 0x3F : 0x30);
-    bdaSet8(0x84, 24);
-    bdaSet16(0x85, 8);
-    cgaMode   = modeReg[mode];
-    cgaColour = mode == 6 ? 0x3F : 0x30;
-    memset(cgaReg, 0, sizeof(cgaReg));
-    cgaReg[10] = 6;
-    cgaReg[11] = 7;
-    if (!keep)
-    {
-        if (mode <= 3)
-            for (int i = 0; i < 16384; i += 2)
-            {
-                pcVram[i]     = ' ';
-                pcVram[i + 1] = 7;
-            }
-        else
-            memset(pcVram, 0, sizeof(pcVram));
-    }
-}
-
-// Graphics: a pixel's byte, and its place in it.
-static uint8_t *vidPix(int x, int y, int *shift, bool hi)
-{
-    uint32_t a = (uint32_t)((y & 1) * 0x2000 + (y >> 1) * 80 + (hi ? x >> 3 : x >> 2));
-    *shift = hi ? 7 - (x & 7) : (3 - (x & 3)) * 2;
-    return &pcVram[a & 0x3FFF];
-}
-
-static void vidPlot(int x, int y, uint8_t c)
-{
-#ifdef XT_VGA
-    if (vgaOn13)
-    {
-        if (x >= 0 && y >= 0 && x < 320 && y < 200)
-        {
-            uint8_t *p = &vgaRam[y * 320 + x];
-            *p = (c & 0x80) ? (uint8_t)(*p ^ (c & 0x7F)) : c;
-        }
-        return;
-    }
-#endif
-    bool hi = bda8(0x49) == 6;
-    int  sh;
-    if (x < 0 || y < 0 || y >= 200 || x >= (hi ? 640 : 320))
-        return;
-    uint8_t *p = vidPix(x, y, &sh, hi);
-    uint8_t  m = hi ? 1 : 3;
-    if (c & 0x80)
-        *p ^= (uint8_t)((c & m) << sh);
-    else
-        *p = (uint8_t)((*p & ~(m << sh)) | ((c & m) << sh));
-}
-
-static uint8_t vidPoint(int x, int y)
-{
-#ifdef XT_VGA
-    if (vgaOn13)
-        return x >= 0 && y >= 0 && x < 320 && y < 200 ? vgaRam[y * 320 + x] : 0;
-#endif
-    bool hi = bda8(0x49) == 6;
-    int  sh;
-    if (x < 0 || y < 0 || y >= 200 || x >= (hi ? 640 : 320))
-        return 0;
-    return (uint8_t)((*vidPix(x, y, &sh, hi) >> sh) & (hi ? 1 : 3));
-}
-
-static const uint8_t *vidGlyph(uint8_t ch)
-{
-    if (ch < 128)
-        return &xtFont[ch * 8];
-    uint16_t off = (uint16_t)(pcRead8(0x7C) | (pcRead8(0x7D) << 8)), seg = (uint16_t)(pcRead8(0x7E) | (pcRead8(0x7F) << 8));
-    uint32_t a   = (((uint32_t)seg << 4) + off + (ch - 128) * 8u) & 0xFFFFF;
-    static uint8_t g[8];
-    for (int i = 0; i < 8; i++)
-        g[i] = pcRead8((a + (uint32_t)i) & 0xFFFFF);
-    return g;
-}
-
-static void vidCharAt(int col, int row, uint8_t ch, uint8_t attr, bool setAttr, uint8_t page)
-{
-    if (vidGraphics())
-    {
-        const uint8_t *g = vidGlyph(ch);
-        for (int y = 0; y < 8; y++)
-            for (int x = 0; x < 8; x++)
-            {
-                bool on = (g[y] >> (7 - x)) & 1;
-#ifdef XT_VGA
-                if (vgaOn13)
-                {
-                    vidPlot(col * 8 + x, row * 8 + y, on ? attr : 0);
-                    continue;
-                }
-#endif
-                if (attr & 0x80)
-                {
-                    if (on)
-                        vidPlot(col * 8 + x, row * 8 + y, attr);
-                }
-                else
-                {
-                    vidPlot(col * 8 + x, row * 8 + y, on ? attr : 0);
-                }
-            }
-        return;
-    }
-    uint32_t a = (uint32_t)(page * bda16(0x4C) + (row * vidCols() + col) * 2) & 0x3FFF;
-    pcVram[a] = ch;
-    if (setAttr)
-        pcVram[a + 1] = attr;
-}
-
-static void vidScroll(int lines, bool up, uint8_t attr, int top, int left, int bottom, int right)
-{
-    int cols = vidCols();
-    if (right >= cols)
-        right = cols - 1;
-    if (bottom > 24)
-        bottom = 24;
-    if (top > bottom || left > right)
-        return;
-    int h = bottom - top + 1;
-    if (lines == 0 || lines > h)
-        lines = h;
-#ifdef XT_VGA
-    if (vgaOn13)
-    {
-        for (int r = 0; r < h; r++)
-        {
-            int dst = up ? top + r : bottom - r;
-            int src = up ? dst + lines : dst - lines;
-            for (int y = 0; y < 8; y++)
-            {
-                uint8_t *d = &vgaRam[(dst * 8 + y) * 320 + left * 8];
-                if (up ? src > bottom : src < top)
-                    memset(d, attr, (size_t)((right - left + 1) * 8));
-                else
-                    memmove(d, &vgaRam[(src * 8 + y) * 320 + left * 8], (size_t)((right - left + 1) * 8));
-            }
-        }
-        return;
-    }
-#endif
-    if (vidGraphics())
-    {
-        bool hi  = bda8(0x49) == 6;
-        int  bpc = hi ? 1 : 2;                          // Bytes of a character's row.
-        for (int r = 0; r < h; r++)
-        {
-            int dst = up ? top + r : bottom - r;
-            int src = up ? dst + lines : dst - lines;
-            for (int y = 0; y < 8; y++)
-            {
-                int      py = dst * 8 + y, sy = src * 8 + y;
-                uint8_t *d  = &pcVram[((py & 1) * 0x2000 + (py >> 1) * 80 + left * bpc) & 0x3FFF];
-                if (up ? src > bottom : src < top)
-                    memset(d, hi ? 0 : (attr & 3) * 0x55, (size_t)((right - left + 1) * bpc));
-                else
-                    memmove(d, &pcVram[((sy & 1) * 0x2000 + (sy >> 1) * 80 + left * bpc) & 0x3FFF], (size_t)((right - left + 1) * bpc));
-            }
-        }
-        return;
-    }
-    uint32_t base = bda16(0x4E);
-    for (int r = 0; r < h; r++)
-    {
-        int dst = up ? top + r : bottom - r;
-        int src = up ? dst + lines : dst - lines;
-        for (int c = left; c <= right; c++)
-        {
-            uint32_t d = (base + (uint32_t)(dst * cols + c) * 2) & 0x3FFF;
-            if (up ? src > bottom : src < top)
-            {
-                pcVram[d]     = ' ';
-                pcVram[d + 1] = attr;
-            }
-            else
-            {
-                uint32_t s = (base + (uint32_t)(src * cols + c) * 2) & 0x3FFF;
-                pcVram[d]     = pcVram[s];
-                pcVram[d + 1] = pcVram[s + 1];
-            }
-        }
-    }
-}
-
-// The cursor at (col, row), on to the next row past the last column, the screen scrolled past the last row.
-static void vidAdvance(uint8_t page, int col, int row)
-{
-    int cols = vidCols();
-    if (col >= cols)
-    {
-        col = 0;
-        row++;
-    }
-    if (row > 24)
-    {
-        uint8_t attr = 0;
-        if (!vidGraphics())
-            attr = pcVram[(bda16(0x4E) + (uint32_t)(24 * cols) * 2 + 1) & 0x3FFF];
-        vidScroll(1, true, attr, 0, 0, 24, cols - 1);
-        row = 24;
-    }
-    bdaSet16(0x50 + page * 2, (uint16_t)((row << 8) | col));
-    if (page == bda8(0x62))
-        vidCursorHw();
-}
-
-static void vidTeletype(uint8_t ch, uint8_t colour)
-{
-    uint8_t  page = bda8(0x62);
-    uint16_t pos  = bda16(0x50 + page * 2);
-    int      col = pos & 0xFF, row = pos >> 8;
-    switch (ch)
-    {
-    case 7: return;
-    case 8: if (col > 0) col--; break;
-    case 10: row++; break;
-    case 13: col = 0; break;
-    default:
-        vidCharAt(col, row, ch, colour, vidGraphics(), page);
-        col++;
-        break;
-    }
-    vidAdvance(page, col, row);
-}
-
-static void int10(void)
-{
-    uint8_t ah = AH, al = AL;
-    uint8_t bh = (uint8_t)(BX >> 8), bl = (uint8_t)BX;
-    uint8_t ch = (uint8_t)(CX >> 8), cl = (uint8_t)CX, dh = (uint8_t)(DX >> 8), dl = (uint8_t)DX;
-    switch (ah)
-    {
-    case 0x00:
-        vidSetMode(al);
-        AL = 0x30;                                      // As a PC's BIOS leaves it.
-        break;
-    case 0x01:
-        bdaSet16(0x60, CX);
-        cgaReg[10] = ch;
-        cgaReg[11] = cl;
-        break;
-    case 0x02:
-        bdaSet16(0x50 + (bh & 7) * 2, DX);
-        if ((bh & 7) == bda8(0x62))
-            vidCursorHw();
-        break;
-    case 0x03:
-        DX = bda16(0x50 + (bh & 7) * 2);
-        CX = bda16(0x60);
-        break;
-    case 0x04:
-        AH = 0;
-        break;
-    case 0x05:
-        if (!vidGraphics())
-        {
-            bdaSet8(0x62, al & 7);
-            bdaSet16(0x4E, (uint16_t)((al & 7) * bda16(0x4C)));
-            uint16_t s = bda16(0x4E) / 2;
-            cgaReg[12] = (uint8_t)(s >> 8);
-            cgaReg[13] = (uint8_t)s;
-            vidCursorHw();
-        }
-        break;
-    case 0x06:
-    case 0x07:
-        vidScroll(al, ah == 6, bh, ch, cl, dh, dl);
-        break;
-    case 0x08:
-        if (vidGraphics())
-            AX = 0;
-        else
-        {
-            uint16_t pos = bda16(0x50 + (bh & 7) * 2);
-            uint32_t a   = ((bh & 7) * bda16(0x4C) + (uint32_t)((pos >> 8) * vidCols() + (pos & 0xFF)) * 2) & 0x3FFF;
-            AL = pcVram[a];
-            AH = pcVram[a + 1];
-        }
-        break;
-    case 0x09:
-    case 0x0A:
-    {
-        uint8_t  page = vidGraphics() ? 0 : bh & 7;
-        uint16_t pos  = bda16(0x50 + page * 2);
-        int      col = pos & 0xFF, row = pos >> 8;
-        for (unsigned n = 0; n < CX && row < 25; n++)
-        {
-            vidCharAt(col, row, al, bl, ah == 9 || vidGraphics(), page);
-            if (++col >= vidCols())
-            {
-                col = 0;
-                row++;
-            }
-        }
-        break;
-    }
-    case 0x0B:
-        if (bh == 0)
-            cgaColour = (uint8_t)((cgaColour & 0x20) | (bl & 0x1F));
-        else
-            cgaColour = (uint8_t)((cgaColour & 0x1F) | ((bl & 1) ? 0x20 : 0));
-        bdaSet8(0x66, cgaColour);
-        break;
-    case 0x0C:
-        vidPlot(CX, DX, al);
-        break;
-    case 0x0D:
-        AL = vidPoint(CX, DX);
-        break;
-    case 0x0E:
-        vidTeletype(al, bl);
-        break;
-    case 0x0F:
-        AL = bda8(0x49);
-        AH = (uint8_t)vidCols();
-        BX = (uint16_t)((bda8(0x62) << 8) | bl);
-        break;
-    case 0x11:
-        if (al == 0x30)
-        {
-            CX = 8;
-            DX = (uint16_t)((DX & 0xFF00) | 24);
-            cS[S_ES] = PC_ROM_SEG;
-            BP = ROM_FONT;
-        }
-        break;
-    case 0x13:
-    {
-        uint8_t  page = bh & 7;
-        uint16_t save = bda16(0x50 + page * 2);
-        bdaSet16(0x50 + page * 2, DX);
-        uint16_t at = BP;
-        for (unsigned n = 0; n < CX; n++)
-        {
-            uint8_t c = cRd8(S_ES, at++), a = bl;
-            if (al & 2)
-                a = cRd8(S_ES, at++);
-            if (c == 7 || c == 8 || c == 10 || c == 13)
-                vidTeletype(c, a);
-            else
-            {
-                uint16_t pos = bda16(0x50 + page * 2);
-                vidCharAt(pos & 0xFF, pos >> 8, c, a, true, page);
-                vidAdvance(page, (pos & 0xFF) + 1, pos >> 8);
-            }
-        }
-        if (!(al & 1))
-            bdaSet16(0x50 + page * 2, save);
-        vidCursorHw();
-        break;
-    }
-#ifdef XT_VGA
-    case 0x10:                                          // The palette: the attribute controller's and the DAC's.
-        if (!pcVga)
-            break;
-        switch (al)
-        {
-        case 0x00: if (bl < 16) vgaAc[bl] = bh; break;
-        case 0x01: vgaAc[0x11] = bh; break;
-        case 0x02:
-            for (int i = 0; i < 17; i++)
-                vgaAc[i == 16 ? 0x11 : i] = cRd8(S_ES, (uint16_t)(DX + i));
-            break;
-        case 0x03: cgaMode = (uint8_t)((cgaMode & ~0x20) | (bl ? 0x20 : 0)); break;
-        case 0x07: BX = (uint16_t)((vgaAc[bl & 31] << 8) | bl); break;
-        case 0x08: BX = (uint16_t)((vgaAc[0x11] << 8) | bl); break;
-        case 0x09:
-            for (int i = 0; i < 17; i++)
-                cWr8(S_ES, (uint16_t)(DX + i), vgaAc[i == 16 ? 0x11 : i]);
-            break;
-        case 0x10:
-            vgaDac[bl][0] = dh & 63;
-            vgaDac[bl][1] = ch & 63;
-            vgaDac[bl][2] = cl & 63;
-            break;
-        case 0x12:
-            for (unsigned i = 0; i < CX && BX + i < 256; i++)
-                for (int k = 0; k < 3; k++)
-                    vgaDac[BX + i][k] = cRd8(S_ES, (uint16_t)(DX + i * 3 + k)) & 63;
-            break;
-        case 0x15:
-            DX = (uint16_t)((vgaDac[bl][0] << 8) | (DX & 0xFF));
-            CX = (uint16_t)((vgaDac[bl][1] << 8) | vgaDac[bl][2]);
-            break;
-        case 0x17:
-            for (unsigned i = 0; i < CX && BX + i < 256; i++)
-                for (int k = 0; k < 3; k++)
-                    cWr8(S_ES, (uint16_t)(DX + i * 3 + k), vgaDac[BX + i][k]);
-            break;
-        case 0x1A: BX = 0; break;
-        case 0x1B:                                      // To greys, as the VGA's: 30% red, 59% green, 11% blue.
-            for (unsigned i = 0; i < CX && BX + i < 256; i++)
-            {
-                uint8_t *d = vgaDac[BX + i];
-                uint8_t  y = (uint8_t)((d[0] * 77 + d[1] * 151 + d[2] * 28 + 128) >> 8);
-                d[0] = d[1] = d[2] = y;
-            }
-            break;
-        default: break;
-        }
-        break;
-    case 0x12:                                          // The EGA's and the VGA's information.
-        if (!pcVga)
-            break;
-        if (bl == 0x10)
-        {
-            BX = 0x0003;                                // Colour, 256K.
-            CX = 0x0009;
-        }
-        else
-        {
-            AL = 0x12;                                  // Taken.
-        }
-        break;
-    case 0x1A:                                          // What there is: a VGA, colour.
-        if (!pcVga)
-            break;
-        if (al <= 1)
-        {
-            if (al == 0)
-                BX = 0x0008;
-            AL = 0x1A;
-        }
-        break;
-#endif
-    default:                                            // The EGA's and the VGA's: not here.
-        break;
-    }
-}
+#include "NabuXtVidBios.inl"
+#include "NabuXtMouse.inl"
 
 // ---------------------------------------------------------------------------
 // INT 13h: the disk image, drive A:.
@@ -2193,7 +1490,7 @@ static uint8_t pcBcd(uint32_t v)
 static void pcPost(void)
 {
     memset(pcRam, 0, 0x500);
-    fsArmed = fsHave;                                   // The folder: a drive again once DOS is there.
+    fsArmed = true;                                     // The folder a drive, the memory's device: once DOS is there.
     fsOn    = false;
     for (int i = 0; i < 256; i++)
     {
@@ -2204,6 +1501,7 @@ static void pcPost(void)
     }
     for (int i = 0x60; i < 0x68; i++)                   // The user's: 0.
         memset(&pcRam[i * 4], 0, 4);
+    emReset();
     pcRam[0x1D * 4]     = (uint8_t)ROM_VIDPARM;
     pcRam[0x1D * 4 + 1] = (uint8_t)(ROM_VIDPARM >> 8);
     pcRam[0x1E * 4]     = (uint8_t)ROM_DISKPARM;
@@ -2247,7 +1545,8 @@ static void pcPost(void)
     pcPort61 = 0x0C;
     kbFull   = false;
 
-    vidSetMode(3);
+    vidStart(pcCard);
+    msStart();
     pcText("NABU-RP PC (prototype)\r\n\r\n");
     pcBoot();
 }
@@ -2276,7 +1575,19 @@ static void pcBiosCall(uint8_t n)
     case 0x12: AX = bda16(0x13); break;
     case 0x13: int13(); biosFlags(); break;
     case 0x14: AX = 0x8000; break;                      // No serial port.
-    case 0x15: AH = 0x86; biosCarry(true); biosFlags(); break;
+    case 0x15:
+        if (AH == 0x88 && xmsOn())                      // Extended memory: all of it is XMS's.
+        {
+            AX = 0;
+            biosCarry(false);
+        }
+        else
+        {
+            AH = 0x86;
+            biosCarry(true);
+        }
+        biosFlags();
+        break;
     case 0x16: int16(); break;
     case 0x17: AH = 0x29; break;                        // No printer.
     case 0x18: pcText("No ROM BASIC.\r\n"); break;
@@ -2328,6 +1639,13 @@ static void pcBiosCall(uint8_t n)
         }
         biosFlags();
         break;
+    case 0x33: int33(); break;
+    case 0x67: int67(); break;
+    case CB_EMS: emDevEs = cS[S_ES]; emDevBx = BX; break;
+    case CB_EMS1: emDevDo(); break;
+    case CB_XMS: xmsCall(); break;
+    case CB_MS: msCall(); break;
+    case CB_MS1: msIn = false; break;
     case CB_POST: pcPost(); break;
     case CB_FS: fs2f(); break;
     case CB_FS1: case CB_FS2: case CB_FS3: fsBootStep(n); break;
@@ -2495,6 +1813,7 @@ static void hdOpen(const char *path, uint32_t size)
 }
 
 #include "NabuXtFs.inl"
+#include "NabuXtMem.inl"
 
 static bool pcDiskLoad(void)
 {
@@ -2504,7 +1823,7 @@ static bool pcDiskLoad(void)
         return true;
     pcJob.op = PJ_SIZE;
     snprintf(pcJob.path, sizeof(pcJob.path), "%s", pcDiskPath);
-    if (!pcJobDo() || pcJob.len < 512 || pcJob.len > NXT_DISK_MAX)
+    if (!pcJobDo() || pcJob.len < 512 || pcJob.len > pcDiskMax)
         return false;
     pcDiskSize = pcJob.len;
     for (uint32_t at = 0; at < pcDiskSize; at += 32768)
@@ -2523,359 +1842,8 @@ static bool pcDiskLoad(void)
 // ---------------------------------------------------------------------------
 // The picture
 // ---------------------------------------------------------------------------
-static const uint16_t pcRgb[16] = { 0x000, 0x00A, 0x0A0, 0x0AA, 0xA00, 0xA0A, 0xA50, 0xAAA,
-                                    0x555, 0x55F, 0x5F5, 0x5FF, 0xF55, 0xF5F, 0xFF5, 0xFFF };
-enum { PV_NONE, PV_TEXT, PV_GRAPHICS };
-static int      pvKind;                                 // What the VDP is set up for.
-static int      pvCols;
-#define PV_NAMES(c)     ((c) == 80 ? 0x1000 : 0x1800)
-#define PV_ATTRS        0x2000
-#define PV_ROWS         25
-static uint8_t  pvName[80 * PV_ROWS], pvAttr[80 * PV_ROWS];
-
-static void pvRaw(uint16_t addr, const uint8_t *data, int n, uint8_t fill)
-{
-    Z80CPU_writePhysicalIO(pcCpu, NABU_IO_VDP_CTRL, (uint8_t)addr);
-    Z80CPU_writePhysicalIO(pcCpu, NABU_IO_VDP_CTRL, (uint8_t)(0x40 | (addr >> 8)));
-    for (int i = 0; i < n; i++)
-    {
-        uint8_t v = data != NULL ? data[i] : fill;
-        Z80CPU_writePhysicalIO(pcCpu, NABU_IO_VDP_DATA, v);
-        phys[(addr + i) & 0x3FFF] = v;
-    }
-}
-
-static void pvText(int cols)                            // F18A text, 40 or 80 columns, 30 rows, colours by position.
-{
-    f18Unlock(pcCpu);
-    f18RegNow(pcCpu, 1, 0x80);                          // Off while it changes.
-    f18RegNow(pcCpu, 0, cols == 80 ? 0x04 : 0x00);
-    f18RegNow(pcCpu, 2, cols == 80 ? 0x04 : 0x06);
-    f18RegNow(pcCpu, 3, 0x80);
-    f18RegNow(pcCpu, 4, 0x01);
-    f18RegNow(pcCpu, 7, 0x00);
-    f18RegNow(pcCpu, 49, 0x40);                         // 30 rows.
-    f18RegNow(pcCpu, 50, 0x02);                         // Attributes by position.
-    f18Colour(pcCpu, 0, pcRgb, 16);
-    pvRaw(0x0800, xtFont, 2048, 0);
-    pvRaw((uint16_t)PV_NAMES(cols), NULL, cols * 30, ' ');
-    pvRaw(PV_ATTRS, NULL, cols * 30, 0x70);
-    const uint8_t mark[2] = { 'M', (uint8_t)cols };     // For the tests (mame/test.py).
-    pvRaw(0x3FFE, mark, 2, 0);
-    f18RegNow(pcCpu, 1, 0xD0);
-    memset(pvName, ' ', sizeof(pvName));
-    memset(pvAttr, 0x70, sizeof(pvAttr));
-    pvKind = PV_TEXT;
-    pvCols = cols;
-}
-
-#ifdef PIC_TMS
-// A TMS9918A (NabuPic.inl's Graphics II): text as 40 columns of 6 dots, 24 rows, each in its colours. Of 80 columns or 25
-// rows, the 40x24 that the cursor is in. Letters, digits and signs (20-7E) are the menu's font, the rest the PC's without
-// its dots 1 and 6 (the lines of boxes still meet).
-static int      pvX0, pvY0;
-static bool     pvTmsNew;
-static uint8_t  pvSix[256];
-
-static void pvTmsText(int cols)
-{
-    for (int b = 0; b < 256; b++)
-        pvSix[b] = (uint8_t)(((b & 0x80) >> 2) | ((b & 0x3C) >> 1) | (b & 0x01));
-    g2Start(pcCpu);
-    memset(pvName, 0, sizeof(pvName));
-    memset(pvAttr, 0, sizeof(pvAttr));
-    pvX0 = pvY0 = 0;
-    pvTmsNew = true;
-    pvKind = PV_TEXT;
-    pvCols = cols;
-}
-
-static void pvTmsFrame(int cols, uint32_t start, uint32_t cur, bool blink, bool phase, bool curOn)
-{
-    int ci = (int)(((cur - start) & 0x3FFF) / 2), crow = ci / cols, ccol = ci % cols;
-    if (cols == 80 && ci < 80 * PV_ROWS)
-        pvX0 = ccol < pvX0 ? 0 : ccol >= pvX0 + 40 ? 40 : pvX0;
-    else if (cols != 80)
-        pvX0 = 0;
-    if (ci < cols * PV_ROWS)
-        pvY0 = crow >= pvY0 + 24 ? 1 : crow < pvY0 ? 0 : pvY0;
-    bool same = !pvTmsNew;
-    for (int r = 0; r < 24; r++)
-    {
-        for (int c = 0; c < 40; c++)
-        {
-            int      i  = (pvY0 + r) * cols + pvX0 + c;
-            uint32_t a  = (start + (uint32_t)i * 2) & 0x3FFF;
-            uint8_t  ch = pcVram[a], at = pcVram[a + 1];
-            uint8_t  fg = at & 15, bg = (at >> 4) & (blink ? 7 : 15);
-            if (blink && (at & 0x80) && phase)
-                fg = bg;
-            if (curOn && a == (cur & 0x3FFF))
-            {
-                uint8_t t = fg;
-                fg = bg;
-                bg = t;
-            }
-            if (!(cgaMode & 8))
-                fg = bg = 0;
-            int k = r * 40 + c;
-            uint8_t col = (uint8_t)((fg << 4) | bg);
-            if (pvName[k] != ch || pvAttr[k] != col)
-            {
-                pvName[k] = ch;
-                pvAttr[k] = col;
-                same = false;
-            }
-        }
-    }
-    if (same)
-        return;
-    pvTmsNew = false;
-    uint8_t tc[16];
-    for (int i = 0; i < 16; i++)
-        tc[i] = g2Near(pcRgb[i]);
-    for (int r = 0; r < 24; r++)
-    {
-        for (int l = 0; l < 8; l++)
-        {
-            uint8_t line[256];
-            memset(line, 1, sizeof(line));
-            for (int c = 0; c < 40; c++)
-            {
-                int     k = r * 40 + c;
-                uint8_t ch = pvName[k], fg = tc[pvAttr[k] >> 4], bg = tc[pvAttr[k] & 15];
-                uint8_t bits = ch >= 0x20 && ch < 0x7F ? (uint8_t)(napp->font[ch * 8 + l] >> 2) : pvSix[xtFont[ch * 8 + l]];
-                uint8_t *d = &line[8 + c * 6];
-                for (int b = 0; b < 6; b++)
-                    d[b] = (bits & (0x20 >> b)) ? fg : bg;
-            }
-            g2Put(r * 8 + l, line);
-        }
-    }
-    g2Shown(pcCpu);
-}
-#endif
-
-static void pvGraphics(void)
-{
-#ifdef NABU_HOST
-    pcLog("XTV graphics at frame %u", (unsigned)pcFrames);
-#endif
-#ifdef PIC_TMS
-    if (picTms)
-    {
-        picStart(pcCpu);                                // Graphics II, as NabuPic.inl's.
-        pvKind = PV_GRAPHICS;
-        return;
-    }
-#endif
-    f18Unlock(pcCpu);
-    f18RegNow(pcCpu, 1, 0x80);                          // Off while it changes.
-    f18RegNow(pcCpu, 49, 0x00);
-    f18RegNow(pcCpu, 50, 0x00);
-    pvRaw(0, NULL, 0x4000, 0);                          // picStart() takes the VRAM to be clear: text's is not.
-    picStart(pcCpu);
-    for (int y = 0; y < PIC_LINES; y++)
-        picLine[y].on = true;
-    pvKind = PV_GRAPHICS;
-}
-
-static void pvTextFrame(void)
-{
-    int      cols  = (cgaMode & 1) ? 80 : 40;
-#ifdef PIC_TMS
-    if (picTms && (pvKind != PV_TEXT || pvCols != cols))
-        pvTmsText(cols);
-#endif
-    if (pvKind != PV_TEXT || pvCols != cols)
-        pvText(cols);
-    uint32_t start = (uint32_t)((cgaReg[12] << 8) | cgaReg[13]) * 2;
-    uint32_t cur   = (uint32_t)((cgaReg[14] << 8) | cgaReg[15]) * 2;
-    bool     blink = (cgaMode & 0x20) != 0, phase = (pcFrames >> 4) & 1;
-    bool     curOn = (cgaReg[10] & 0x60) != 0x20 && ((pcFrames >> 3) & 1);
-#ifdef PIC_TMS
-    if (picTms)
-    {
-        pvTmsFrame(cols, start, cur, blink, phase, curOn);
-        return;
-    }
-#endif
-    for (int i = 0; i < cols * PV_ROWS; i++)
-    {
-        uint32_t a  = (start + (uint32_t)i * 2) & 0x3FFF;
-        uint8_t  ch = pcVram[a], at = pcVram[a + 1];
-        uint8_t  fg = at & 15, bg = (at >> 4) & (blink ? 7 : 15);
-        if (blink && (at & 0x80) && phase)
-            fg = bg;
-        if (curOn && a == (cur & 0x3FFF))
-        {
-            uint8_t t = fg;
-            fg = bg;
-            bg = t;
-        }
-        if (!(cgaMode & 8))
-            fg = bg = 0;
-        pvName[i] = ch;
-        pvAttr[i] = (uint8_t)((fg << 4) | bg);
-    }
-    f18Put(pcCpu, (uint32_t)PV_NAMES(cols), pvName, (uint32_t)(cols * PV_ROWS));
-    f18Put(pcCpu, PV_ATTRS, pvAttr, (uint32_t)(cols * PV_ROWS));
-}
-
-static void pvGraphicsFrame(void)
-{
-    if (pvKind != PV_GRAPHICS)
-        pvGraphics();
-    bool    hi = (cgaMode & 0x10) != 0;
-    uint8_t pal[4];
-    uint8_t bgc = cgaColour & 15;
-    if (hi)
-    {
-        pal[0] = 0;
-        pal[1] = bgc;
-    }
-    else
-    {
-        bool i8 = (cgaColour & 0x10) != 0, set1 = (cgaColour & 0x20) != 0;
-        static const uint8_t p0[3] = { 2, 4, 6 }, p1[3] = { 3, 5, 7 }, bw[3] = { 3, 4, 7 };
-        const uint8_t *p = (cgaMode & 4) ? bw : set1 ? p1 : p0;
-        pal[0] = bgc;
-        for (int i = 0; i < 3; i++)
-            pal[i + 1] = (uint8_t)(p[i] | (i8 ? 8 : 0));
-    }
-    if (memcmp(picRgb, pcRgb, sizeof(pcRgb)) != 0)
-    {
-        memcpy(picRgb, pcRgb, sizeof(pcRgb));
-        picRgbNew = true;
-    }
-    for (int y = 0; y < 200; y++)
-    {
-        const uint8_t *s = &pcVram[(y & 1) * 0x2000 + (y >> 1) * 80];
-        uint8_t       *d = picBuf[PC_TOP + y];
-        if (!(cgaMode & 8))
-        {
-            memset(d, 0, 256);
-            continue;
-        }
-        if (hi)                                         // 640 to 256: of five dots two, each lit if any of its half is.
-        {
-            for (int g = 0; g < 128; g++)
-            {
-                uint32_t x = (uint32_t)g * 5, bits = 0;
-                for (uint32_t k = 0; k < 5; k++)
-                    bits |= (uint32_t)((s[(x + k) >> 3] >> (7 - ((x + k) & 7))) & 1) << k;
-                d[g * 2]     = pal[(bits & 0x07) ? 1 : 0];
-                d[g * 2 + 1] = pal[(bits & 0x1C) ? 1 : 0];
-            }
-        }
-        else                                            // 320 to 256: the middle of five left out (the edges stay).
-        {
-            for (int x = 0, o = 0; x < 320; x++)
-            {
-                if (x % 5 == 2)
-                    continue;
-                d[o++] = pal[(s[x >> 2] >> ((3 - (x & 3)) * 2)) & 3];
-            }
-        }
-    }
-    picBorder = bgc;
-}
-
-#ifdef XT_VGA
-static void pvVgaFrame(void)                            // Mode 13h: 320 to 256 as the CGA's, the colours the DAC's.
-{
-    if (pvKind != PV_GRAPHICS)
-        pvGraphics();
-    bool changed = false;
-    for (int i = 0; i < 256; i++)
-    {
-        const uint8_t *d = vgaDac[i & vgaPel];
-        uint16_t       v = (uint16_t)((((d[0] * 15 + 31) / 63) << 8) | (((d[1] * 15 + 31) / 63) << 4) | ((d[2] * 15 + 31) / 63));
-        if (picRgb[i] != v)
-        {
-            picRgb[i] = v;
-            changed = true;
-        }
-    }
-    if (changed)
-        picRgbNew = true;
-    // Where its rows are: the CRTC's start address and offset (Mode X's pages, its scrolling), in the planes' bytes;
-    // 320 pixels of a row four planes' bytes in turn, as they are kept, chained or not. Its rows as the CRTC's
-    // lines over each's scan lines (Mode X's 200, mode Y's 240: as many as there is room for).
-    uint32_t start = ((uint32_t)vgaCrtc[0x0C] << 8) | vgaCrtc[0x0D];
-    uint32_t pitch = (uint32_t)vgaCrtc[0x13] * 2;
-    uint32_t lines = (vgaCrtc[0x12] | ((vgaCrtc[0x07] & 2) << 7) | ((vgaCrtc[0x07] & 0x40) << 3)) + 1u;
-    uint32_t per   = ((vgaCrtc[0x09] & 0x1F) + 1u) << (vgaCrtc[0x09] >> 7);
-    int      rows  = (int)(lines / per);
-    if (rows > 200 || rows < 1)
-        rows = 200;
-    for (int y = 0; y < 200; y++)
-    {
-        uint8_t *d = picBuf[PC_TOP + y];
-        if (y >= rows)
-        {
-            memset(d, 0, 256);
-            continue;
-        }
-        uint32_t       at = ((start + (uint32_t)y * pitch) << 2) & (NXT_VGA_SIZE - 1);
-        const uint8_t *s  = &vgaRam[at];
-        if (at + 320 <= NXT_VGA_SIZE)
-        {
-            for (int x = 0, o = 0; x < 320; x++)
-            {
-                if (x % 5 == 2)
-                    continue;
-                d[o++] = s[x];
-            }
-        }
-        else
-            for (int x = 0, o = 0; x < 320; x++)
-            {
-                if (x % 5 == 2)
-                    continue;
-                d[o++] = vgaRam[(at + (uint32_t)x) & (NXT_VGA_SIZE - 1)];
-            }
-    }
-    picBorder = 0;
-}
-#endif
-
-static void pcFrame(void)
-{
-    pcFrames++;
-#ifdef NABU_HOST
-    static long dumpF = -2;                             // XT_MEMDUMPF=<frame>: then the memory and the CGA's, to SEGAREF.
-    if (dumpF == -2)
-        dumpF = getenv("XT_MEMDUMPF") != NULL ? atol(getenv("XT_MEMDUMPF")) : -1;
-    if (dumpF >= 0 && pcFrames == (uint32_t)dumpF && getenv("SEGAREF") != NULL)
-    {
-        char path[300];
-        snprintf(path, sizeof(path), "%s/memf.bin", getenv("SEGAREF"));
-        FILE *f = fopen(path, "wb");
-        for (uint32_t a = 0; f != NULL && a < 0x100000; a++)
-            fputc(pcRead8(a), f);
-        if (f != NULL)
-            fclose(f);
-        pcLog("XTF mode %02X colour %02X regs %02X %02X %02X %02X %02X %02X %02X %02X %02X %02X %02X %02X %02X %02X", cgaMode, cgaColour,
-              cgaReg[0], cgaReg[1], cgaReg[2], cgaReg[3], cgaReg[4], cgaReg[5], cgaReg[6], cgaReg[7], cgaReg[8], cgaReg[9], cgaReg[10], cgaReg[11], cgaReg[12], cgaReg[13]);
-    }
-#endif
-    pcKeys();
-    if (!pcOn)
-        return;
-#ifdef XT_SB
-    oplFrame();
-#endif
-#ifdef XT_VGA
-    if (vgaOn13)
-        pvVgaFrame();
-    else
-#endif
-    if (cgaMode & 2)
-        pvGraphicsFrame();
-    else
-        pvTextFrame();
-}
+#pragma GCC pop_options
+#include "NabuXtVidPic.inl"
 
 // ---------------------------------------------------------------------------
 // The clock, before the PC starts: from a NABU adapter on the HCCA port, else the ESP32's.
@@ -3128,6 +2096,8 @@ void XT_HOT NabuXt_Line(t_Z80CPU *cpu)
 #endif
     if (picY == 0)
         pcFrame();
+    if (pvKind == PV_GRAPHICS && picY < 240 && pcOn)
+        pvLine(picY);
     if (picY == 240 && pvKind == PV_GRAPHICS && picDue())
         picShow(cpu);
 #ifdef NABU_HOST
@@ -3179,16 +2149,14 @@ void NabuXt_Start(t_Z80CPU *cpu, const char *path)
     }
     for (int i = 0; i < 160; i++)
         pcRd[i] = pcWr[i] = pcRam + i * 4096;
-    for (int i = 0; i < 8; i++)
-        pcRd[0xB8 + i] = pcWr[0xB8 + i] = pcVram + (i & 3) * 4096;
-#ifdef XT_VGA
-    vgaRam  = mem + NXT_VGA_RAM;
-    vgaOn13 = false;
+    vgaRam    = mem + NXT_VGA_RAM;
+    pcVrom    = mem + NXT_VROM;
+    pvFont    = mem + NXT_PVFONT;
+    pcTextMem = mem + NXT_TEXT;
     memset(vgaRam, 0, NXT_VGA_SIZE);
-    vgaSeq[4] = 0x0E;                                   // Chained, till a mode is set.
-    vgaMap();
-    vgaDefaultDac(true);
-#endif
+    memset(pcTextMem, 0, 32768);
+    vromBuild();
+    vidMap();
     for (int i = 0; i < 16; i++)
         pcRd[0xF0 + i] = pcRom + i * 4096;
 
@@ -3218,6 +2186,8 @@ void NabuXt_Start(t_Z80CPU *cpu, const char *path)
     pcJob.op = PJ_TIME;
     pcEpoch  = pcJobDo() ? pcJob.epoch : 0;
     ckStart();
+    pcDiskMax = pcDiskPath[0] == 0 ? 0 : size > PC_DISK_USUAL ? NXT_DISK_MAX : PC_DISK_USUAL;
+    emStart(mem, (uint32_t)(MEMORY_PAGE_BANKS - NABU_MSX_CART_BANK) * MEMORY_PAGE_SIZE);
     if (!pcDiskLoad())
         pcLog("NabuXt: the disk image could not be read, or its size is not a floppy disk's");
 #ifdef NABU_HOST
@@ -3235,7 +2205,6 @@ void NabuXt_Start(t_Z80CPU *cpu, const char *path)
         pcSlice1 = 1;
 #endif
     memset(pcRam, 0, 0xA0000);
-    memset(pcVram, 0, sizeof(pcVram));
     romBuild();
 
     kbIn = kbOut = 0;
@@ -3243,10 +2212,12 @@ void NabuXt_Start(t_Z80CPU *cpu, const char *path)
     kbNextAt = 0;
     kbHeld = kbHeldMod = 0;
     kbSym = false;
-    pcJoySel = pcJoy = 0;
+    pcJoySel = pcJoy = pcJoy2 = pcJoyPort = 0;
+    joyAt = (uint32_t)-1000;
     pcAyKnown = false;
     pcFrames = 0;
     pcCycles = 0;
+    pcFrameAt = 0;
     cLeft = 0;
     pcSliceStart = 0;
     pitNextIrq = ~(uint64_t)0;
@@ -3263,7 +2234,7 @@ void NabuXt_Start(t_Z80CPU *cpu, const char *path)
     picTms = !NabuF18A_Present(cpu);                    // Its text is Graphics II as well (pvTmsText).
     if (picTms)
         g2Init(&cpu->_z80PSRAM->RAM[NABU_HCCA_BANK * MEMORY_PAGE_SIZE]);
-    picTmsTop = PC_TOP;
+    picTmsTop = 20;                                     // pvGraphicsFrame() has them from then on.
     picTmsH   = 200;
 #endif
     pvKind = PV_NONE;
@@ -3280,18 +2251,32 @@ void NabuXt_Start(t_Z80CPU *cpu, const char *path)
         debugf("NabuXt: A: empty\r\n");
 }
 
-#ifdef XT_VGA
-// The VGA, or the CGA: at once (a program finds out which when it asks again; Ctrl+Alt+Del).
-static void NabuXt_SetVga(bool on)
+// Another video card: at once, its text screen cleared (a program finds out which when it asks again; Ctrl+Alt+Del).
+// To a Tandy's or from it the PC starts again: that one's screen is in the last of its 640K, where DOS has been.
+static void NabuXt_SetCard(int card)
 {
-    pcVga = on;
     if (!pcOn)
+    {
+        pcCard = (uint8_t)card;
         return;
-    vgaMap();
-    if (!on && vgaOn13)
-        vidSetMode(3);
-}
+    }
+    if (card == pcCard)
+        return;
+    bool again = card == PC_TANDY || pcCard == PC_TANDY;
+    vidStart((uint8_t)card);
+    romBuild();
+    if (again)
+    {
+        bdaSet16(0x72, 0x1234);
+        cS[S_CS] = 0xFFFF;
+        cIp      = 0;
+        cF       = (uint16_t)(cF & ~(F_IF | F_TF));
+        cHalted  = false;
+    }
+#ifdef XT_SB
+    tsOff();
 #endif
+}
 
 #ifdef XT_386
 static const uint16_t pcClocks[] = { 4773, 8000, 10000, 12000, 16000, 20000, 25000, 33000 };     // kHz.

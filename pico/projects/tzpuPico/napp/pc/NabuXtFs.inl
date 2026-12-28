@@ -759,6 +759,8 @@ static bool fsMine(uint8_t fn)
 static void fs2f(void)
 {
     uint8_t fn = AL;
+    if (xms2f())
+        return;
     if (!fsOn || AH != 0x11 || !fsMine(fn))
     {
         cIp      = fsOldOff;                            // To what was there before: as if it had been called.
@@ -866,16 +868,20 @@ static void fsBootStep(uint8_t n)
     if (n == CB_FS1)                                    // AH=30h: AL the version.
     {
         fsDosMajor = AL;
-        if (AL < 4 || AL == 0xFF)
-        {
-            pcLog("NabuXt: %s is not a drive: DOS %u, before 4", fsRoot, AL);
-            fsResume();
-        }
         return;
     }
     if (n == CB_FS2)                                    // AH=52h: ES:BX the list of lists.
     {
         fsLol = fsLin(cS[S_ES], BX);
+        emDevice(fsLol);                                // EMMXXXX0 (NabuXtMem.inl).
+        fsOldOff = fsRd16(0x2F * 4);
+        fsOldSeg = fsRd16(0x2F * 4 + 2);
+        fsWr16(0x2F * 4, fs2fAt);
+        fsWr16(0x2F * 4 + 2, PC_ROM_SEG);
+        if (fsHave && (fsDosMajor < 4 || fsDosMajor == 0xFF))
+            pcLog("NabuXt: %s is not a drive: DOS %u, before 4", fsRoot, fsDosMajor);
+        if (!fsHave || fsDosMajor < 4 || fsDosMajor == 0xFF)
+            fsResume();
         return;
     }
     fsSda = fsLin(cS[S_DS], SI);                        // AX=5D06h: DS:SI the swappable data area.
@@ -899,10 +905,6 @@ static void fsBootStep(uint8_t n)
     fsWr16(c + 0x43, 0xC000);                           // A network drive, there.
     fsWr16(c + 0x4F, 2);
     fsDrive  = (uint8_t)d;
-    fsOldOff = fsRd16(0x2F * 4);
-    fsOldSeg = fsRd16(0x2F * 4 + 2);
-    fsWr16(0x2F * 4, fs2fAt);
-    fsWr16(0x2F * 4 + 2, PC_ROM_SEG);
     fsOn     = true;
     fsCount  = -1;
     memset(fsFiles, 0, sizeof(fsFiles));
@@ -914,6 +916,7 @@ static void fsBootStep(uint8_t n)
     fsResume();
 }
 
+// INT 2Fh is taken with no folder too: XMS's.
 // The ROM's part: INT 2Fh, and the questions to DOS.
 static void fsRom(void)
 {
