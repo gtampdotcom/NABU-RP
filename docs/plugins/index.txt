@@ -1,25 +1,26 @@
-a26.nap	97332	2	E2467104	0.8	Atari 2600
+a26.nap	212664	3	756DD78C	0.9	Atari 2600
 agi.nap	87296	2	D641D85B	0.7	AGI
-apple2e.nap	40640	3	0F363BE1	0.6	Apple IIe
+apple2e.nap	123480	3	B59D7BA3	0.7	Apple IIe
 asteroid.nap	53880	2	24E9A74A	0.3	Asteroids
-astrocade.nap	77704	3	5E2906D3	0.1	Astrocade
-atari7800.nap	95872	2	EF636854	0.1	Atari 7800
-atari8.nap	198400	3	10DEE3DE	0.6	Atari 800XL
+astrocade.nap	182192	3	7449A89A	0.2	Astrocade
+atari7800.nap	199876	3	821A2F62	0.2	Atari 7800
+atari8.nap	199276	3	DA2BDA01	0.7	Atari 800XL
 awe.nap	77040	2	C26E8FD9	0.8	Another World
-c64.nap	107660	3	5A8A3940	1.0	C64
-coco3.nap	131608	3	A35D1832	0.5	CoCo 3
+c64.nap	210312	3	A2256018	1.1	C64
+coco3.nap	234300	3	64DA351B	0.6	CoCo 3
 cpc.nap	110032	3	849B5F41	0.1	Amstrad CPC
 creativision.nap	52396	2	64629348	0.1	CreatiVision
 doom.nap	442212	3	0C152477	0.7	Doom
+fujinet.nap	241688	3	FC892A3A	0.1	FujiNet games
 galaga.nap	177552	3	4EE87DDD	0.8	Galaga
 gauntlet.nap	477220	3	8203578A	0.9	Gauntlet
 gb.nap	80748	2	C3E5BF3B	0.8	Game Boy
 gng.nap	198628	3	CA8D7557	0.3	Ghosts'n Goblins
-intv.nap	69136	2	A89D72E7	1.2	Intellivision
-lynx.nap	181484	3	C8E19C5C	0.3	Atari Lynx
+intv.nap	171300	3	06A039E0	1.3	Intellivision
+lynx.nap	283344	3	265482D1	0.4	Atari Lynx
 mspacman.nap	146068	3	EB0C4193	0.3	Ms. Pac-Man
-nes.nap	98944	2	9530F333	0.8	NES
-pc.nap	177180	2	4520D074	1.6	PC
+nes.nap	204788	2	241D0AD4	0.9	NES
+pc.nap	278672	3	58BDE803	1.7	PC
 pce.nap	73044	3	0F17CB03	0.8	PC Engine
 sci.nap	200440	3	184F166B	0.7	SCI
 snes.nap	126288	3	A5B01663	0.8	SNES
@@ -29,4 +30,4 @@ vectrex.nap	59512	2	4F141D73	0.7	Vectrex
 vic20.nap	116684	3	B47FF640	0.3	VIC-20
 video.nap	86628	3	9F8F27B2	0.7	Video
 web.nap	264416	3	C2E04805	0.7	Web
-zx.nap	96804	3	2C87DAB0	0.1	ZX Spectrum
+zx.nap	199784	3	6D4AB293	0.2	ZX Spectrum

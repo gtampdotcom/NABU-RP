@@ -1604,7 +1604,25 @@ static bool c64Serial(uint16_t at)
         case 0xED09:
         case 0xED0C:
             drvTalk = drvListen = 0;
-            if ((s6A & 31) != 8)
+#ifdef C64_FUJI
+            if (ieWaits())                              // It answers no one until it is done.
+            {
+                s6PC = at;
+                s6Cyc += 40;
+                return true;
+            }
+            ieListen(0);
+            ieTalk(0);
+            if (ieIs(s6A & 31))
+            {
+                if (at == 0xED09)
+                    ieTalk(s6A & 31);
+                else
+                    ieListen(s6A & 31);
+            }
+            else
+#endif
+            if ((s6A & 31) != 8 || c64Kind != C64_D64)
                 s6Ram[0x90] |= 0x80;                    // DEVICE NOT PRESENT
             else if (at == 0xED09)
                 drvTalk = 1;
@@ -1615,6 +1633,9 @@ static bool c64Serial(uint16_t at)
             drvCmdLen  = 0;
             break;
         case 0xEDB9:
+#ifdef C64_FUJI
+            ieSecond(s6A);
+#endif
             drvSec     = s6A;
             drvOpening = (s6A & 0xF0) == 0xF0;
             drvCmdLen  = 0;
@@ -1630,12 +1651,20 @@ static bool c64Serial(uint16_t at)
             drvSec = s6A;
             break;
         case 0xEDDD:
+#ifdef C64_FUJI
+            if (ie.dev != 0)
+                iePut(s6A);
+            else
+#endif
             if (!drvListen)
                 s6Ram[0x90] |= 0x80;
             else if ((drvOpening || (drvSec & 15) == 15) && drvCmdLen < sizeof(drvCmd))
                 drvCmd[drvCmdLen++] = s6A;
             break;
         case 0xEDFE:
+#ifdef C64_FUJI
+            ieEnd();
+#endif
             if (drvListen && drvOpening)
                 drvOpen();
             else if (drvListen && (drvSec & 0xFF) == 0x6F)
@@ -1645,9 +1674,28 @@ static bool c64Serial(uint16_t at)
             drvCmdLen  = 0;
             break;
         case 0xEDEF:
+#ifdef C64_FUJI
+            ieTalk(0);
+#endif
             drvTalk = 0;
             break;
         case 0xEE13:
+#ifdef C64_FUJI
+            if (ie.talker != 0)
+            {
+                int got = ieGet(&v, &eoi);
+                if (got < 0)
+                {
+                    s6PC = at;
+                    s6Cyc += 40;
+                    return true;
+                }
+                s6Ram[0x90] |= got == 0 ? 0x42 : eoi ? 0x40 : 0;
+                s6A = v;
+                S6NZ(v);
+                break;
+            }
+#endif
             if (!drvTalk || !drvRead(drvSec & 15, &v, &eoi))
                 s6Ram[0x90] |= 0x42;                    // Nothing came.
             else if (eoi)
@@ -1712,7 +1760,12 @@ static void c64Traps(void)
         }
     }
     drvReset();
+#ifdef C64_FUJI
+    ieReset();
+    c64Bus = true;
+#else
     c64Bus = c64Kind == C64_D64;
+#endif
     for (unsigned i = 0; i < sizeof(c64BusAt) / sizeof(c64BusAt[0]); i++)
         if (memcmp(&c64Kernal[c64BusAt[i].at - 0xE000], c64BusAt[i].is, 4) != 0)
             c64Bus = false;                             // Not a KERNAL that is known: as it was.

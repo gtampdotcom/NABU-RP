@@ -10,9 +10,9 @@
 #include "bearssl/napp_roots.h"
 #endif
 
-static br_ssl_client_context   tlsC;
-static br_x509_minimal_context tlsX;
-static uint8_t  tlsIo[BR_SSL_BUFSIZE_MONO];
+static br_ssl_client_context   tlsC NN_BIG;
+static br_x509_minimal_context tlsX NN_BIG;
+static uint8_t  tlsIo[BR_SSL_BUFSIZE_MONO] NN_BIG;
 static uint32_t tlsAt, tlsGot, tlsTaken;    // nnBuf's records not yet given to the engine; what the last read gave.
 static uint32_t tlsMs;                      // How long the last handshake took.
 

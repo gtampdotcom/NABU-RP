@@ -3,6 +3,9 @@
 // it is included (napp_tls.inl). NN_ESC: the program's own nnEsc, for one that has the keys in another way.
 // Copyright (c) 2026 NABU persona contributors. GNU General Public License v3.0.
 #pragma GCC diagnostic ignored "-Wunused-function"     // A program takes what it wants of it.
+#ifndef NN_BIG                              // Where the big buffers are: a program with little SRAM left puts them in PSRAM.
+#define NN_BIG
+#endif
 #define NN_CHUNK    8192                    // What ESP_netRecv takes from a socket whatever was asked for: never less.
 
 static bool (*nnCfg)(uint8_t *ip, uint8_t *gw, uint8_t *mask, uint8_t *mac);
@@ -11,7 +14,7 @@ static bool (*nnSend)(uint8_t sock, uint8_t *data, uint32_t len, uint32_t *sent)
 static bool (*nnRecv)(uint8_t sock, uint8_t *buf, uint32_t size, uint32_t *got);
 static bool (*nnSendTo)(uint8_t sock, uint32_t ip, uint16_t port, const uint8_t *data, uint32_t len, uint32_t *sent);
 static bool (*nnRecvFrom)(uint8_t sock, uint8_t *buf, uint32_t size, uint32_t *ip, uint16_t *port, uint32_t *got);
-static uint8_t  nnBuf[NN_CHUNK] __attribute__((aligned(4)));
+static uint8_t  nnBuf[NN_CHUNK] NN_BIG __attribute__((aligned(4)));
 static uint32_t nnIp, nnMask, nnRouter;
 
 // Addresses are in network order: the first byte is the lowest.

@@ -38,6 +38,10 @@
 // The machine
 // ---------------------------------------------------------------------------
 static const uint8_t *asRdP[16];                        // By 4K, less its address.
+#ifdef AS_FUJI
+static const uint8_t *asFile;                           // A cartridge with banks: its 4K pages.
+static uint8_t        asPages;
+#endif
 static uint8_t        asRam[0x1000];
 static const uint8_t *asBios;                           // 8K.
 static uint8_t       *asCart;                           // 8K, FF where there is nothing.
@@ -78,7 +82,40 @@ static inline void asPut(uint16_t a, uint8_t v)
 }
 static uint8_t AS_HOT asAck(void);
 
+#ifdef AS_FUJI
+static uint8_t AS_HOT asHot(uint16_t a)                 // A read of 3D00-3FFF is a FujiNet's register, a value, a byte.
+{
+    static uint8_t reg;                                 // Armed, or 0xFF.
+    uint8_t        v = (uint8_t)a;
+    switch (a >> 8)
+    {
+    case 0x3D:
+        reg = v < 0x80 ? v : 0xFF;
+        if (v >= 0x80 && v < 0xF0 && asPages > 0)       // A bank to 2000.
+            asRdP[2] = asFile + (uint32_t)((v - 0x80) % asPages) * 0x1000 - 0x2000;
+        break;
+    case 0x3E:
+        if (reg != 0xFF)
+            mbReg(reg, v);
+        reg = 0xFF;
+        break;
+    case 0x3F:
+        reg = 0xFF;
+        mbTx(v);
+        break;
+    }
+    return asCart[a - 0x2000];
+}
+static inline uint8_t asGet(uint16_t a)
+{
+    if (__builtin_expect(a >= 0x3D00 && a < 0x4000 && mbOn, 0))
+        return asHot(a);
+    return asRdP[a >> 12][a];
+}
+#define ZGET(a)         asGet((uint16_t)(a))
+#else
 #define ZGET(a)         (asRdP[(uint16_t)(a) >> 12][(uint16_t)(a)])
+#endif
 #define ZPUT(a, v)      asPut(a, v)
 #define ZIN(p)          asIn(p)
 #define ZOUT(p, v)      asOut(p, v)
@@ -579,6 +616,10 @@ static void asPower(void)
     for (int i = 0; i < 4; i++)
         zDel[i] = zNone;
     asMap();
+#ifdef AS_FUJI
+    if (mbOn)
+        mbStart();
+#endif
     z80Reset();
 }
 
@@ -589,6 +630,19 @@ static const char *asOpen(uint8_t *file, uint32_t size, uint32_t room)
     uint32_t       n = size;
     memset(asCart, 0xFF, 0x2000);
     asBasic = false;
+#ifdef AS_FUJI
+    mbOn    = false;
+    asPages = 0;
+    if (size >= 0x2000 && size <= 0x2000 + 110 * 0x1000 && (size & 0xFFF) == 0 && memcmp(file + 0x1CFC, "FUJI", 4) == 0)
+    {
+        memcpy(asCart, file, 0x2000);
+        asFile  = file;
+        asPages = (uint8_t)(size > 0x2000 ? size >> 12 : 0);
+        mbOn    = true;
+        AS_LOG("Astrocade: a FujiNet program, %u bytes", (unsigned)size);
+        return NULL;
+    }
+#endif
     if (size == 0)
         return NULL;
     if (size > 30 && zip32(file) == 0x04034B50)

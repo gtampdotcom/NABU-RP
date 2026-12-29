@@ -3,7 +3,7 @@ type: Consoles
 short: Nintendo Entertainment System cartridges.
 roms: None
 opens: .nes, also zipped
-more: Both joysticks are the controllers. Saves are kept on the SD card.
+more: Both joysticks are the controllers. Saves are kept on the SD card. Online games, by FujiNet's lobby, and programs straight from TNFS servers: Online games in its menu (TV/NABU), with the picoZ80 on your WiFi.
 icon:
 ............
 ............

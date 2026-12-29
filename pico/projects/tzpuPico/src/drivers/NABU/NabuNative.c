@@ -1038,7 +1038,7 @@ bool NabuNative_IsApp(const char *name)
 // Plugins: the .nap files in <menu folder>/plugins/ and what their manifests say they open. Core 0 (the menu's
 // jobs) scans and asks; nothing else touches the table.
 // ---------------------------------------------------------------------------
-#define NAT_PLUGINS     32
+#define NAT_PLUGINS     128                             // About 0.9K of PSRAM each.
 #define NAT_WORDS       128                             // " a b c ": each list, lower case, a space around each word.
 
 typedef struct
@@ -1199,7 +1199,7 @@ void NabuNative_Scan(const char *startDir)
             break;
         start += lines;
     }
-    debugf("NabuNative: %d plugins in %s\r\n", natPl.count, natPl.dir);
+    debugf("NabuNative: %d plugins in %s%s\r\n", natPl.count, natPl.dir, natPl.count >= NAT_PLUGINS ? " (no room for more)" : "");
     const char *name;
     for (int i = 0; (name = NabuNet_Name(i)) != NULL; i++)      // Those fetched from the network adapter.
     {
@@ -1237,6 +1237,15 @@ const char *NabuNative_PluginFor(const char *path)
         }
     }
     return NULL;
+}
+
+bool NabuNative_Named(const char *base)
+{
+    size_t len = strlen(base);
+    for (int i = 0; i < natPl.count; i++)
+        if (natHas(natPl.p[i].names, base, len))
+            return true;
+    return false;
 }
 
 // The plugin that takes what the menu found a file to be (kind=), NULL if none. path: the file (not the

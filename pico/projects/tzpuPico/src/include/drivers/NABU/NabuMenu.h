@@ -62,6 +62,15 @@
                                         // asked for (NabuMenu_Boot), else NMENU_NAP_FILE in the start directory, checked
                                         // as FILE; then GO. With a job running: after it. Failed (no menu.nap, off, or
                                         // the card not ready for 5 s; stream 3: not ready yet, ask again): the menu.
+#define NMENU_CMD_PROG          0x1B    // Stream, with a job running too: how far the reading of a folder is ("" = none is).
+#define NMENU_CMD_STOP          0x1C    // Stop reading the folder: what there is so far is shown.
+#define NMENU_CMD_ITEMS         0x1D    // [arg]: the main menu's line with the cursor, high byte 1: the last choice is known. Stream:
+                                        // the line it is on now, how many there are, that line's kind (NabuMenuFav.inl).
+#define NMENU_CMD_ITEM          0x1E    // Stream: row [arg] of them (menuItemRow).
+#define NMENU_CMD_FAV           0x1F    // Job: the favourite with the cursor: a file as LAST, a folder as ENTER.
+#define NMENU_CMD_STAR          0x20    // Job: entry [arg] of the browser on the main menu.
+#define NMENU_CMD_MMKEY         0x21    // Job: key [arg] on the Settings' Main menu page. Stream: 1 done, 2 to the browser.
+#define NMENU_CMD_MMROW         0x22    // Stream: row [arg] of that page.
 #define NMENU_NAP_FILE          "menu.nap"
 #define NMENU_IO_BACK           0x2D    // W: A5h, a program is done (a screensaver): back to the menu.
 
@@ -71,7 +80,6 @@
 
 #define NMENU_TRAMP             0xF000  // Where the menu issues GO from (nabumenu.asm TRAMP).
 #define NMENU_ROWS              22      // Of entries on the screen (nabumenu.asm ROWS), rows 1-22.
-#define NMENU_MAX_ENTRIES       1240    // As many as fit NABU_MENU_DIR_BANKS.
 #define NMENU_NAME_LEN          104     // Longer names are not listed, nor any whose path is over NMENU_PATH_LEN.
 #define NMENU_PATH_LEN          MAX_IC_FILENAME_LEN
 #define NMENU_DIR_LEN           (NMENU_PATH_LEN - 16)   // Leaves room for "/xxxxxx.nabu" of other segments.
@@ -90,12 +98,6 @@
 enum { NMENU_ENT_FILE = 0, NMENU_ENT_DIR, NMENU_ENT_PARENT, NMENU_ENT_TOOBIG };
 enum { NMENU_BOOT_NONE = 0, NMENU_BOOT_HCCA, NMENU_BOOT_FILE, NMENU_BOOT_FLOPPY, NMENU_BOOT_HARD, NMENU_BOOT_ROMWBW,
        NMENU_BOOT_ROM };                // FLOPPY-ROMWBW: the physical cards. ROM: the motherboard's
-
-typedef struct
-{
-    uint8_t         type;
-    char            name[NMENU_NAME_LEN];
-} t_NabuMenuEntry;
 
 typedef struct
 {
@@ -124,7 +126,13 @@ typedef struct
     char            startDir[NMENU_PATH_LEN];   // No leading or trailing '/', "" = card root.
     char            dir[NMENU_PATH_LEN];
     char            newDir[NMENU_PATH_LEN];
-    t_NabuMenuEntry *entry;                     // PSRAM.
+    uint8_t         *list;                      // PSRAM: the folder as the ESP32 lists it, and at its end, sorted, where
+    uint32_t        *at;                        // each name shown is in it (NabuMenuList.inl).
+    volatile uint32_t listRead;                 // So many files read,
+    volatile bool   listing, stopList;          // while it is read; to stop.
+    bool            listCut;                    // Not all of the folder: stopped, no room or no answer.
+    uint16_t        listLong;                   // So many are not shown, whose names or paths are too long.
+    bool            listKept;                   // The list is that kept on the card.
     uint16_t        count;
     uint16_t        sel, top;                   // The cursor and the first entry on the screen. They
     char            selName[NMENU_NAME_LEN];    // and dir survive a reset. "" = none.

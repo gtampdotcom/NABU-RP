@@ -17,6 +17,7 @@
 //   NAPD_WHY()       optional: why the driver has stopped by itself, or NULL: it is said, then back to the menu.
 //   NAPD_REDRAW(c)   optional: its menu on TV/NABU (napp_help: NAPD_HELP, the controls' lines; NAPD_SET, NAPD_NSET,
 //                    its settings), then this puts its screen back (the VRAM cleared first). Quit there ends it.
+//   NAPD_NET(c)      optional: the network's work, now and then (napp_lobby.inl); true: it has started another program.
 //   NAPD_PAUSE(c, on) optional: before the menu (true) and after it (false), as a video's pause.
 // Copyright (c) 2026 NABU persona contributors. GNU General Public License v3.0.
 
@@ -33,7 +34,16 @@ static int napdSay(const char *line1, const char *line2)
 #include "napp_shot.inl"
 #endif
 
+#ifdef LB_PLATFORM                                      // The entry is in SRAM: what it does need not be.
+static int __attribute__((noinline)) napMain(const t_NappApi *api);
 NAPP_MAIN
+{
+    return napMain(api);
+}
+static int napMain(const t_NappApi *api)
+#else
+NAPP_MAIN
+#endif
 {
     napp_init(api);
     const char *file = napp->size >= offsetof(t_NappApi, file) + sizeof(napp->file) && napp->file != NULL ? napp->file : "";
@@ -88,6 +98,9 @@ NAPP_MAIN
         if (nfwLeaving)
             break;
         napp->idle();
+#ifdef NAPD_NET
+        NAPD_NET(&nfwCpu);
+#endif
 #ifdef NAPD_WHY
         why = NAPD_WHY();
         if (why != NULL)
@@ -102,7 +115,11 @@ NAPP_MAIN
         }
 #endif
 #ifdef NAPD_REDRAW
+#ifdef LB_PLATFORM
+        if (napp_help_asked() || lbExit())
+#else
         if (napp_help_asked())
+#endif
         {
 #ifdef NABU_HOST
             nfwShotWait(NAPD_LINE);
@@ -116,8 +133,13 @@ NAPP_MAIN
 #endif
             if (napp_help(NAPD_TITLE, NAPD_HELP, NAPD_SET, NAPD_NSET) == NAPP_HELP_QUIT)
                 break;
-            nfwClearVram();
-            NAPD_REDRAW(&nfwCpu);
+#ifdef NAPD_NET
+            if (!NAPD_NET(&nfwCpu))
+#endif
+            {
+                nfwClearVram();
+                NAPD_REDRAW(&nfwCpu);
+            }
 #ifdef NAPD_PAUSE
             NAPD_PAUSE(&nfwCpu, false);
 #endif

@@ -101,8 +101,8 @@
 #define O_BL            0x10
 #define O_PF            0x20
 
-enum { CT_2K, CT_4K, CT_F8, CT_F6, CT_F4, CT_EF, CT_F0, CT_FA, CT_E0, CT_FE, CT_E7, CT_3F, CT_3E, CT_UA, CT_0840, CT_CV, CT_DPC, CT_AR };
-static const char *const a26CtName[] = { "2K", "4K", "F8", "F6", "F4", "EF", "F0", "FA", "E0", "FE", "E7", "3F", "3E", "UA", "0840", "CV", "DPC", "AR" };
+enum { CT_2K, CT_4K, CT_F8, CT_F6, CT_F4, CT_EF, CT_F0, CT_FA, CT_E0, CT_FE, CT_E7, CT_3F, CT_3E, CT_UA, CT_0840, CT_CV, CT_DPC, CT_AR, CT_FN };
+static const char *const a26CtName[] = { "2K", "4K", "F8", "F6", "F4", "EF", "F0", "FA", "E0", "FE", "E7", "3F", "3E", "UA", "0840", "CV", "DPC", "AR", "FujiNet" };
 
 static bool      a26On;
 
@@ -146,6 +146,9 @@ static bool      timSeen;                                       // INTIM was rea
 // TIA.
 static uint8_t   tiaPos[5];                                     // P0 P1 M0 M1 BL: the pixel the first copy starts at.
 static int8_t    tiaHm[5];
+static uint8_t   tiaLate[4];                                    // P0 P1 M0 M1: lines till the first copy comes: not in the one
+static bool      hmLate, hmLast, hmNext;                        // HMOVE at the last line's end; one that is the next line's.
+static int16_t   tiaTail[2];                                    //   that it was placed in. A player's copy that was begun then.
 static uint8_t   grp[2][2];                                     // A player's: [0] new, [1] old (vertical delay).
 static bool      enbl[2];
 static uint8_t   nusiz[2], colu[4];                             // colu: P0 P1 PF BK, as a colour's number.
@@ -263,6 +266,24 @@ static void a26Ram(int rpg, int wpg, int n, uint32_t at)       // n pages of RAM
     }
 }
 
+#ifdef A26_FUJI
+#include "a26fuji.inl"
+static int      a26Fn;                                          // fmKind(): 1 all of it is a FujiNet's, 2 the last bank.
+static bool     a26FnOn;                                        // Its pages are there now.
+
+static void A26_HOT a26FnLow(void)                              // 1000-17FF.
+{
+    for (int i = 0; i < 8; i++)
+        rdPg[i] = fm.lowbank != NULL ? fm.lowbank + i * 256 : fmNone;
+}
+
+static void A26_HOT a26FnHigh(void)
+{
+    for (int i = 8; i < 16; i++)
+        rdPg[i] = i == 13 || i == 14 ? fmNone : fm.win + i * 256;       // 1D00-1EFF: written only.
+}
+#endif
+
 static void A26_HOT a26Bank(int b)
 {
     switch (ct)
@@ -291,6 +312,11 @@ static void A26_HOT a26Bank(int b)
         rdPg[0]   = wrPg[0] = cram;
         rdMask[0] = 0x7F;
     }
+#ifdef A26_FUJI
+    a26FnOn = a26Fn == 2 && (uint32_t)(b + 1) * 0x1000 == romSize;
+    if (a26FnOn)
+        a26FnHigh();
+#endif
     if (ct == CT_FA)                                            // 256 bytes: written at 1000, read at 1100.
         a26Ram(1, 0, 1, 0);
 }
@@ -509,6 +535,14 @@ static inline void a26Wr(uint16_t a, uint8_t v)
             a26DpcWr(a, v);
             return;
         }
+#ifdef A26_FUJI
+        if (a26FnOn && a >= 0x1D00 && a < 0x1F00)
+        {
+            if (fmWr(a, v))
+                a26FnLow();
+            return;
+        }
+#endif
         if (a >= hotLo && a <= hotHi)
             a26Hot(a);
         uint8_t *p = wrPg[(a >> 8) & 15];
@@ -647,9 +681,18 @@ static void A26_HOT a26Player(int p, int x0, int x1)
         return;
     int     mode = nusiz[p] & 7, sh = mode == 5 ? 1 : mode == 7 ? 2 : 0;
     uint8_t cm = copyMask[mode], bit = (uint8_t)(O_P0 << p);
+    if (tiaTail[p] > -100)
+    {
+        for (int i = 0; i < (8 << sh); i++)
+        {
+            int b = i >> sh, x = tiaTail[p] + i;
+            if (x >= x0 && x < x1 && (refp[p] ? (g >> b) & 1 : (g >> (7 - b)) & 1))
+                lnObj[x] |= bit;
+        }
+    }
     for (int c = 0; c < 4; c++)
     {
-        if (!(cm & (1 << c)))
+        if (!(cm & (1 << c)) || (c == 0 && tiaLate[p]))
             continue;
         int s = tiaPos[p] + copyOff[c] + (sh ? 1 : 0);          // The wide ones start a pixel later.
         for (int i = 0; i < (8 << sh); i++)
@@ -673,7 +716,7 @@ static void A26_HOT a26Missile(int m, int x0, int x1)
     uint8_t cm = copyMask[mode];
     for (int c = 0; c < 4; c++)
     {
-        if (cm & (1 << c))
+        if ((cm & (1 << c)) && !(c == 0 && tiaLate[2 + m]))
             a26Paint(tiaPos[2 + m] + copyOff[c], w, x0, x1, (uint8_t)(O_M0 << m));
     }
 }
@@ -816,12 +859,22 @@ static uint8_t A26_HOT a26RdLow(uint16_t a)
     }
 }
 
+// An object placed in the blank at a line's start, the next line's too if the CPU is there already.
+static inline bool a26InBlank(void)  { return s6Cyc * 3 < 68 || s6Cyc >= A26_CYC; }
+static int a26Pulses(int i)                                     // What a late HMOVE has yet to move it then: one each 4 clocks.
+{
+    if (!hmLate || hmLast == (s6Cyc >= A26_CYC))                 // Not in the line before.
+        return 0;
+    int n = 8 + tiaHm[i] - ((s6Cyc >= A26_CYC ? s6Cyc - A26_CYC : s6Cyc) * 3 + 3) / 4;
+    return n > 0 ? n : 0;
+}
+
 static void A26_HOT a26Tia(int r, uint8_t v)
 {
     int xw = s6Cyc * 3 - 68;                                    // The pixel of the colour clock that it is written at.
 
     if (r != 0x02 && r != 0x15 && r != 0x16 && r != 0x17 && r != 0x18 && r != 0x19 && r != 0x1A)
-        a26Catch(xw);
+        a26Catch(xw + ((r >= 0x1B && r <= 0x1F) || r == 0x0B || r == 0x0C));    // Pictures change a pixel later.
     switch (r)
     {
         case 0x00:
@@ -849,10 +902,23 @@ static void A26_HOT a26Tia(int r, uint8_t v)
         case 0x0B: case 0x0C: refp[r - 0x0B] = (v & 8) != 0; break;
         case 0x0D: case 0x0E: case 0x0F: pf[r - 0x0D] = v; a26Pf(); break;
         case 0x10: case 0x11:
-            tiaPos[r - 0x10] = (uint8_t)(xw < 0 ? 3 : (xw + 5) % 160);
+        {
+            int p = r - 0x10, mode = nusiz[p] & 7, sh = mode == 5 ? 1 : mode == 7 ? 2 : 0;
+            tiaTail[p] = -100;                                  // A copy that is being drawn is drawn to its end. It is begun
+            for (int c = 0; c < 4 && xw >= 0; c++)              // 5 clocks before; placed in the first 4, it begins again.
+            {
+                int s = (tiaPos[p] + copyOff[c] + (sh ? 1 : 0)) % 160;
+                if ((copyMask[mode] & (1 << c)) && !(c == 0 && tiaLate[p]) && xw >= s - 5 && xw < s + (8 << sh))
+                    tiaTail[p] = (int16_t)(xw < s - 1 ? xw + 5 : s);
+            }
+            tiaLate[p] = xw + 5 >= 160 ? 2 : 1;
+            tiaPos[p]  = (uint8_t)((a26InBlank() ? 163 - a26Pulses(p) : xw + 5) % 160);
             break;
+        }
         case 0x12: case 0x13: case 0x14:
-            tiaPos[r - 0x10] = (uint8_t)(xw < 0 ? 2 : (xw + 4) % 160);
+            if (r != 0x14)                                      // The ball comes at once.
+                tiaLate[r - 0x10] = xw + 4 >= 160 ? 2 : 1;
+            tiaPos[r - 0x10] = (uint8_t)((a26InBlank() ? 162 - a26Pulses(r - 0x10) : xw + 4) % 160);
             break;
         case 0x15: case 0x16: audc[r - 0x15] = v & 15; sndDirty = true; break;
         case 0x17: case 0x18: audf[r - 0x17] = v & 31; sndDirty = true; break;
@@ -874,7 +940,11 @@ static void A26_HOT a26Tia(int r, uint8_t v)
         }
         case 0x2A:                                              // HMOVE: at once. Early in the line, a black bar.
             for (int i = 0; i < 5; i++)
-                tiaPos[i] = (uint8_t)((tiaPos[i] - tiaHm[i] + 160) % 160);
+                tiaPos[i] = (uint8_t)((tiaPos[i] - tiaHm[i] - (s6Cyc >= 73 && s6Cyc < A26_CYC ? 8 : 0) + 160) % 160);     // Late: 8 more.
+            if (s6Cyc >= 73 && s6Cyc < A26_CYC)
+                hmLate = true;
+            else if (s6Cyc >= A26_CYC)
+                hmNext = true;
             if (xw < 0)
                 hmBlank = true;
             break;
@@ -994,13 +1064,41 @@ static void a26TmsColours(void)
 }
 
 // The last whole frame, its 192 lines in the middle of the 240.
+// Line r of the last whole frame. A FujiNet's text of 36 columns has half of each letter in one frame and half in the next:
+// both, where either is not the line's background (what most of it is).
+static const uint8_t *a26FrameRow(int r)
+{
+    const uint8_t *a = a26Frame[frDone][r];
+#ifdef A26_FUJI
+    static uint8_t both[160];
+    if (mbOn && fm.k36 != NULL)
+    {
+        const uint8_t *b = a26Frame[frDone ^ 1][r];
+        uint8_t        most = 0;
+        int            n = 0;
+        if (memcmp(a, b, 160) == 0)
+            return a;
+        for (int x = 0; x < 160; x++)
+        {
+            if (n == 0)
+                most = a[x];
+            n += a[x] == most ? 1 : -1;
+        }
+        for (int x = 0; x < 160; x++)
+            both[x] = a[x] == most ? b[x] : a[x];
+        return both;
+    }
+#endif
+    return a;
+}
+
 static void a26TmsBuild(void)
 {
     int top = winStart + (PIC_LINES - TMS_H) / 2;
     for (int y = 0; y < TMS_H; y++)
     {
         int            r = top + y;
-        const uint8_t *s = r >= 0 && r < frDoneLines && r < A26_FH ? a26Frame[frDone][r] : NULL;
+        const uint8_t *s = r >= 0 && r < frDoneLines && r < A26_FH ? a26FrameRow(r) : NULL;
         for (int cx = 0; cx < 32; cx++)
         {
             uint8_t px[8], n[16] = { 0 }, a = 1, b = 0, pat = 0;
@@ -1165,6 +1263,10 @@ static void A26_HOT a26FrameEnd(void)
 
 static void A26_HOT a26Scanline(void)
 {
+#ifdef A26_FUJI
+    if (mbOn)
+        fmDraw();
+#endif
     s6Run(A26_CYC);
     a26Catch(160);
     if (frLines < A26_FH)
@@ -1182,7 +1284,15 @@ static void A26_HOT a26Scanline(void)
         a26FrameEnd();
     }
     tiaX    = 0;
-    hmBlank = lineLit = false;
+    tiaTail[0] = tiaTail[1] = -100;
+    for (int i = 0; i < 4; i++)
+        if (tiaLate[i] != 0)
+            tiaLate[i]--;
+    hmBlank = hmNext;
+    hmNext  = lineLit = false;
+    if (hmLate && hmLast)
+        hmLate = false;
+    hmLast  = hmLate;
     s6Cyc  -= A26_CYC;
     a26Base += A26_CYC;
 }
@@ -1199,7 +1309,7 @@ static void a26Show(void)
             memset(d, 0, 256);
             continue;
         }
-        const uint8_t *s = a26Frame[frDone][r];
+        const uint8_t *s = a26FrameRow(r);
         for (int x = 0; x < 256; x++)
             d[x] = s[xMap[x]];
     }
@@ -1533,6 +1643,10 @@ static int a26Kind(const uint8_t *r, uint32_t size, bool *withSc)
 const char *NabuA26_Why(const uint8_t *r, uint32_t size)
 {
     bool withSc;
+#ifdef A26_FUJI
+    if (fmKind(r, size) != 0)
+        return NULL;
+#endif
     if (size == 8195)
         return "The WD bank switching is not supported";
     if (size < 0x800 || a26Kind(r, size, &withSc) < 0)
@@ -1562,6 +1676,18 @@ void NabuA26_Start(t_Z80CPU *cpu, const uint8_t *romIn, uint32_t size, uint8_t *
     ct      = a26Kind(rom, size, &sc);
     if (ct < 0)
         ct = CT_4K;
+#ifdef A26_FUJI
+    a26Fn   = fmKind(rom, size);
+    a26FnOn = false;
+    mbOn    = a26Fn != 0;
+    if (mbOn)
+        fmStart(rom, size);
+    if (a26Fn == 1)
+    {
+        ct = CT_FN;
+        sc = false;
+    }
+#endif
     hotLo   = 0xFFFF;
     hotHi   = 0;
     regHi   = 0x1000;
@@ -1623,6 +1749,13 @@ void NabuA26_Start(t_Z80CPU *cpu, const uint8_t *romIn, uint32_t size, uint8_t *
             a26Rom(8, 8, 0);
             a26Ram(0, 4, 4, 0);                                 // 1K: read at 1000, written at 1400.
             break;
+#ifdef A26_FUJI
+        case CT_FN:
+            a26FnOn = true;
+            a26FnLow();
+            a26FnHigh();
+            break;
+#endif
         default:                                                // 2K, 4K, FE, UA, 0840: 4K banks.
             a26Bank(0);
             break;
@@ -1639,6 +1772,9 @@ void NabuA26_Start(t_Z80CPU *cpu, const uint8_t *romIn, uint32_t size, uint8_t *
 
     memset(tiaPos, 0, sizeof(tiaPos));
     memset(tiaHm, 0, sizeof(tiaHm));
+    memset(tiaLate, 0, sizeof(tiaLate));
+    tiaTail[0] = tiaTail[1] = -100;
+    hmLate = hmLast = hmNext = false;
     memset(grp, 0, sizeof(grp));
     memset(enbl, 0, sizeof(enbl));
     memset(nusiz, 0, sizeof(nusiz));

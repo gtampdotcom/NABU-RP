@@ -193,6 +193,26 @@ static inline void c3Write(uint16_t a, uint8_t v)
 #define M6809_RD(a)     c3Read(a)
 #define M6809_WR(a, v)  c3Write(a, v)
 #define M6809_HD        c3Hd
+#ifdef C3_FUJI
+// FujiNet's programs reach DriveWire by two addresses in HDB-DOS's ROM, D93F (read) and D941 (write). In Disk BASIC's own
+// there is something else: then they are ours, below.
+static bool fdOn;
+static uint16_t C3_HOT c3Ind(uint16_t at, uint16_t to)
+{
+    if ((at == 0xD93F || at == 0xD941) && fdOn && c3CartRom != NULL && to == (c3CartRom[at & 0x1FFF] << 8 | c3CartRom[(at + 1) & 0x1FFF]))
+        return at == 0xD93F ? 0xFF5A : 0xFF50;
+    return to;
+}
+#define M6809_IND(at, to)   ((at) >= 0xD93F && (at) <= 0xD941 ? c3Ind(at, to) : (to))
+// X the bytes, Y how many. At FF50 they go out; at FF5A they come in, Z set, or not if none comes for most of a second.
+// At FF76 is what RUN does with a disk (c3DiskRom), so that RUNM"NAME" is there as in HDB-DOS: LOADM, then EXEC.
+static const uint8_t dwCode[0x3A] = {
+    0xA6, 0x80, 0xB7, 0xFF, 0x8F, 0x31, 0x3F, 0x26, 0xF7, 0x39,
+    0xCC, 0x00, 0x00, 0x7D, 0xFF, 0x8E, 0x26, 0x08, 0x83, 0x00, 0x01, 0x26, 0xF6, 0x1C, 0xFA, 0x39,
+    0xB6, 0xFF, 0x8F, 0xA7, 0x80, 0x31, 0x3F, 0x26, 0xE7, 0x1C, 0xFE, 0x39,
+    0x81, 0x4D, 0x27, 0x09, 0x81, 0x22, 0x10, 0x26, 0x83, 0x1C, 0x7E, 0xCA, 0x44, 0xBD, 0xCF, 0xC1, 0x6E, 0x9F, 0x00, 0x9D
+};
+#endif
 #include "vectrex/Nabu6809.inl"
 
 static inline int32_t c3Time(void)                      // Now, in the line.
@@ -474,6 +494,12 @@ static uint8_t C3_HOT c3SlowRd(uint16_t a)
         return c3Rom[0x7F00 + a];
     if (a >= 0x20 && a < 0x30)
         return piaRead(1, a & 3);
+#ifdef C3_FUJI
+    if (a >= 0x50 && a < 0x90)
+        return a < 0x50 + sizeof(dwCode) ? dwCode[a - 0x50] : a == 0x8E ? dwHas() : a == 0x8F ? dwGet() : C3_FLOAT;
+    if ((a == 0x41 || a == 0x42) && !fdHd)              // A Becker port: is there a byte, the byte.
+        return a == 0x41 ? (dwHas() ? 2 : 0) : dwGet();
+#endif
     if (a >= 0x40 && a < 0x50 && fdOn)
         return fdRead((uint8_t)a);
     if (a == 0x92 || a == 0x93)
@@ -505,6 +531,10 @@ static void C3_HOT c3SlowWr(uint16_t a, uint8_t v)
         piaWrite(0, a & 3, v);
     else if (a >= 0x20 && a < 0x30)
         piaWrite(1, a & 3, v);
+#ifdef C3_FUJI
+    else if (a == 0x8F || (a == 0x42 && !fdHd))
+        dwPut(v);
+#endif
     else if (a >= 0x40 && a < 0x50 && fdOn)
         fdWrite((uint8_t)a, v);
     else if (a == 0x40)
@@ -1210,6 +1240,9 @@ static void c3Power(void)
     c3CartBank = 0;
     fdPower();
     fdType();
+#ifdef C3_FUJI
+    dwReset();
+#endif
     c3Mul  = c3MulNext = 4;
     c3T    = 0;
     c3TimEach = 0;
@@ -1473,6 +1506,11 @@ static const char *NabuC3_DiskRom(uint8_t *rom, uint8_t *scratch, const char *st
 {
     if (!c3RomFile(rom, scratch, startDir, "disk11.rom", "coco_fdc_v11.zip", 0x0B9C5415u, 0x2000))
         return "Disks need Disk BASIC's ROM, disk11.rom";
+#ifdef C3_FUJI
+    static const uint8_t was[4] = { 0x81, 0x22, 0x10, 0x26 };
+    if (memcmp(rom + 0xA3E, was, 4) == 0)
+        rom[0xA3E] = 0x7E, rom[0xA3F] = 0xFF, rom[0xA40] = 0x76;
+#endif
     c3DiskRom(rom);
     return NULL;
 }
@@ -1496,7 +1534,7 @@ static bool hdIo(bool write, uint32_t at, uint8_t *p, uint32_t len)
 
 static void fdSave(bool all)
 {
-    if (!fdUnsaved)
+    if (!fdUnsaved || fdPath[0] == 0)
         return;
     if (fdHd)
     {
@@ -1555,6 +1593,13 @@ static void NabuC3_DiskFile(const char *file, uint32_t size)
     }
     else
         fdWhole = size != len;
+}
+
+static void NabuC3_NoFile(void)                         // It came from the network: what it writes is kept in memory only.
+{
+    fdPath[0] = 0;
+    fdUnsaved = fdWhole = false;
+    memset(fdDirty, 0, sizeof(fdDirty));
 }
 
 // A hard disk's image: too big to be read whole. NULL, or why not. *hard false: it is no such file.

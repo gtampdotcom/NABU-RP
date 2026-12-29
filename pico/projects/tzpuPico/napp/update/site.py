@@ -124,7 +124,7 @@ if os.path.exists(hero):
 MENUSHOTS = [
     ('files', 'The SD card', 'A folder for each machine\'s games. Choose a file and its plugin opens it.'),
     ('plugins', 'Plugins', 'The emulators and tools in nabu/plugins.'),
-    ('settings', 'Settings', '40 or 80 columns, autoboot, the screensaver.'),
+    ('settings', 'Settings', '40 or 80 columns, autoboot, the screensaver, and what is on the main menu.'),
     ('update', 'update.nap', 'Gets the plugins and screensavers over WiFi.'),
 ]
 mcards = ''
@@ -220,7 +220,7 @@ ROMS = [
     ('CoCo 3', 'coco3', 'MAME\'s <code>coco3.zip</code> and <code>coco_fdc_v11.zip</code> in the same folder work in place of the two files.', [
         ('coco3.rom', 32768, 'e0d82953fb6fd03768604933df1ce8bc51fc427d', 'The Color Computer 3\'s BASIC (NTSC)'),
         ('disk11.rom', 8192, '10bdc5aa2d7d7f205f67b47b19003a4bd89defd1', 'For disks and hard disks: Disk BASIC 1.1')]),
-    ('ColecoVision', 'coleco', 'The ColecoVision is part of the firmware, so there is no plugin for it.', [
+    ('ColecoVision', 'coleco', 'The ColecoVision is part of the firmware, so there is no plugin for it. FujiNet games needs this file too, for the ColecoVision\'s games.', [
         ('coleco.rom', 8192, '45bedc4cbdeac66c7df59e9e599195c778d86a92', 'The console\'s BIOS')]),
     ('Commodore 64', 'c64', 'MAME\'s <code>c64.zip</code> in the same folder works in place of the three files.', [
         ('basic.901226-01.bin', 8192, '79015323128650c742a3694c9429aa91f355905e', 'BASIC'),
@@ -414,7 +414,7 @@ for a in all_:
 </section>
 <dl class="facts">%s</dl>%s
 </main>''' % (icon(a), E(a['name']), E(a['short']), E(a.get('more', '')), a['file'], a['file'], SRC, a['id'], E(a['ver']), a['size'], pic, facts,
-               ('<p><a href="../../roms.html#%s">Its ROMs: names, hashes and where they go</a></p>' % a['id'] if a['id'] in ('apple2e', 'astrocade', 'atari8', 'c64', 'coco3', 'cpc', 'creativision', 'intv', 'lynx', 'ti99', 'vectrex', 'vic20', 'zx') else '') + ('<p><a href="../../games.html#%s">Where its games go</a></p>' % a['gamedir'] if a.get('gamedir') else '')), '../../', 'Plugins'))
+               ('<p><a href="../../roms.html#%s">Its ROMs: names, hashes and where they go</a></p>' % a['id'] if a['id'] in ('apple2e', 'astrocade', 'atari8', 'c64', 'coco3', 'cpc', 'creativision', 'intv', 'lynx', 'ti99', 'vectrex', 'vic20', 'zx') else '<p><a href="../../roms.html#coleco">The ColecoVision\'s ROM: name, hash and where it goes</a></p>' if a['id'] == 'fujinet' else '') + ('<p><a href="../../games.html#%s">Where its games go</a></p>' % a['gamedir'] if a.get('gamedir') else '')), '../../', 'Plugins'))
 
 FW = 'NabuZ80_0x10020000.bin'
 top = os.path.normpath(os.path.join(NAPP, '..', '..', '..', '..'))
@@ -621,6 +621,7 @@ write(os.path.join(out, 'index.html'), page('NABU-RP: plugins for the NABU PC', 
 </div></section>
 <section class="wrap" id="plugins">
 <h2>Plugins</h2>
+<p><b>Online games:</b> with the picoZ80 on your WiFi, FujiNet's games can be played in the <a href="plugins/fujinet/index.html">MSX, ColecoVision and Master System</a>, and from the menu (TV/NABU) of the Apple IIe, Atari 2600, 7800, 800XL and Lynx, Astrocade, Commodore 64, CoCo 3, Intellivision, NES, PC and ZX Spectrum. A FujiNet is not needed.</p>
 <div class="find" hidden><div class="chips" role="group" aria-label="Type">%s</div>
 <label>Search <input type="search" id="q" autocomplete="off"></label></div>
 <p class="small" id="none" role="status"></p>
@@ -637,6 +638,7 @@ write(os.path.join(out, 'index.html'), page('NABU-RP: plugins for the NABU PC', 
 <p>No WiFi, or rather do it by hand? Upload one file with the board's File Manager, over USB: <a href="sdcard.html">how to do it, with pictures</a>. Or, with a card reader, <a href="NABU-RP-sdcard.zip" download>download the zip</a> (%.1f MB) and extract it onto the SD card. Both have %s, in their folders, a folder for each machine's games and one for its system ROMs. Or take one plugin from its page and put it in <code>nabu/plugins</code>. The boot menu then opens that plugin's files by itself.</p>
 <p>Your games go in the <code>nabu</code> folder: <a href="games.html">which folder names to use</a>. Some machines need their own ROMs, which are not included: <a href="roms.html">which ones, and where they go</a>.</p>
 <p>The plugins need the NABU-RP firmware: %s</p>
+<p>There are now more than 32 plugins, and firmware older than 0.332 uses only 32 of them. Update the firmware first, or leave out the ones you do not want.</p>
 </div></section>
 <section class="wrap" id="make">
 <h2>Make your own</h2>
@@ -669,7 +671,7 @@ keyboard and joysticks. It also has one of the RP2350B's two cores to itself, an
   q.oninput = show;
 })();
 </script>''' % ('''<figure class="crt"><img src="img/menu-main.png" width="480" height="400" alt="The NABU-RP boot menu on the NABU">
-<figcaption>The boot menu: the SD card, the network, the motherboard's ROM and the settings</figcaption></figure>''' if os.path.exists(main) else '', chips, cards, menusec, saversec, zsize, ztip, fwtext,
+<figcaption>The boot menu: your favourites, the SD card, the network, the motherboard\'s ROM and the settings</figcaption></figure>''' if os.path.exists(main) else '', chips, cards, menusec, saversec, zsize, ztip, fwtext,
                SRC.replace('/tree/', '/blob/'), SRC.replace('/tree/', '/blob/')), ''))
 print('%d plugins in %s' % (len(lines), plug))
 print('%d screensavers in %s' % (nsav, sav))

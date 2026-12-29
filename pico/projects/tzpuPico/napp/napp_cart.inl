@@ -19,6 +19,7 @@
 //   NAPC_REDRAW(c)   optional: its menu on TV/NABU (napp_help: NAPC_HELP, the controls' lines; NAPC_SET, NAPC_NSET,
 //                    its settings), then this puts its screen back (the VRAM cleared first, any VDP). Quit there
 //                    ends it.
+//   LB_PLATFORM      optional: napp_lobby.inl is in it (and napp_fujimb.inl, if MB_SLICE): what it gives is started.
 //   NAPC_WHY and NAPC_START may use work (NAPC_WORK bytes).
 // The cartridge gets what it needs, not NAPC_ROM_MAX: the PSRAM a program has is about 5.5M (a 4M SNES game and
 // the plugin's 290K fit, the program itself in SRAM).
@@ -49,7 +50,32 @@ static int napcSay(const char *line1, const char *line2)
 #include "napp_shot.inl"
 #endif
 
+#ifdef LB_PLATFORM
+static void napcNet(uint8_t *work)                      // The network's: a command's next step, a cartridge to start.
+{
+#ifdef MB_SLICE
+    mbPoll();
+#endif
+    if (!lbGo)
+        return;
+    lbTake(false);
+    if (NAPC_WHY(lbData, lbSize) != NULL)
+        return;
+    nfwClearVram();
+    NAPC_START(&nfwCpu, lbData, lbSize, work);
+}
+#endif
+
+#ifdef LB_PLATFORM                                      // The entry is in SRAM: what it does need not be.
+static int __attribute__((noinline)) napMain(const t_NappApi *api);
 NAPP_MAIN
+{
+    return napMain(api);
+}
+static int napMain(const t_NappApi *api)
+#else
+NAPP_MAIN
+#endif
 {
     napp_init(api);
     const char *file = napp->size >= offsetof(t_NappApi, file) + sizeof(napp->file) && napp->file != NULL ? napp->file : "";
@@ -133,8 +159,15 @@ NAPP_MAIN
         if (nfwLeaving)
             break;
         napp->idle();
+#ifdef LB_PLATFORM
+        napcNet(work);
+#endif
 #ifdef NAPC_REDRAW
+#ifdef LB_PLATFORM
+        if (napp_help_asked() || lbExit())
+#else
         if (napp_help_asked())
+#endif
         {
 #ifdef NABU_HOST
             nfwShotWait(NAPC_LINE);
@@ -145,6 +178,13 @@ NAPP_MAIN
                 break;
             if (napp_help(NAPC_TITLE, NAPC_HELP, NAPC_SET, NAPC_NSET) == NAPP_HELP_QUIT)
                 break;
+#ifdef LB_PLATFORM
+            if (lbGo)
+            {
+                napcNet(work);
+                continue;
+            }
+#endif
             nfwClearVram();
             NAPC_REDRAW(&nfwCpu);
         }

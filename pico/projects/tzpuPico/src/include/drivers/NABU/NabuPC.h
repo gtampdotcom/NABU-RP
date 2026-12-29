@@ -76,10 +76,10 @@
 #define NABU_RAM_BANK           0       // PSRAM bank for the 64KB Z80 RAM.
 #define NABU_ROM_BANK           1       // PSRAM bank for the IPL ROM image.
 #define NABU_HCCA_BANK          2       // PSRAM banks 2-3: virtual network adapter segment buffer.
-#define NABU_MENU_BANK          4       // Boot menu ROM, and NabuDisk's state that stays over a reset (banks 5-20:
-                                        // free but for programs, NabuNative.h; the virtual RomWBW card's once).
-#define NABU_MENU_DIR_BANK      21      // Banks 21-22: boot menu directory listing.
-#define NABU_MENU_DIR_BANKS     2
+#define NABU_MENU_BANK          4       // Boot menu ROM, and NabuDisk's state that stays over a reset (banks 5-9:
+                                        // free but for programs, NabuNative.h, and a screenshot).
+#define NABU_MENU_DIR_BANK      10      // Banks 10-22: the boot menu's folder, read again after a program, whose they are.
+#define NABU_MENU_DIR_BANKS     13
 #define NABU_MENU_IPL_BANK      23      // IPL ROM booted from the menu.
 #define NABU_MSX_BIOS_BANK      24      // MSX: BIOS.
 #define NABU_MSX_CART_BANK      25      // Banks 25-32: MSX cartridge, any ROM read from the SD card.

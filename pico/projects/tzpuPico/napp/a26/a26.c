@@ -14,6 +14,26 @@ static uint8_t *a26pCart;
 #undef  NMSX_CART                               // napp_fw.h's default.
 #define NMSX_CART(cpu)      a26pCart
 
+
+// FujiNet: its cartridge's mailbox, the online games' list, TNFS servers' files.
+static const char *appCheck(const uint8_t *d, uint32_t n);
+static bool appWant(const char *name)
+{
+    const char *dot = strrchr(name, '.');
+    return dot != NULL && (strcasecmp(dot, ".a26") == 0 || strcasecmp(dot, ".bin") == 0 || strcasecmp(dot, ".rom") == 0);
+}
+#define NN_BIG              __attribute__((section(".psram.net")))
+#define TN_TITLE            "Atari 2600: network"
+#define TN_SERVERS          "fujinet.online", "apps.irata.online", NULL
+#define TN_WANT(n)          appWant(n)
+#define LB_PLATFORM         "atari2600"
+#define LB_MAX              0x80000
+#define LB_CHECK(name, d, n) appCheck(d, n)
+#define FN_EOL              0x0A
+#define FN_JCRLF
+#include "../napp_lobby.inl"
+#define A26_FUJI                                        // a26fuji.inl, in the driver.
+
 // Names of its own: the PC build has the firmware's too.
 #define NabuA26_Why         a26pWhy
 #define NabuA26_Supported   a26pSupported
@@ -26,6 +46,7 @@ static uint8_t *a26pCart;
 static void a26pHostFrame(void);                        // mame/picoz80nap_a26.c, after this.
 #endif
 #include "NabuA26.c"
+static const char *appCheck(const uint8_t *d, uint32_t n)   { return a26pWhy(d, n); }
 
 // TV/NABU: the console's switches, the joysticks, and the controls; Quit there ends it.
 static const char *a26pLeft(void)   { return (swchb & 0x40) ? "A (hard)" : "B (easy)"; }
@@ -44,6 +65,7 @@ static const t_NappSetting a26pSet[] = {
     { "TV type", a26pTv, a26pTvDo },
     { "Joysticks", a26pSwap, a26pSwapDo },
     { "Monitor (saved)", a26pMon, a26pMonDo },
+    LB_SETTING,
 };
 static const char *const a26pHelp[] = {
     " Joystick 1: the left player, or the",
@@ -59,6 +81,20 @@ static const char *const a26pHelp[] = {
     " TV/NABU: this menu (Quit: the NABU's)",
     NULL
 };
+
+static uint8_t *a26pWork;
+static void a26pNet(void)                               // The network's: a command's next step, a cartridge to start.
+{
+    mbPoll();
+    if (!lbGo)
+        return;
+    memcpy(a26pCart, lbData, lbSize);
+    uint32_t n = lbSize;
+    lbTake(true);
+    if (!tms)
+        nfwClearVram();
+    a26pStart(&nfwCpu, a26pCart, n, a26pWork);
+}
 
 static bool nfwPicShot(t_NappShot *s);
 static bool nfwG2Shot(t_NappShot *s, const uint8_t *pat, const uint8_t *col);
@@ -103,6 +139,7 @@ NAPP_MAIN
 
     if (napp->vdp != NAPP_VDP_TMS)                      // NabuPic.inl takes the VRAM to be clear (NabuA26.c's TMS9918A
         nfwClearVram();                                 // start clears it itself).
+    a26pWork = work;
     a26Green = napp_cfg_get("green", 0) != 0;           // plugins/a26.cfg
     a26pStart(&nfwCpu, a26pCart, size, work);
     napp_shot(nfwShot);
@@ -115,15 +152,17 @@ NAPP_MAIN
             a26pRun(&nfwCpu);
 #endif
         napp->idle();
-        if (napp_help_asked())
+        a26pNet();
+        if (napp_help_asked() || lbExit())
         {
 #ifdef NABU_HOST
             nfwShotWait(a26pLine);
 #else
             nfwShotWait(a26pRun);
 #endif
-            if (napp_help("Atari 2600", a26pHelp, a26pSet, 5) == NAPP_HELP_QUIT)
+            if (napp_help("Atari 2600", a26pHelp, a26pSet, 6) == NAPP_HELP_QUIT)
                 return 0;
+            a26pNet();
             a26Redraw(&nfwCpu);
         }
     }

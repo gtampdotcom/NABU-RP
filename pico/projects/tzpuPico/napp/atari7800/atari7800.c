@@ -8,6 +8,32 @@
 #ifndef A78_LOG
 #define A78_LOG(...)    debugf(__VA_ARGS__)
 #endif
+
+// FujiNet: its cartridge's mailbox at 0800h, the online games' list, TNFS servers' files.
+static const char *appCheck(uint32_t n)     { return n < 0x1000 ? "Not an Atari 7800 cartridge" : NULL; }
+static bool appWant(const char *name)
+{
+    const char *dot = strrchr(name, '.');
+    return dot != NULL && (strcasecmp(dot, ".a78") == 0 || strcasecmp(dot, ".bin") == 0);
+}
+#define NN_BIG              __attribute__((section(".psram.net")))
+#define TN_TITLE            "Atari 7800: network"
+#define TN_SERVERS          "fujinet.online", "apps.irata.online", NULL
+#define TN_WANT(n)          appWant(n)
+#define LB_PLATFORM         "atari7800"
+#define LB_MAX              0x80080
+#define LB_CHECK(name, d, n) appCheck(n)
+#define FN_EOL              0x0A
+#include "../napp_lobby.inl"
+#define MB_SIZE             0x800
+#define MB_DATA             0
+#define MB_SLICE            1024
+#define MB_SLICES           1
+#define MB_STATUS           0x400
+#define MB_STATUS_END       0x428
+#define MB_PROTO            1
+#include "../napp_fujimb.inl"
+#define A78_FUJI
 #include "NabuA78.c"
 
 #define APP_ROOM(cpu)   ((MEMORY_PAGE_BANKS - NABU_MSX_CART_BANK) * (uint32_t)MEMORY_PAGE_SIZE)
@@ -37,6 +63,22 @@ static const char *appPlug(t_Z80CPU *cpu, const char *file)
     appTvOf = aPal;
     NabuA78_Start(cpu);
     return NULL;
+}
+
+static bool appNet(t_Z80CPU *cpu)                       // The network's: a command's next step, a cartridge to start.
+{
+    mbPoll();
+    if (!lbGo)
+        return false;
+    memcpy(NMSX_CART(cpu), lbData, lbSize);
+    lbTake(true);
+    if (aOpen(NMSX_CART(cpu), lbSize, APP_ROOM(cpu)) != NULL)
+        return false;
+    appTv   = 0;
+    appTvOf = aPal;
+    nfwClearVram();
+    NabuA78_Start(cpu);
+    return true;
 }
 
 static int appStep(int at, int by, int to)              // 0 to to, round.
@@ -79,15 +121,17 @@ static const t_NappSetting appSet[] = {
     { "Picture", appWide, appWideDo },
     { "TV (restarts)", appTvIs, appTvDo },
     { "Start it again", NULL, appAgainDo },
+    LB_SETTING,
 };
 #define NAPD_HELP           appHelp
 #define NAPD_SET            appSet
-#define NAPD_NSET           10
+#define NAPD_NSET           11
 #define NAPD_REDRAW         aRedraw
 #define NAPD_PAUSE(c, on)   aQuiet(on)
 #define NAPD_TITLE          "Atari 7800"
 #define NAPD_HINT           "a cartridge, .a78"
-#define NAPD_KEEP           0x40000
+#define NAPD_NET(c)         appNet(c)
+#define NAPD_KEEP           (0x40000 + LB_WORK + FN_WORK + LB_MAX)
 #define NAPD_BEFORE         (nfwKeyMode = NFW_KEYS_NOJOY)
 #define NAPD_START(c, f)    appPlug(c, f)
 #define NAPD_LINE           NabuA78_Line

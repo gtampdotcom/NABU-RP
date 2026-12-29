@@ -1,10 +1,11 @@
-// napp_tnfs.inl - files from TNFS servers (FujiNet's: UDP, port 16384) for an emulator's plugin: a screen to choose a
+// napp_tnfs.inl - files from TNFS servers (FujiNet's: UDP, or TCP if that is not answered, port 16384) for an emulator's plugin: a screen to choose a
 // server, a folder and a file, and the file had whole. The protocol lets a connection ask for only one block of 512
 // bytes at a time, and a server far away takes a quarter of a second for each: so a file comes over eight connections at
 // once, a piece each. Before including it: napp_net.inl, and
 //   TN_TITLE         the screens' title.
 //   TN_SERVERS       the servers offered at first: "name[:port][/folder]", ... , NULL.
 //   TN_WANT(name)    whether it is a file to show.
+//   TN_LOBBY_DO(to, max, size, name, len, said)          optional, with TN_LOBBY: the lobby is a list of ours (napp_lobby.inl).
 //   TN_LOBBY_HOST, TN_LOBBY_PATH, TN_LOBBY (a name)     optional: a file offered before the servers (FujiNet's lobby).
 // tnBrowse() is the whole of it; tnHave() a file without the screens.
 // Copyright (c) 2026 NABU persona contributors. GNU General Public License v3.0.
@@ -48,8 +49,9 @@ static t_TnLink  tnLink[TN_LINKS];
 static uint32_t  tnIp;
 static uint16_t  tnPort;
 static bool      tnUp;                      // tnLink[0] is connected.
-static char      tnHost[TN_SRVLEN], tnPath[TN_PATH];
-static char      tnServers[TN_SRV][TN_SRVLEN];
+static char      tnHost[TN_SRVLEN];
+static char      tnPath[TN_PATH] NN_BIG;             // In PSRAM: not 0 at first (tnConnect() sets it).
+static char      tnServers[TN_SRV][TN_SRVLEN] NN_BIG;
 static int       tnCount, tnKey;            // tnKey: pressed while an answer was waited for.
 static char     *tnNames;
 static uint32_t  tnNamesLen;
@@ -58,6 +60,9 @@ static int       tnEnts;
 static bool      tnDirOpen, tnOld, tnFull;  // tnOld: a server without the longer folder calls.
 static uint8_t   tnDirH;
 static char      tnWhy[64];
+static bool      tnTcp;                     // By TCP: a socket is one connection of the server's, so there are two.
+static uint8_t   tnIn[2][1100];             // What came by them, tnInN bytes.
+static uint32_t  tnInN[2];
 static uint32_t  tnSlow;                    // The longest an answer took here, ms (the first time it was asked for).
 
 static uint32_t tnLe(const uint8_t *p, int n)
@@ -77,7 +82,7 @@ static int tnPut(uint8_t *p, uint32_t v, int n)
 
 static uint8_t tnSockOf(int i)
 {
-    return (uint8_t)(TN_SOCK + (i >= TN_LINKS / 2));
+    return (uint8_t)(TN_SOCK + (tnTcp ? i : i >= TN_LINKS / 2));
 }
 
 static void tnSend(int i, uint8_t cmd, const void *d, uint32_t n)
@@ -89,7 +94,10 @@ static void tnSend(int i, uint8_t cmd, const void *d, uint32_t n)
     out[2] = tnLink[i].seq;
     out[3] = cmd;
     memcpy(out + 4, d, n);
-    nnSendTo(tnSockOf(i), tnIp, tnPort, out, n + 4, NULL);
+    if (tnTcp)
+        nnSend(tnSockOf(i), out, n + 4, NULL);
+    else
+        nnSendTo(tnSockOf(i), tnIp, tnPort, out, n + 4, NULL);
     tnLink[i].sent = napp->millis();
 }
 
@@ -98,6 +106,27 @@ static int tnRecv(uint8_t s)
 {
     uint32_t from = 0, got = 0;
     uint16_t port = 0;
+    if (tnTcp)                                          // Its answers have no length: a piece of a file's is known, others come whole.
+    {
+        uint8_t  *in = tnIn[s - TN_SOCK];
+        uint32_t *have = &tnInN[s - TN_SOCK];
+        if (*have < sizeof(tnIn[0]) && nnRecv(s, in + *have, sizeof(tnIn[0]) - *have, &got))
+            *have += got;
+        uint32_t n = *have;
+        if (n >= 5 && in[3] == TN_READ && in[4] == 0)
+        {
+            n = n >= 7 ? 7 + tnLe(in + 5, 2) : 7;
+            if (n > sizeof(tnIn[0]))
+                n = *have = 0;
+        }
+        if (n < 5 || *have < n)
+            return 0;
+        uint32_t len = n < 1000 ? n : 1000;
+        memcpy(nnBuf, in, len);
+        *have -= n;
+        memmove(in, in + n, *have);
+        return (int)len;
+    }
     if (!nnRecvFrom(s, nnBuf, 1000, &from, &port, &got) || got < 5 || from != tnIp || port != tnPort)
         return 0;
     return (int)got;
@@ -110,7 +139,7 @@ static int tnCall(uint8_t cmd, const void *d, uint32_t n)
 {
     t_TnLink *l = &tnLink[0];
     l->seq++;
-    for (int t = 0; t < 5; t++)
+    for (int t = 0; t < (cmd == TN_MOUNT && !tnTcp ? 3 : 5); t++)
     {
         uint32_t wait = 1200;
         tnSend(0, cmd, d, n);
@@ -166,7 +195,8 @@ static void tnClose(void)
         tnLink[0].seq++;
         tnSend(0, TN_UMOUNT, "", 0);
     }
-    tnUp = tnDirOpen = false;
+    tnUp = tnDirOpen = tnTcp = false;
+    tnInN[0] = tnInN[1] = 0;
     if (nnSocket == NULL)                               // Nothing was connected yet.
         return;
     nnClose(TN_SOCK);
@@ -218,7 +248,15 @@ static const char *tnConnect(const char *server)
     memset(tnLink, 0, sizeof(tnLink));
     tnSlow = 0;
     tnLink[0].seq = (uint8_t)napp->micros();
+    tnKey = 0;
     int e = tnCall(TN_MOUNT, tnHello, sizeof(tnHello));
+    if (e == -1 && tnKey != K_ESC && tnKey != K_NO)     // Not by UDP: a server behind something that passes TCP only.
+    {
+        nnClose(TN_SOCK);
+        tnTcp = nnOpen(TN_SOCK, tnIp, tnPort);
+        if (tnTcp)
+            e = tnCall(TN_MOUNT, tnHello, sizeof(tnHello));
+    }
     if (e != 0)
         return tnErr(e);
     tnLink[0].id = (uint16_t)tnLe(nnBuf, 2);
@@ -308,7 +346,7 @@ static const char *tnMore(void)
 enum { TS_MOUNT, TS_OPEN, TS_SEEK, TS_READ, TS_IDLE, TS_DEAD };
 
 static const char *tnFile;                              // Its path.
-static uint32_t    tnPieces[(4096 + 31) / 32];          // The pieces that are had or being had.
+static uint32_t    tnPieces[(4096 + 31) / 32] NN_BIG;          // The pieces that are had or being had.
 static int         tnPieceN;
 static uint32_t    tnPieceLen, tnSize, tnHad;
 
@@ -398,6 +436,13 @@ static const char *tnFetch(const char *path, uint32_t size, uint8_t *to, void (*
     if (tnPieceLen < 8 * TN_BLOCK)
         tnPieceLen = 8 * TN_BLOCK;
     tnPieceN = (int)((size + tnPieceLen - 1) / tnPieceLen);
+    int links = TN_LINKS;
+    if (tnTcp)
+    {
+        nnClose(TN_SOCK + 1);
+        tnInN[1] = 0;
+        links = tnPieceN > 1 && nnOpen(TN_SOCK + 1, tnIp, tnPort) ? 2 : 1;
+    }
     for (int i = 0; i < TN_LINKS; i++)
     {
         t_TnLink *l = &tnLink[i];
@@ -405,7 +450,9 @@ static const char *tnFetch(const char *path, uint32_t size, uint8_t *to, void (*
         l->at    = 0;
         if (i > 0)
             l->seq = (uint8_t)(tnLink[0].seq + i * 29);     // A mount's answer is known by it.
-        tnStep(i, i >= tnPieceN ? TS_IDLE : i == 0 ? TS_OPEN : TS_MOUNT);
+        tnStep(i, i >= links ? TS_DEAD : i >= tnPieceN ? TS_IDLE : i == 0 ? TS_OPEN : TS_MOUNT);
+        if (i > 0)
+            l->id = 0;
         tnAsk(i);
     }
     while (tnHad < size)
@@ -418,7 +465,7 @@ static const char *tnFetch(const char *path, uint32_t size, uint8_t *to, void (*
         }
         for (uint8_t s = TN_SOCK; s < TN_SOCK + 2; s++)
         {
-            int got = tnRecv(s), i = (s - TN_SOCK) * (TN_LINKS / 2), to_i = i + TN_LINKS / 2;
+            int got = tnRecv(s), n = tnTcp ? 1 : TN_LINKS / 2, i = (s - TN_SOCK) * n, to_i = i + n;
             if (got == 0)
                 continue;
             for (; i < to_i; i++)
@@ -578,7 +625,7 @@ static void tnListPath(char *out, size_t size)
 static void tnLoadServers(void)
 {
     static const char *const first[] = { TN_SERVERS };
-    static char text[2048];
+    static char text[2048] NN_BIG;
     char path[200];
     tnListPath(path, sizeof(path));
     int n = napp->sdRead(path, 0, text, sizeof(text) - 1);
@@ -616,7 +663,7 @@ static bool tnSaveServers(void)
 }
 
 // A name typed, or put together with the joystick: up and down change the last character, right goes on, left takes it back.
-static bool tnType(char *out, int max)
+static bool tnType(char *out, int max, const char *what, const char *as, const char *or)
 {
     static const char set[] = "abcdefghijklmnopqrstuvwxyz0123456789.-/:_";
     int n = 0;
@@ -625,11 +672,11 @@ static bool tnType(char *out, int max)
     for (;;)
     {
         char line[TN_SRVLEN + 4];
-        tnHead("Another server's name or address");
+        tnHead(what);
         snprintf(line, sizeof(line), "%s_", out);
         con_text(1, 4, con_cols() - 1, line);
-        con_text(1, 7, con_cols() - 1, "As: fujinet.online/ATARI");
-        con_text(1, 8, con_cols() - 1, "or: 192.168.1.20");
+        con_text(1, 7, con_cols() - 1, as);
+        con_text(1, 8, con_cols() - 1, or);
         con_text(1, 10, con_cols() - 1, "Joystick: up, down: the letter");
         con_text(1, 11, con_cols() - 1, "right: the next, left: take it back");
         tnFoot("", " Enter or button: go   Esc: back");
@@ -852,6 +899,9 @@ static bool tnFolders(uint8_t *to, uint32_t max, uint32_t *size, char *name, siz
 
 // Servers, folders and files on the screen (con_*: in napp_help()'s menu), until one is had or left. work: TN_WORK bytes.
 // True: the file, at most max bytes, is at to; its name.
+#ifdef TN_LOBBY_DO
+static bool TN_LOBBY_DO(uint8_t *to, uint32_t max, uint32_t *size, char *name, size_t nameLen, const char **said);
+#endif
 static bool tnBrowse(uint8_t *work, uint8_t *to, uint32_t max, uint32_t *size, char *name, size_t nameLen)
 {
     static int  sel;
@@ -893,6 +943,10 @@ static bool tnBrowse(uint8_t *work, uint8_t *to, uint32_t max, uint32_t *size, c
 #ifdef TN_LOBBY
             if (sel == 0)
             {
+#ifdef TN_LOBBY_DO
+                got = TN_LOBBY_DO(to, max, size, name, nameLen, &said);
+                con_clear();
+#else
                 con_clear();
                 tnHead(TN_LOBBY);
                 tnFoot("Connecting ...", " Left, Esc: stop");
@@ -909,10 +963,11 @@ static bool tnBrowse(uint8_t *work, uint8_t *to, uint32_t max, uint32_t *size, c
                     napp_strlcpy(name, n, nameLen);
                     got = true;
                 }
+#endif
                 continue;
             }
 #endif
-            if (more && !tnType(server, sizeof(server)))
+            if (more && !tnType(server, sizeof(server), "Another server's name or address", "As: fujinet.online/ATARI", "or: 192.168.1.20"))
             {
                 con_clear();
                 continue;

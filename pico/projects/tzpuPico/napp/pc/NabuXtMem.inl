@@ -101,6 +101,9 @@ static void emReset(void)                               // The PC starts: all fr
     emTaken = 0;
     for (int i = 0; i < 4; i++)
         emMap(i, 0xFF);
+#ifdef XT_FUJI
+    vidVector(0xF5, EM_SEG + 0x20, 0x12);
+#endif
     if (emTotal > 0)
         vidVector(0x67, EM_SEG, 0x20);
 }
@@ -124,9 +127,41 @@ static void emStart(uint8_t *mem, uint32_t end)
     memset(emRom, 0xFF, 4096);
     memcpy(emRom, head, sizeof(head));
     memcpy(emRom + 0x20, code, sizeof(code));
+#ifdef XT_FUJI                                          // Programs look for FUJINET.SYS: a drive's driver, where INT F5h leads.
+    static const uint8_t fuji[] = { 0xFF, 0xFF, 0xFF, 0xFF, 0x00, 0x20, 0x11, 0, 0x11, 0, 1, 'F', 'U', 'J', 'I', 'N', 'E',
+                                    0xCB, 0x0F, 0xFF, CB_FUJI, 0xCF };
+    memcpy(emRom + 0x200, fuji, sizeof(fuji));
+#endif
     pcRd[EM_SEG >> 8] = emRom;
     pcLog("NabuXt: %dK of expanded or extended memory", emTotal * 16);
 }
+
+#ifdef XT_FUJI
+static uint8_t *emAway(uint32_t size)                   // So many bytes for the network, from the end. NULL: they are in use.
+{
+    int n = (int)((size + EM_PAGE - 1) / EM_PAGE), to = emTotal - n;
+    if (to < emLow || emTaken > to)
+        return NULL;
+    for (int i = to; i < emTotal; i++)
+        if (emBusy[i])
+            return NULL;
+    emTotal = to;
+    return emPtr(to);
+}
+
+static bool emDiskRoom(void)                            // There was no floppy, and the disk's buffer was all pages: one goes in now.
+{
+    if (emTaken > 0)
+        return false;
+    uint32_t from = (0xB0000 + PC_DISK_USUAL + EM_PAGE - 1) & ~(EM_PAGE - 1);
+    int      low  = (int)((NXT_VGA_RAM - from) / EM_PAGE);
+    emTotal  -= emLow - low;
+    emLow     = low;
+    emAt[0]   = pcRam + from;
+    pcDiskMax = PC_DISK_USUAL;
+    return true;
+}
+#endif
 
 // DOS is up (fsBootStep, its list of lists): the device, after its first, NUL.
 static void emDevice(uint32_t lol)

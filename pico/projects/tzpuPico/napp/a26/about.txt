@@ -3,7 +3,7 @@ type: Consoles
 short: Atari 2600 cartridges.
 roms: None
 opens: .a26 anywhere; .bin and .rom in a folder named atari2600, a2600, vcs or 2600
-more: Runs at the console's own speed, with its sound on the NABU's sound chip. The difficulty switches, the colour switch, RESET and SELECT are in its menu, and it can show a green monitor.
+more: Runs at the console's own speed, with its sound on the NABU's sound chip. The difficulty switches, the colour switch, RESET and SELECT are in its menu, and it can show a green monitor. Online games, by FujiNet's lobby, and programs straight from TNFS servers: Online games in its menu (TV/NABU), with the picoZ80 on your WiFi. The network's text driver is Omegamatrix's 36 character display, from FujiNet's firmware (GPL v3).
 icon:
 ............
 .....##.....

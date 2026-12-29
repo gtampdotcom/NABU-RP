@@ -56,6 +56,7 @@ bool NabuNative_IsApp(const char *name);
 // plugin that opens the file at path, NULL = none. Plugins: how many there are.
 void NabuNative_Scan(const char *startDir);
 const char *NabuNative_PluginFor(const char *path);
+bool NabuNative_Named(const char *base);         // A plugin opens a file of that name (names=), whatever its ending.
 const char *NabuNative_PluginForKind(const char *kind, const char *path);
 int NabuNative_Plugins(void);
 // One more, by its first bytes: a .nap that is not on the card (NabuNet.h). After those of the card.

@@ -201,6 +201,11 @@ static void aMap(void)                                  // All of it.
             aRomAt(0xE0, 0x20, 0x1C000);
             break;
     }
+#ifdef A78_FUJI
+    if (mbOn)                                           // A FujiNet's mailbox: 0800 its answers, 0C00 its state.
+        for (int i = 0; i < 5; i++)
+            aRdP[8 + i] = mbMem + (i << 8);
+#endif
     if (aPokey4)                                        // It is written there; read too, where there is no ROM.
         for (int i = 0x40; i < 0x80; i++)
         {
@@ -366,6 +371,15 @@ static uint8_t A78_HOT aIoRd(uint16_t a)
 {
     if (a >= 0x4000)
         return aPokey4 && a < 0x8000 ? pkRd(0, a & 15) : 0xFF;
+#ifdef A78_FUJI
+    if (mbOn && a >= 0x600 && a < 0x800)                // Its loader: a program that is done jumps to 0600 or 0603. The
+    {                                                   // menu, and the program again (JMP (FFFC)).
+        static const uint8_t code[3] = { 0x6C, 0xFC, 0xFF };
+        if (a == 0x600 || a == 0x603)
+            lbAsked = true;
+        return a < 0x606 ? code[a % 3] : 0xFF;
+    }
+#endif
     if (a < 0x400)
     {
         if (a & 0x80)                                   // 0280, 0380 (0080 and 0180 are memory).
@@ -457,6 +471,15 @@ static void A78_HOT aIoWr(uint16_t a, uint8_t v)
         }
         return;
     }
+#ifdef A78_FUJI
+    if (mbOn && (a & 0xF000) == 0)
+    {
+        if (a >= 0xD00 && a < 0xD20)
+            mbReg((uint8_t)(a & 0x1F), v);
+        else if (a >= 0xF00)
+            mbTx(v);
+    }
+#endif
     if (a < 0x600)
     {
         if (a & 0x80)
@@ -942,6 +965,10 @@ static void aPower(void)
     aFrom    = aFrames;
     aBank    = aMapKind == MAP_SG && aLow == LOW_BANK0 && aBanks > 1 ? 1 : 0;
     aRamBank = aXm = 0;
+#ifdef A78_FUJI
+    if (mbOn)
+        mbStart();
+#endif
     aLineNo  = 0;
     aWait    = aWaitNext = false;
     aJam     = -1;
@@ -1067,6 +1094,11 @@ static const char *aCart(uint8_t *p, uint32_t size)
             aPokey4 = false;
     }
     aRomSize = size;
+#ifdef A78_FUJI
+    mbOn = size >= 0x1000 && memcmp(p + size - 0x90, "FUJI", 4) == 0;       // FF70: FujiNet programs say so.
+    if (mbOn && (p[size - 0x90 + 6] & 1) && aMapKind == MAP_SG && aLow == LOW_BANK6)
+        aLow = LOW_RAM;
+#endif
     A78_LOG("Atari 7800: %uK, type %04X, %s%s%s%s, %s", (unsigned)(size >> 10), (unsigned)type, aMapKind == MAP_FLAT ? "no banks" : aMapKind == MAP_SG ? "SuperGame" :
             aMapKind == MAP_ABS ? "Absolute" : "Activision", aPokey4 ? ", POKEY at 4000" : "", aPokey45 ? ", POKEY at 0450" : "", xm ? ", XM" : "", aPal ? "PAL" : "NTSC");
     return NULL;

@@ -11,6 +11,11 @@
 //   FN_MOUNT(server, path)      the file had from a TNFS server as drive 1: false if not. It is booted when the program
 //                               starts the machine again. NULL, NULL: no disk then.
 //   FN_LOBBY_HOST, _PATH        FujiNet's lobby for this computer (boot mode 2).
+//   FN_JCRLF                    optional: JSON's lines end with CR LF (FN_EOL is LF).
+//   FN_RAWKEY                   optional: an app key is written as its bytes alone, and read so too (1), or with its length
+//                               first (2). Without it, as the Atari has it: always 66 bytes.
+//   FN_PETSCII                  optional: a Commodore's letters, in the addresses, the JSON and the lines of text (fnAscii: not
+//                               in what the lobby's list asks for).
 // fnInit(work), FN_WORK bytes; fnStart(), then fnPoll() until it is not 0; fnAns, fnAnsN what it answers; fnProceed()
 // about each frame: whether the PROCEED line is pulled. The stream: fnStreamOn, fnStreamPump() some times a frame, and its
 // bytes, fnStreamIn() (-1: none) and fnStreamOut().
@@ -19,7 +24,9 @@
 #pragma GCC optimize ("Os")
 
 #define FN_UNITS    8
+#ifndef FN_RX
 #define FN_RX       0x18000                 // What a unit keeps of an answer, and as much for the JSON.
+#endif
 #define FN_OUT      0x4000                  // What is to be sent (a POST's body).
 #define FN_HDR      0x0800                  // Each: the headers to send, those wanted, those that came.
 #define FN_UNIT     (FN_RX * 2 + FN_OUT + FN_HDR * 4)
@@ -59,8 +66,8 @@ typedef struct
 #endif
 static t_FnUnit  fnU[FN_ALL] FN_FAR;
 static uint8_t  *fnInBuf;
-static uint8_t   fnBuf[NN_CHUNK] __attribute__((aligned(4)));   // TCP's and UDP's: nnBuf is TLS's.
-static uint8_t   fnSmall[2100];
+static uint8_t   fnBuf[NN_CHUNK] NN_BIG __attribute__((aligned(4)));   // TCP's and UDP's: nnBuf is TLS's.
+static uint8_t   fnSmall[2100] NN_BIG;
 static const uint8_t *fnAns;
 static uint32_t  fnAnsN;
 static struct { uint8_t dev, cmd, a1, a2; uint32_t n, t0; bool tx; } fnC;
@@ -69,7 +76,7 @@ static struct { uint8_t dev, cmd, a1, a2; uint32_t n, t0; bool tx; } fnC;
 // Names and the connection that is kept (socket 0)
 // ---------------------------------------------------------------------------
 static struct { bool up, tls; char host[80]; uint16_t port; uint32_t used; } fnLink;
-static struct { char name[80]; uint32_t ip; } fnNames[6];
+static struct { char name[80]; uint32_t ip; } fnNames[6] NN_BIG;
 static int fnNameNext;
 
 static void fnLog(const char *what, const char *more)
@@ -207,10 +214,25 @@ static bool fnStarts(const char *s, const char *with)
     return strncasecmp(s, with, strlen(with)) == 0;
 }
 
+#ifdef FN_PETSCII
+// A Commodore's text: its letters the other way round, the capitals also at C1h.
+static bool    fnAscii;                                 // Our own, not a program's: as it is.
+static uint8_t fnPetOf(uint8_t c)   { return c >= 'a' && c <= 'z' ? c - 32 : c >= 'A' && c <= 'Z' ? c + 0x80 : c; }
+static uint8_t fnPetTo(uint8_t c)
+{
+    return c >= 0x41 && c <= 0x5A ? c + 32 : c >= 0x61 && c <= 0x7A ? c - 32 : c >= 0xC1 && c <= 0xDA ? c - 0x80 : c;
+}
+#endif
+
 // The computer's bytes and the network's lines (translation 1 CR, 2 LF, 3 CR LF; 0 none), in place: the new length.
 static uint32_t fnToComputer(uint8_t *p, uint32_t n, const t_FnUnit *u)
 {
     uint32_t to = 0;
+#ifdef FN_PETSCII
+    if (u->trans == 4)
+        for (uint32_t i = 0; i < n; i++)
+            p[i] = fnPetTo(p[i]);
+#endif
     if (u->trans == 0 || u->trans > 3)
         return n;
     for (uint32_t i = 0; i < n; i++)
@@ -259,6 +281,10 @@ static uint32_t fnFromComputer(uint8_t *out, uint32_t at, uint32_t max, const ui
             c = c == 0xFD ? 7 : c == 0x7E ? 8 : c == 0x7F ? 9 : c;
 #endif
         }
+#ifdef FN_PETSCII
+        if (u->trans == 4)
+            c = fnPetTo(c);
+#endif
         out[at++] = c;
     }
     return at;
@@ -270,7 +296,11 @@ static void fnText(char *to, size_t size, const uint8_t *p, uint32_t n)
     size_t i = 0;
     while (i < n && i + 1 < size && p[i] != 0 && p[i] != FN_EOL)
     {
+#ifdef FN_PETSCII
+        to[i] = (char)(fnAscii ? p[i] : fnPetTo(p[i]));
+#else
         to[i] = (char)p[i];
+#endif
         i++;
     }
     to[i] = 0;
@@ -837,6 +867,15 @@ static void fnJPut(t_FnUnit *u, uint32_t c)         // A character, as the query
     }
 }
 
+static void fnJEnd(t_FnUnit *u)             // A value's end.
+{
+#ifdef FN_JCRLF
+    if (u->json == FN_EOL)
+        fnJOut(u, 13);
+#endif
+    fnJOut(u, u->json);
+}
+
 static void fnJNumber(t_FnUnit *u, const uint8_t *p, const uint8_t *e)  // An integer whole, another with ten digits.
 {
     char d[24];
@@ -929,7 +968,7 @@ static void fnJValue(t_FnUnit *u, const uint8_t *p, const uint8_t *e, int deep)
         bool list = *p == '[';
         p = fnJWs(p + 1, e);
         if (*p == '}')
-            fnJOut(u, u->json);
+            fnJEnd(u);
         while (p < end - 1)
         {
             if (!list)
@@ -938,7 +977,7 @@ static void fnJValue(t_FnUnit *u, const uint8_t *p, const uint8_t *e, int deep)
                 p = fnJStr(p, e);
                 while (k < p - 1)
                     fnJPut(u, fnJChar(&k, p - 1));
-                fnJOut(u, u->json);
+                fnJEnd(u);
                 p = fnJWs(p, e) + 1;
             }
             fnJValue(u, p, e, deep + 1);
@@ -953,7 +992,7 @@ static void fnJValue(t_FnUnit *u, const uint8_t *p, const uint8_t *e, int deep)
             fnJOut(u, (uint8_t)*w);
     else
         fnJNumber(u, p, end);
-    fnJOut(u, u->json);
+    fnJEnd(u);
 }
 
 // ---------------------------------------------------------------------------
@@ -1046,7 +1085,7 @@ static int fnOpenRaw(t_FnUnit *u)           // 0, or the error.
 #define FN_STREAM   (&fnU[FN_UNITS])
 static bool     fnStreamOn;
 static uint8_t  fnStreamRate;               // AUDF3: its speed.
-static uint8_t  fnStreamTx[256];
+static uint8_t  fnStreamTx[256] NN_BIG;
 static uint32_t fnStreamTxN;
 
 static void fnShut(t_FnUnit *u);
@@ -1449,8 +1488,15 @@ static int fnNet(t_FnUnit *u)
         if (u->rxAt == u->rxN)
             u->rxAt = u->rxN = 0;
         v = u->jsN > 0 ? fnJFind(u->js, u->js + u->jsN, fnPastN(text)) : NULL;
+#ifdef FN_PETSCII
+        uint32_t was = u->rxN;
+#endif
         if (v != NULL)
             fnJValue(u, v, u->js + u->jsN, 0);
+#ifdef FN_PETSCII
+        for (; was < u->rxN; was++)
+            u->rx[was] = fnPetOf(u->rx[was]);
+#endif
         return FN_OK;
     }
     case 'T':
@@ -1513,8 +1559,8 @@ static int fnNet(t_FnUnit *u)
 // ---------------------------------------------------------------------------
 #define FN_HOSTS    8
 #define FN_DISKS    8
-static char    fnHost[FN_HOSTS][32];
-static struct { uint8_t host, mode; char file[36]; } fnDisk[FN_DISKS];
+static char    fnHost[FN_HOSTS][32] NN_BIG;
+static struct { uint8_t host, mode; char file[36]; } fnDisk[FN_DISKS] NN_BIG;
 static char    fnFull[FN_DISKS][256] FN_FAR;
 static uint8_t fnKey[6];                    // The app key that is open: creator (2), app, key, mode.
 static bool    fnKeyOpen;
@@ -1639,13 +1685,25 @@ static int fnFuji(void)
         {
             fnKeyPath(path, sizeof(path));
             int got = napp->sdRead(path, 0, o + 2, fnKey[4] == 2 ? 256 : 64);
+#if defined(FN_RAWKEY) && FN_RAWKEY == 1
+            return fnReply(o + 2, got > 0 ? (uint32_t)got : 0);
+#endif
             if (got > 0)
                 o[0] = (uint8_t)got, o[1] = (uint8_t)(got >> 8);
         }
+#if defined(FN_RAWKEY) && FN_RAWKEY == 1
+        return fnReply(o, 0);
+#elif defined(FN_RAWKEY)
+        return fnReply(o, 2u + o[0]);
+#endif
         return fnReply(o, fnKey[4] == 2 ? 258 : 66);
     case 0xDE:
     {
+#ifdef FN_RAWKEY
+        uint32_t len = n;
+#else
         uint32_t len = fnC.a1 | (uint32_t)fnC.a2 << 8;
+#endif
         if (!fnKeyOpen || fnKey[4] != 1)
             return FN_ERR;
         fnKeyOpen = false;
@@ -1674,9 +1732,14 @@ static int fnFuji(void)
     return FN_NAK;
 }
 
-static int fnClock(void)                    // APE's time: day month year hour minute second.
+static int fnClock(void)                    // The time, UTC, in the ways that it can be had. The zone cannot be set.
 {
-    if (fnC.cmd != 0x93)
+    uint8_t how = fnC.cmd == 0x93 || fnC.cmd == 0x9A ? 'A' : fnC.cmd != 't' && fnC.cmd >= 'a' && fnC.cmd <= 'z' ? fnC.cmd - 32 : fnC.cmd;
+    if (how == 'G')
+        return fnReply((const uint8_t *)"UTC", 4);
+    if (how == 'L')
+        return fnReply((const uint8_t *)"\4", 1);
+    if (how == 0 || strchr("ATMPSIZ", how) == NULL)
         return FN_NAK;
     uint64_t t = nnReady() ? nnTime() : 0;
     if (t == 0)
@@ -1685,7 +1748,39 @@ static int fnClock(void)                    // APE's time: day month year hour m
     uint32_t era = z / 146097, doe = z % 146097, yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
     uint32_t doy = doe - (365 * yoe + yoe / 4 - yoe / 100), mp = (5 * doy + 2) / 153, m = mp < 10 ? mp + 3 : mp - 9;
     uint32_t y = yoe + era * 400 + (m <= 2);
-    fnSmall[0] = (uint8_t)(doy - (153 * mp + 2) / 5 + 1);
+    uint32_t d = doy - (153 * mp + 2) / 5 + 1;
+    if (how == 'S' || how == 'I' || how == 'Z')
+    {
+        snprintf((char *)fnSmall, 64, how == 'S' ? "%04u%02u%02u0%02u%02u%02u000" : "%04u-%02u-%02uT%02u:%02u:%02u+0000", (unsigned)y,
+                 (unsigned)m, (unsigned)d, (unsigned)(s / 3600), (unsigned)(s / 60 % 60), (unsigned)(s % 60));
+        uint32_t len = strlen((char *)fnSmall);
+#ifdef FN_PETSCII
+        for (uint32_t i = 0; i < len; i++)
+            fnSmall[i] = fnPetOf(fnSmall[i]);
+#endif
+        return fnReply(fnSmall, len + 1);
+    }
+    if (how == 'P')                         // ProDOS's.
+    {
+        fnSmall[0] = (uint8_t)(d + (m << 5));
+        fnSmall[1] = (uint8_t)((y % 100 << 1) + (m >> 3));
+        fnSmall[2] = (uint8_t)(s / 60 % 60);
+        fnSmall[3] = (uint8_t)(s / 3600);
+        return fnReply(fnSmall, 4);
+    }
+    if (how != 'A')
+    {
+        fnSmall[0] = (uint8_t)(y / 100);
+        fnSmall[1] = (uint8_t)(y % 100);
+        fnSmall[2] = (uint8_t)m;
+        fnSmall[3] = (uint8_t)d;
+        fnSmall[4] = (uint8_t)(s / 3600);
+        fnSmall[5] = (uint8_t)(s / 60 % 60);
+        fnSmall[6] = (uint8_t)(s % 60);
+        fnSmall[7] = 0;
+        return fnReply(fnSmall, how == 'M' ? 8 : 7);
+    }
+    fnSmall[0] = (uint8_t)d;                // APE's.
     fnSmall[1] = (uint8_t)m;
     fnSmall[2] = (uint8_t)(y % 100);
     fnSmall[3] = (uint8_t)(s / 3600);
@@ -1716,6 +1811,9 @@ static void fnInit(uint8_t *work)
 {
     memset(fnU, 0, sizeof(fnU));
     memset(fnFull, 0, sizeof(fnFull));
+    memset(fnNames, 0, sizeof(fnNames));
+    memset(fnHost, 0, sizeof(fnHost));
+    memset(fnDisk, 0, sizeof(fnDisk));
     for (int i = 0; i < FN_ALL; i++, work += FN_UNIT)
     {
         fnU[i].rx    = work;
@@ -1788,3 +1886,15 @@ static bool fnProceed(void)
     return any;
 }
 #pragma GCC pop_options
+
+// On buses where a command's data comes with its parameters before it, all as one (ComLynx, the Apple's SmartPort): how
+// many of its n bytes are parameters.
+__attribute__((unused)) static uint8_t fnParams(uint8_t dev, uint8_t cmd, uint32_t n)
+{
+    if (dev == 0x70)
+        return cmd == 0xF0 ? 2 : cmd == 0xE2 ? 3 : cmd == 0xF7 ? 1 : n <= 2 ? (uint8_t)n : 0;
+    if (cmd == 'W' || cmd == 'Q' || cmd == 'D' || cmd == 0xFF || (cmd >= ' ' && cmd <= ','))
+        return 0;
+    return n < 2 ? (uint8_t)n : 2;
+}
+

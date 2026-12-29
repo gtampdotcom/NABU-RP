@@ -50,8 +50,8 @@ static const uint8_t *zxRoms;                           // The +2's: its editor'
 static const uint8_t *zxOld;                            // The 48K's own BASIC, 16K; NULL: the +2's, which is nearly the same.
 static const uint8_t *zxTrdos;                          // TR-DOS's 16K; NULL: not there.
 static uint8_t       *zxScratch;                        // 48K, for a snapshot.
-static const uint8_t *zRdP[4];                          // Biased: zRdP[a >> 14][a].
-static uint8_t       *zWrP[4];
+static const uint8_t *zRdP[16];                         // By 4K, biased: zRdP[a >> 12][a].
+static uint8_t       *zWrP[16];
 static uint8_t        zNowhere[0x4000]
 #ifdef __arm__
 __attribute__((section(".psram.zx")))
@@ -81,7 +81,7 @@ static uint8_t ZX_HOT zxIn(uint16_t port);
 static void ZX_HOT zxOut(uint16_t port, uint8_t v);
 static void ZX_HOT zTrapped(void);
 
-#define ZGET(a)         (zRdP[(uint16_t)(a) >> 14][(uint16_t)(a)])
+#define ZGET(a)         (zRdP[(uint16_t)(a) >> 12][(uint16_t)(a)])
 #define ZPUT(a, v)      zxPut(a, v)
 #define ZIN(p)          zxIn(p)
 #define ZOUT(p, v)      zxOut(p, v)
@@ -105,18 +105,42 @@ static void ZX_HOT zDelays(void)
     zDel[3] = zxModel == ZX_128 && (zx7ffd & 1) ? late : zNone;
 }
 
+#ifdef ZX_FUJI
+// A FujiNet's card: its window over the ROM (port 2A3B, bit 0), four 4K pages: 283B the second, 293B the third; the last is its memory. 48h is the
+// mailbox, C0h to DFh 128K of memory of its own; where it has its ROM there is the Spectrum's.
+static bool           zfIn;
+static uint8_t        zfPage[4] = { 0, 1, 2, 0xC0 };
+static uint8_t       *zfMem;                            // Its memory; NULL: none.
+static void ZX_HOT zfWindow(void)
+{
+    zSeen[0] = zfIn;
+    for (int i = 0; zfIn && i < 4; i++)
+        if (zfPage[i] == 0x48)
+            zRdP[i] = mbMem - i * 0x1000;
+        else if (zfPage[i] >= 0xC0 && zfPage[i] < 0xE0 && zfMem != NULL)
+            zRdP[i] = zWrP[i] = zfMem + (zfPage[i] - 0xC0) * 0x1000 - i * 0x1000;
+}
+static void ZX_HOT zfWrite(uint16_t a, uint8_t v)
+{
+    if (zfPage[a >> 12] != 0x48)
+        zWrP[a >> 12][a] = v;
+    else if ((a & 0xF80) == 0x500 || (a & 0xF80) == 0x600)  // Its registers.
+        mbReg((uint8_t)(a & 0x7F), v);
+    else if ((a & 0xF00) == 0x700)
+        mbTx(v);
+}
+#endif
+
 static void ZX_HOT zMap(void)
 {
     const uint8_t *rom = zxBeta ? zxTrdos : zxModel == ZX_48 && zxOld != NULL ? zxOld : zxModel == ZX_48 || (zx7ffd & 0x10) ? zxRoms + 0x4000 : zxRoms;
     int            b = zx7ffd & 7, seen = (zx7ffd & 8) ? 7 : 5;
     bool           basic = !zxBeta && rom != zxRoms;
-    zRdP[0]  = rom;
-    zWrP[0]  = zNowhere;
-    zWrP[1]  = zxBank[5] - 0x4000;
-    zWrP[2]  = zxBank[2] - 0x8000;
-    zWrP[3]  = zxBank[b] - 0xC000;
-    for (int i = 1; i < 4; i++)
-        zRdP[i] = zWrP[i];
+    uint8_t *to[4] = { zNowhere, zxBank[5] - 0x4000, zxBank[2] - 0x8000, zxBank[b] - 0xC000 };
+    for (int i = 0; i < 16; i++)
+        zRdP[i] = zWrP[i] = to[i >> 2];
+    for (int i = 0; i < 4; i++)
+        zRdP[i] = rom;
     zSeen[1] = seen == 5;
     zSeen[3] = seen == b;
     zTrapN   = 0;
@@ -135,6 +159,9 @@ static void ZX_HOT zMap(void)
         zTrapAt = 0x3D00;
         zTrapN  = 0x100;
     }
+#ifdef ZX_FUJI
+    zfWindow();
+#endif
     zDelays();
 }
 
@@ -250,9 +277,19 @@ static void ZX_HOT uEnd(void)
 
 static void ZX_HOT zxPut(uint16_t a, uint8_t v)
 {
-    if (zSeen[a >> 14] && (a & 0x3FFF) < 0x1B00)
-        uNow(z.t);
-    zWrP[a >> 14][a] = v;
+    if (zSeen[a >> 14])
+    {
+#ifdef ZX_FUJI
+        if (a < 0x4000)
+        {
+            zfWrite(a, v);
+            return;
+        }
+#endif
+        if ((a & 0x3FFF) < 0x1B00)
+            uNow(z.t);
+    }
+    zWrP[a >> 12][a] = v;
 }
 
 // ---------------------------------------------------------------------------
@@ -480,6 +517,16 @@ static void ZX_HOT zxOut(uint16_t port, uint8_t v)
     zIoTime(port, false);
     if (zxBeta && (port & 3) == 3)
         bdOut((uint8_t)port, v);
+#ifdef ZX_FUJI
+    else if (port == 0x2A3B || port == 0x283B || port == 0x293B)
+    {
+        if (port == 0x2A3B)
+            zfIn = (v & 1) != 0;
+        else
+            zfPage[port == 0x283B ? 1 : 2] = v;
+        zMap();
+    }
+#endif
     else
     {
         if (!(port & 1))
@@ -512,6 +559,10 @@ static uint8_t ZX_HOT zxIn(uint16_t port)
     zIoTime(port, true);
     if (zxBeta && (port & 3) == 3)
         return bdIn((uint8_t)port);
+#ifdef ZX_FUJI
+    if (port == 0x2A3B)
+        return zfIn ? 0xA1 : 0xA0;
+#endif
     if (!(port & 1))
     {
         for (int i = 0; i < 8; i++)
@@ -759,6 +810,12 @@ static const char *zxPower(void)
     zxBeta   = false;
     zxBorder = 7;
     zxFe     = zxAy = 0;
+#ifdef ZX_FUJI
+    zfIn     = false;
+    zfPage[1] = 1;
+    zfPage[2] = 2;
+    mbStart();
+#endif
     zxBase   = 0;
     zxFrames = 0;
     zxLineNo = 0;

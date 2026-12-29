@@ -171,6 +171,30 @@ static void f18Unlock(t_Z80CPU *cpu)
 #include "../../src/drivers/NABU/NabuPic.inl"
 #include "../../src/drivers/NABU/NabuZip.inl"
 
+// FujiNet: Apple IIe, the online games' list, TNFS servers' files.
+static const char *appCheck(const uint8_t *d, uint32_t n)
+{
+    (void)d;
+    return n >= 143360 ? NULL : "Not an Apple's disk";
+}
+static bool appWant(const char *name)
+{
+    const char *dot = strrchr(name, '.');
+    return dot != NULL && (strcasecmp(dot, ".po") == 0 || strcasecmp(dot, ".do") == 0 || strcasecmp(dot, ".dsk") == 0 ||
+                           strcasecmp(dot, ".2mg") == 0 || strcasecmp(dot, ".hdv") == 0);
+}
+#define NN_BIG              __attribute__((section(".psram.net")))
+#define TN_TITLE            "Apple IIe: network"
+#define TN_SERVERS          "fujinet.online", "apps.irata.online", NULL
+#define TN_WANT(n)          appWant(n)
+#define LB_PLATFORM         "apple2"
+#define LB_MAX              0x200000
+#define LB_CHECK(name, d, n) appCheck(d, n)
+#define FN_RAWKEY           1
+// (5 Card Stud splits its lines at 0A, though a FujiNet's own is 0D here now; the other games take either.)
+#define FN_EOL              0x0A
+#include "../napp_lobby.inl"
+
 // ---------------------------------------------------------------------------
 // The machine
 // ---------------------------------------------------------------------------
@@ -642,15 +666,19 @@ static void a2Video(uint8_t lo)
 // (Cn01 20, Cn03 00, Cn05 03, Cn07 3C; CnFF the driver's entry, CnFC-FD the blocks, CnFE what it does) and two
 // HD_TRAP bytes: at C708 the boot (block 0 to 0800h, then 0801h with X = 70h), at C70A the driver (ProDOS's
 // call: the command at 42h, the unit 43h, the buffer 44h-45h, the block 46h-47h), then RTS. The blocks come from
-// the file on the card as they are asked for, and go back to it.
+// the file on the card as they are asked for, and go back to it. At C70D is the SmartPort's entry, for a FujiNet's
+// devices (napp_fujisp.inl): so the card is there without a disk too, and starts drive 1 of slot 6 then. Cn07 is what
+// says it is a SmartPort (00), which an older autostart ROM takes to be no disk: it is so once that has been here.
 // ---------------------------------------------------------------------------
 #define HD_TRAP         0x02                            // A 65C02 NOP, a 6502 KIL: in nothing that runs here.
 #define HD_BOOT         0x08
 #define HD_ENTRY        0x0A
+#define HD_SMART        0x0D
 typedef struct
 {
     bool        on;
     uint32_t    at, blocks;                             // Where block 0 is in the file; how many.
+    uint8_t    *mem;                                    // The file is here, not on the card (an online game's).
     char        path[NAPP_PATH_LEN];
     char        name[NAPP_ENT_NAME];
 } t_A2Hd;
@@ -659,7 +687,7 @@ static uint8_t  hdRom[256], hdBlk[512];
 
 static void hdMakeRom(void)
 {
-    static const uint8_t head[] = { 0xA2, 0x20, 0xA0, 0x00, 0xA2, 0x03, 0xA2, 0x3C, HD_TRAP, 0xEA, HD_TRAP, 0x60 };
+    static const uint8_t head[] = { 0xA2, 0x20, 0xA0, 0x00, 0xA2, 0x03, 0xA2, 0x3C, HD_TRAP, 0xEA, HD_TRAP, 0x60, 0xEA, HD_TRAP, 0x60 };
     memset(hdRom, 0, sizeof(hdRom));
     memcpy(hdRom, head, sizeof(head));
     uint32_t n = a2Hd.blocks > 0xFFFF ? 0xFFFF : a2Hd.blocks;
@@ -680,7 +708,7 @@ static uint8_t a2Cx(uint16_t a)
             return sSlotC3 ? 0xFF : a2Rom[a - 0xC000];
         if (pg == 0xC6 && a2DiskRom != NULL && a2Drv[0].kind != DK_NONE)   // Without a disk: BASIC (PR#6 after one).
             return a2DiskRom[a & 0xFF];
-        if (pg == 0xC7 && a2Hd.on)
+        if (pg == 0xC7)
             return hdRom[a & 0xFF];
         return 0xFF;
     }
@@ -1053,13 +1081,43 @@ static void cReset(void)
     cPC = (uint16_t)(RD(0xFFFC) | (RD(0xFFFD) << 8));
 }
 
+static uint8_t hdBlock(bool write, uint32_t blk, uint16_t buf)      // One, there or back: 0, or the error.
+{
+    uint32_t at = a2Hd.at + blk * 512u;
+    if (!a2Hd.on || blk >= a2Hd.blocks)
+        return 0x27;
+    if (write)
+    {
+        for (int i = 0; i < 512; i++)
+            hdBlk[i] = RD((uint16_t)(buf + i));
+        if (a2Hd.mem != NULL)
+            memcpy(a2Hd.mem + at, hdBlk, 512);
+        else if (!napp->sdWriteAt(a2Hd.path, at, hdBlk, 512))
+            return 0x27;
+        return 0;
+    }
+    if (a2Hd.mem != NULL)
+        memcpy(hdBlk, a2Hd.mem + at, 512);
+    else if (napp->sdRead(a2Hd.path, at, hdBlk, 512) != 512)
+        return 0x27;
+    for (int i = 0; i < 512; i++)
+        WR((uint16_t)(buf + i), hdBlk[i]);
+    return 0;
+}
+
+#define SP_WAIT             (a2Cyc += 200)
+#define SP_SET_UNIT         0xFA
+#define SP_BLOCK(w, b, a)   hdBlock(w, b, a)
+#define SP_BLOCKS           (a2Hd.on ? a2Hd.blocks : 0u)
+#include "../napp_fujisp.inl"
+
 // The driver's call, from the zero page: 0 the error (C clear), else C set.
 static uint8_t hdCall(void)
 {
     uint8_t  cmd = RD(0x42), unit = RD(0x43);
     uint16_t buf = (uint16_t)(RD(0x44) | (RD(0x45) << 8));
     uint32_t blk = (uint32_t)(RD(0x46) | (RD(0x47) << 8));
-    if (unit & 0x80)                                    // Its drive 2: none.
+    if ((unit & 0x80) || !a2Hd.on)                                    // Its drive 2: none.
         return 0x28;
     switch (cmd)
     {
@@ -1068,17 +1126,8 @@ static uint8_t hdCall(void)
         cY = (uint8_t)(a2Hd.blocks > 0xFFFF ? 0xFF : a2Hd.blocks >> 8);
         return 0;
     case 1:
-        if (blk >= a2Hd.blocks || napp->sdRead(a2Hd.path, a2Hd.at + blk * 512u, hdBlk, 512) != 512)
-            return 0x27;
-        for (int i = 0; i < 512; i++)
-            WR((uint16_t)(buf + i), hdBlk[i]);
-        return 0;
     case 2:
-        if (blk >= a2Hd.blocks)
-            return 0x27;
-        for (int i = 0; i < 512; i++)
-            hdBlk[i] = RD((uint16_t)(buf + i));
-        return napp->sdWriteAt(a2Hd.path, a2Hd.at + blk * 512u, hdBlk, 512) ? 0 : 0x27;
+        return hdBlock(cmd == 2, blk, buf);
     case 3:                                             // Format: nothing to do.
         return 0;
     default:
@@ -1090,6 +1139,12 @@ static void hdTrap(uint8_t at)
 {
     if (at == HD_BOOT)
     {
+        hdRom[7] = 0x00;                                // From here on a SmartPort's.
+        if (!a2Hd.on)
+        {
+            cPC = a2DiskRom != NULL && a2Drv[0].kind != DK_NONE ? 0xC600 : 0xE000;
+            return;
+        }
         WR(0x42, 1);
         WR(0x43, 0x70);
         WR(0x44, 0x00);
@@ -1111,11 +1166,13 @@ static void hdTrap(uint8_t at)
         cC = cA != 0;
         cZ = cN = cA;
     }
+    if (at == HD_SMART)
+        spTrap((uint16_t)(cPC - 1));
 }
 
 static void cUnknown(uint8_t op)
 {
-    if (op == HD_TRAP && a2Hd.on && !sIntCx && ((cPC - 1) >> 8) == 0xC7)
+    if (op == HD_TRAP && !sIntCx && ((cPC - 1) >> 8) == 0xC7)
     {
         hdTrap((uint8_t)(cPC - 1));
         return;
@@ -1924,14 +1981,17 @@ static int hdKind(const char *name, uint32_t size)
     return fileExt(name, ".po") && size >= DK_DSK + 64 ? 1 : 0;
 }
 
-static bool hdOpen(const char *path, uint32_t size, char *err, size_t errSize)
+// mem: the file is there, not on the card.
+static bool hdOpen(const char *path, uint8_t *mem, uint32_t size, char *err, size_t errSize)
 {
     const char *name = strrchr(path, '/') != NULL ? strrchr(path, '/') + 1 : path;
     uint32_t    at = 0, len = size;
     if (fileExt(name, ".2mg"))
     {
         uint8_t h[64];
-        if (napp->sdRead(path, 0, h, 64) != 64 || memcmp(h, "2IMG", 4) != 0)
+        if (mem != NULL)
+            memcpy(h, mem, 64);
+        if ((mem == NULL && napp->sdRead(path, 0, h, 64) != 64) || memcmp(h, "2IMG", 4) != 0)
         {
             snprintf(err, errSize, "Not a .2mg");
             return false;
@@ -1954,6 +2014,7 @@ static bool hdOpen(const char *path, uint32_t size, char *err, size_t errSize)
         return false;
     }
     a2Hd.on     = true;
+    a2Hd.mem    = mem;
     a2Hd.at     = at;
     a2Hd.blocks = len / 512;
     napp_strlcpy(a2Hd.path, path, sizeof(a2Hd.path));
@@ -1980,7 +2041,7 @@ static bool dkLoad(int drive, const char *path, char *err, size_t errSize)
     }
     const char *name = strrchr(path, '/') != NULL ? strrchr(path, '/') + 1 : path;
     if (hdKind(name, size))
-        return hdOpen(path, size, err, errSize);
+        return hdOpen(path, NULL, size, err, errSize);
     if (drive == 2)
     {
         snprintf(err, errSize, "Not a hard disk (.hdv .2mg .po)");
@@ -2058,6 +2119,40 @@ static bool dkLoad(int drive, const char *path, char *err, size_t errSize)
     snprintf(msg, sizeof(msg), "apple2e: drive %d: %s", drive + 1, path);
     napp->log(msg);
     return true;
+}
+
+// What the lobby or a TNFS server gave: a floppy's in drive 1, a bigger disk in slot 7. Neither is written back.
+static const char *a2Online(void)
+{
+    static char err[64];
+    int         kind;
+    const char *dot = strrchr(lbName, '.');
+    bool        two = dot != NULL && strcasecmp(dot, ".2mg") == 0;
+    if (!two && lbSize < DK_DSK + 64 && a2DiskRom != NULL && dkKindOf(lbName, lbSize, &kind))
+    {
+        t_A2Drive *d = &a2Drv[0];
+        dkFlush(d);
+        memcpy(dkBuf[0], lbData, DK_DSK);
+        d->kind   = kind;
+        d->image  = dkBuf[0];
+        d->zipped = true;
+        d->path[0] = 0;
+        napp_strlcpy(d->name, lbName, sizeof(d->name));
+        d->track = -1;
+        dkBuild(d, d->half / 2);
+        a2Hd.on = false;
+        lbTake(true);
+    }
+    else
+    {
+        if (!hdOpen(lbName, lbData, lbSize, err, sizeof(err)))
+        {
+            lbGo = false;
+            return err;
+        }
+        lbTake(false);
+    }
+    return NULL;
 }
 
 // ---------------------------------------------------------------------------
@@ -2281,8 +2376,8 @@ static const char *a2ShotName(void)
 // The menu (>>>): 0 back, 1 leave, 2 start again. By its letters, or the arrows or joystick 1 and Enter or its button.
 static int a2Menu(void)
 {
-    static const char items[9] = { '1', '2', 'H', 'R', 'Q', 'C', 'G', 'S', K_ESC };
-    int quit = 0, sel = 8;                              // Back.
+    static const char items[10] = { '1', '2', 'H', 'R', 'Q', 'C', 'G', 'S', 'O', K_ESC };
+    int quit = 0, sel = 9;                              // Back.
     const char *said = "Save a screenshot";
     key_menu(true);
     for (;;)
@@ -2324,7 +2419,8 @@ static int a2Menu(void)
             snprintf(line, sizeof(line), " S  %s", said);
             a2Item(y++, w, line, sel == 7);
         }
-        a2Item(y++, w, " ESC  Back to the Apple", sel == 8);
+        a2Item(y++, w, " O  Online games and disks", sel == 8);
+        a2Item(y++, w, " ESC  Back to the Apple", sel == 9);
         y++;
         con_help(y++, " Keys: YES Open Apple, NO Closed Apple,");
         con_text(0, y++, w, " <<< CONTROL-RESET, >>> or TV/NABU");
@@ -2337,7 +2433,7 @@ static int a2Menu(void)
             k = K_ESC;
         if (k == K_UP || k == K_DOWN)
         {
-            sel = (sel + (k == K_UP ? 8 : 1)) % 9;
+            sel = (sel + (k == K_UP ? 9 : 1)) % 10;
             continue;
         }
         if (k == K_ENTER)
@@ -2349,10 +2445,24 @@ static int a2Menu(void)
         }
         else if (k == 's' || k == 'S')
         {
-            a2Item(y - 6, w, " S  Saving ...", true);
+            a2Item(y - 7, w, " S  Saving ...", true);
             con_show();
             said = napp_shot_save();
             sel  = 7;
+        }
+        else if (k == 'o' || k == 'O')
+        {
+            bool        got = lbMenu();
+            const char *why = got ? a2Online() : NULL;
+            if (why != NULL)
+                napp_say("Apple IIe", why, lbName);
+            con_init_menu(80);
+            (void)napp_help_asked();
+            if (got && why == NULL)
+            {
+                quit = 2;
+                break;
+            }
         }
         else if (k == 'c' || k == 'C')
             a2Caps = !a2Caps;
@@ -2385,6 +2495,8 @@ static int a2Menu(void)
 // ---------------------------------------------------------------------------
 static void a2PowerOn(void)
 {
+    hdMakeRom();
+    spReset();
     s80Store = sRamRd = sRamWrt = sIntCx = sAltZp = sSlotC3 = s80Col = sAltChr = false;
     sText = true;
     sMixed = sPage2 = sHires = sDhires = sIntC8 = sIouDis = false;
@@ -2400,6 +2512,7 @@ static void a2PowerOn(void)
 
 static void a2CtrlReset(void)
 {
+    spReset();
     s80Store = sRamRd = sRamWrt = sIntCx = sAltZp = sSlotC3 = sIntC8 = false;
     lcRead  = false;
     lcWrite = true;
@@ -2491,6 +2604,9 @@ NAPP_MAIN
     memset(a2Main, 0, sizeof(a2Main));
     memset(a2Aux, 0, sizeof(a2Aux));
     memset(a2Drv, 0, sizeof(a2Drv));
+    lbWork = lbFile[0] = lbFile[1] = NULL;
+    lbAt = 0;
+    lbGo = lbHave = false;
     memset(physRegKnown, 0, sizeof(physRegKnown));
     memset(physPal, 0xFF, sizeof(physPal));
     a2Key = 0; a2Strobe = false; a2Held = 0; a2Cyc = 0; a2KeyUntil = 0;
@@ -2617,7 +2733,7 @@ NAPP_MAIN
 #endif
             menu = a2Keys() || menu;
         }
-        if (napp_help_asked())                          // TV/NABU, as every plugin's menu key: this menu.
+        if (napp_help_asked() || lbExit())              // TV/NABU, as every plugin's menu key: this menu.
             menu = true;
         if (menu)
         {

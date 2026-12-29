@@ -30,10 +30,10 @@
 
 // The Z80's "CPU": what NabuPic.inl takes, its work memory (picStart: 64K at RAM[0]).
 typedef struct { uint8_t *RAM; } t_NfwPsram;
-typedef struct { t_NfwPsram *_z80PSRAM; } t_NfwCpu;
+typedef struct { t_NfwPsram *_z80PSRAM; bool swIntAssert; } t_NfwCpu;    // swIntAssert: NabuSega.c's.
 #define t_Z80CPU                    t_NfwCpu
 static t_NfwPsram nfwPsram;
-static t_NfwCpu   nfwCpu = { &nfwPsram };
+static t_NfwCpu   nfwCpu = { &nfwPsram, false };
 static __attribute__((unused)) uint8_t *napcCart, *napcBios;   // napp_cart.inl's (a driver's NMSX_CART, NMSX_BIOS).
 #ifndef NMSX_CART
 #define NMSX_CART(cpu)      napcCart

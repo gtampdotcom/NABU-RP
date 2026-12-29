@@ -466,7 +466,7 @@ static void fdChoose(void)                              // The first in BASIC, e
     {
         if (c3Prog < 0)
             c3Prog = k;
-        if (cmd[0] == 'R')
+        if (cmd[0] == 'R' || strcmp(name, "AUTOEXEC") == 0)
         {
             c3Prog = k;
             break;

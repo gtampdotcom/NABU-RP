@@ -713,7 +713,12 @@ static uint8_t *__not_in_flash_func(fspiSendBinaryCmd)(uint8_t opcode,
         (void) spi_get_hw(FSPI_PERIPHERAL)->dr;
 
     watchdog_hw->scratch[6] = 0xA6;  // FSPI phase: T3 handshake wait
-    if (waitForHandShake(true))
+    // A page of a folder with thousands of files takes the ESP32 seconds: it looks up each file from the folder's start.
+    int  waits   = opcode == IPCF_CMD_DIR ? 20 : 1;
+    bool timeout = true;
+    while (timeout && waits-- > 0)
+        timeout = waitForHandShake(true);
+    if (timeout)
     {
         if (gSpiDiagT3Timeout < 255) gSpiDiagT3Timeout++;
         spiDiagUpdate();

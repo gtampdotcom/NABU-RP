@@ -1,2 +1,3 @@
 # A firmware driver: its build (the firmware: -O3, the FPU, softfp calls).
 -march=armv8-m.main+fp+dsp -mfloat-abi=softfp -O3 -fno-math-errno
+-DBR_USE_UNIX_TIME=0 -DBR_USE_WIN32_TIME=0 -DBR_USE_URANDOM=0 -DBR_USE_GETENTROPY=0 -DBR_USE_WIN32_RAND=0

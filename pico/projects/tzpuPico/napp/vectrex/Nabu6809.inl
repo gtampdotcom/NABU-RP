@@ -236,7 +236,11 @@ static uint32_t M6809_HOT M_FN(_indexed)(m6809_t *c, uint16_t pc) {
     default:  ea = *r; break;           // (undefined)
     }
     if (pb & 0x10) {                    // indirect
+#ifdef M6809_IND
+        ea = M6809_IND(ea, RD16(ea));
+#else
         ea = RD16(ea);
+#endif
         cyc += 3;
         DV(1);
     }

@@ -3,7 +3,7 @@ type: Consoles
 short: Atari Lynx cartridges, with the Handy emulator.
 roms: lynxboot.img in nabu/plugins/lynx/
 opens: .lnx .lyx anywhere; .o and .zip too in a folder named lynx
-more: The Lynx is Handy by K. Wilkins (zlib), as the Parrot Cart's Lynx plugin has it in C. Games that are played with the Lynx on its side are turned, and its menu turns any of them. Option 1, Option 2 and Pause are keys and are in its menu too.
+more: The Lynx is Handy by K. Wilkins (zlib), as the Parrot Cart's Lynx plugin has it in C. Games that are played with the Lynx on its side are turned, and its menu turns any of them. Option 1, Option 2 and Pause are keys and are in its menu too. Online games, by FujiNet's lobby, and programs straight from TNFS servers: Online games in its menu (TV/NABU), with the picoZ80 on your WiFi.
 icon:
 ............
 ............

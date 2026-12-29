@@ -14,13 +14,43 @@
 static uint8_t *napcCart, *napcBios;
 #define NMSX_CART(cpu)      napcCart
 #define NMSX_BIOS(cpu)      napcBios
+
+// FujiNet: its cartridge's mailbox at 5000h, the online games' list, TNFS servers' files.
+bool NabuNes_Supported(const uint8_t *rom, uint32_t size);
+static const char *nespCheck(const char *name, const uint8_t *d, uint32_t n)
+{
+    (void)name;
+    return NabuNes_Supported(d, n) ? NULL : "Not a NES cartridge it can run";
+}
+static bool nespWant(const char *name)
+{
+    const char *dot = strrchr(name, '.');
+    return dot != NULL && strcasecmp(dot, ".nes") == 0;
+}
+#define TN_TITLE            "NES: network"
+#define TN_SERVERS          "ec.tnfs.io/nes", "fujinet.online", NULL
+#define TN_WANT(n)          nespWant(n)
+#define LB_PLATFORM         "nes"
+#define LB_MAX              0x80010
+#define LB_CHECK(name, d, n) nespCheck(name, d, n)
+#define FN_EOL              0x0A
+#include "../napp_lobby.inl"
+#define MB_SIZE             0x800
+#define MB_DATA             0
+#define MB_SLICE            1024
+#define MB_SLICES           1
+#define MB_STATUS           0x400
+#define MB_STATUS_END       0x420
+#define MB_PROTO            1
+#include "../napp_fujimb.inl"
+#define NES_FUJI
 #include "NabuNes.c"
 
 #define NAPC_TITLE          "NES"
 #define NAPC_HINT           ".nes"
 #define NAPC_ROM_MAX        0x100010
 #define NAPC_AFTER          0
-#define NAPC_WORK           (0xC000 + G2_WORK)   // NabuNes_Start's work, and a TMS9918A's picture after it.
+#define NAPC_WORK           (0x10000 + G2_WORK)   // NabuNes_Start's work, and a TMS9918A's picture after it.
 #define NAPC_WHY(r, n)      (NabuNes_Supported(r, n) ? NULL : "Not a NES cartridge it can run")
 #define NAPC_START          NabuNes_Start
 #define NAPC_LINE           NabuNes_Line
@@ -53,10 +83,11 @@ static void nespSwapDo(int d)
 static const t_NappSetting nespSet[] = {
     { "Buttons (saved)", nespSwap, nespSwapDo },
     { "Joysticks", nfwSwapName, nfwSwapDo },
+    LB_SETTING,
 };
 #define NAPC_HELP           ((const char *const *)nespHelp)
 #define NAPC_SET            nespSet
-#define NAPC_NSET           2
+#define NAPC_NSET           3
 #define NAPC_BEFORE         (nfwFire = napp_cfg_get("swapbuttons", 0) != 0, nespButtonsHelp())
 #define NAPC_REDRAW         nesRedraw
 static void nespShotLine(int y, uint16_t *rgb)

@@ -42,6 +42,11 @@
 //
 /////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+#ifdef NAPP_PLUGIN                                     // Built into a .nap (napp/fujinet): napp_fw.h is the firmware.
+#include "napp_fw.h"
+#include <string.h>
+#include "drivers/NABU/NabuSega.h"
+#else
 #include "Z80CPU.h"
 #include "Z80.h"
 #include <string.h>
@@ -52,6 +57,10 @@
 #include "drivers/NABU/NabuF18A.h"
 #include "drivers/NABU/NabuSega.h"
 #include "drivers/NABU/NabuMenu.h"
+#endif
+#if !defined(NABU_HOST) || defined(NAPP_PLUGIN)
+#define SEGA_CLOCK                                     // Its clocks are counted: cycAcc, those of the line so far.
+#endif
 
 #define SEGA_LINES          262
 #define SEGA_FRAME_US       16667
@@ -155,6 +164,8 @@ static bool      syncSeen;
 static int       syncShort, syncHold;
 #ifndef NABU_HOST
 static uint64_t  frameBase;
+#endif
+#ifdef SEGA_CLOCK
 static int       cycLast, cycAcc;
 #endif
 static int       skipped;
@@ -1510,7 +1521,7 @@ static void __func_in_RAM(segaInt)(t_Z80CPU *cpu)
     if (cpu->swIntAssert != want)
     {
         cpu->swIntAssert = want;
-#ifndef NABU_HOST
+#if !defined(NABU_HOST) && !defined(NAPP_PLUGIN)
         Z80_INLINE_INT(&cpu->_Z80, want);
 #endif
     }
@@ -1600,7 +1611,7 @@ uint8_t __func_in_RAM(NabuSega_Counter)(bool horizontal)
 {
     if (horizontal)
     {
-#ifndef NABU_HOST
+#ifdef SEGA_CLOCK
         int h = cycAcc * 3 / 4;                         // Two pixels, 342 of them a line.
 #else
         int h = (int)(time_us_64() % 64) * 171 / 64;
@@ -1723,7 +1734,7 @@ void __func_in_RAM(NabuSega_Line)(t_Z80CPU *cpu)
     segaNext(cpu);
 }
 
-#ifndef NABU_HOST
+#if !defined(NABU_HOST) && !defined(NAPP_PLUGIN)
 void __func_in_RAM(NabuSega_Run)(t_Z80CPU *cpu)
 {
     int now = (int)cpu->_Z80.cycles;
@@ -1789,6 +1800,8 @@ void NabuSega_Start(t_Z80CPU *cpu, bool gameGear)
     late       = false;
 #ifndef NABU_HOST
     frameBase  = time_us_64();
+#endif
+#ifdef SEGA_CLOCK
     cycLast    = cycAcc = 0;
 #endif
     paletteFixed();

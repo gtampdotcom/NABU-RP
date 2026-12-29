@@ -62,10 +62,36 @@
 static bool      ivOn, tms;
 static uint32_t  ivFrames;
 
+
+// FujiNet: its cartridge's mailbox at 9C00h, the online games' list, TNFS servers' files.
+static const char *appCheck(const uint8_t *d, uint32_t n)
+{
+    return n >= 0x400 && (d[0] == 0xA8 || n <= 0x20000) ? NULL : "Not an Intellivision cartridge";
+}
+static bool appWant(const char *name)
+{
+    const char *dot = strrchr(name, '.');
+    return dot != NULL && (strcasecmp(dot, ".rom") == 0 || strcasecmp(dot, ".bin") == 0 || strcasecmp(dot, ".int") == 0);
+}
+#define NN_BIG              __attribute__((section(".psram.net")))
+#define TN_TITLE            "Intellivision: network"
+#define TN_SERVERS          "fujinet.online", "apps.irata.online", NULL
+#define TN_WANT(n)          appWant(n)
+#define LB_PLATFORM         "intv"
+#define LB_MAX              0x22000
+#define LB_CHECK(name, d, n) appCheck(d, n)
+#define FN_EOL              0x0A
+#include "napp_lobby.inl"
+#define MB_SLICE            512
+#define MB_PAINT(ok)        ivMbDone(ok)
+static void ivMbDone(bool ok);
+#include "napp_fujimb.inl"
+#define IV_MB               0x9C00
+
 // Memory: every address's word, and what each 256-word page is.
 static uint16_t *M;                             // 64K words (work).
 static uint8_t   pgRd[256], pgWr[256];          // PG_x.
-enum { PG_NONE, PG_MEM, PG_IO, PG_RAM8, PG_GRAM };
+enum { PG_NONE, PG_MEM, PG_IO, PG_RAM8, PG_GRAM, PG_FUJI };
 static uint8_t   grom[2048], gram[512];
 
 // The cartridge: where its words go (from WHY to START).
@@ -189,6 +215,46 @@ static uint16_t IV_HOT ivRd(uint16_t a)
     return 0xFFFF;
 }
 
+// The mailbox is memory (a byte a word) that both write: the program its command, then a new number; then the answer, then the
+// number again: 3 it, 4 the answer's, 5 the device, 6 the command, 7 how many parameters (10 their sizes, 20 they), 8 the data's
+// length (it is at 40); B how it went, C the answer's length (140), E 6 or 15h.
+static void ivMbDone(bool ok)
+{
+    uint16_t *b = M + IV_MB;
+    for (int i = 0; i < mb.rxN; i++)
+        b[0x140 + i] = mb.rx[i];
+    b[0x0A] = ok ? 2 : 3;
+    b[0x0B] = 0;
+    b[0x0C] = (uint16_t)(mb.rxN & 255);
+    b[0x0D] = (uint16_t)(mb.rxN >> 8);
+    b[0x0E] = ok ? 0x06 : 0x15;
+    b[0x04] = mb.seq;
+}
+
+static void ivMbWr(uint16_t a, uint16_t v)
+{
+    uint16_t *b = M + IV_MB;
+    M[a] = v & 0xFF;
+    if (a != IV_MB + 3 || M[a] == 0 || M[a] == b[4] || mb.busy)
+        return;
+    uint32_t n = b[8] | (uint32_t)b[9] << 8;
+    mb.dev    = (uint8_t)b[5];
+    mb.cmd    = (uint8_t)b[6];
+    mb.params = (uint8_t)(b[7] > 8 ? 8 : b[7]);
+    mb.txN    = 0;
+    for (int i = 0; i < mb.params; i++)
+    {
+        int s = b[0x10 + i] > 4 ? 4 : b[0x10 + i];
+        mb.tx[mb.txN++] = (uint8_t)s;
+        for (int k = 0; k < s; k++)
+            mb.tx[mb.txN++] = (uint8_t)b[0x20 + i * 4 + k];
+    }
+    for (uint32_t i = 0; i < n && i < 256; i++)
+        mb.tx[mb.txN++] = (uint8_t)b[0x40 + i];
+    b[0x0A] = 1;
+    mbRun((uint8_t)v);
+}
+
 static void IV_HOT ivWr(uint16_t a, uint16_t v)
 {
     uint8_t p = pgWr[a >> 8];
@@ -214,6 +280,8 @@ static void IV_HOT ivWr(uint16_t a, uint16_t v)
     }
     else if (p == PG_RAM8)
         M[a] = (uint16_t)(v & 0xFF);
+    else if (p == PG_FUJI)
+        ivMbWr(a, v);
 }
 
 // ---------------------------------------------------------------------------
@@ -1492,6 +1560,7 @@ static void ivGuess(const uint8_t *r, uint32_t words)
 }
 
 // An Intellicart .rom: A8h, its segments (each: the first and last 256-word page, the words, a CRC).
+static bool romWide;                                            // Its memory at 8000-9FFF is of 16 bits.
 static bool ivRomFile(const uint8_t *r, uint32_t size)
 {
     if (size < 3 || r[0] != 0xA8 || (uint8_t)(r[1] ^ r[2]) != 0xFF)
@@ -1511,6 +1580,7 @@ static bool ivRomFile(const uint8_t *r, uint32_t size)
         segs++;
         at += 2 + 2 * n + 2;
     }
+    romWide = at + 16 <= size && (r[at + 8] & 0x07) == 3;       // How 8000-87FF is: read, written, 8 bits wide.
     mapName = "rom";
     return true;
 }
@@ -1519,11 +1589,14 @@ static uint8_t *biosExec;
 
 static const char *ivWhy(const uint8_t *r, uint32_t size)
 {
-    biosExec = napp_alloc(8192);
+    bool first = biosExec == NULL;                  // Not a game of the network's, started later.
+    if (first)
+        biosExec = napp_alloc(8192);
     if (biosExec == NULL)
         return "Not enough memory";
-    if (!ivBios("exec.bin", biosExec, 8192) || !ivBios("grom.bin", grom, 2048))
+    if (first && (!ivBios("exec.bin", biosExec, 8192) || !ivBios("grom.bin", grom, 2048)))
         return "Needs exec.bin and grom.bin in plugins/intv/";
+    if (first)
     {
         uint8_t *v = napp_alloc(2048);                              // The Intellivoice, if its ROM is there.
         spRomV = v != NULL && (ivBios("ivoice.bin", v, 2048) || ivBios("sp0256-012.bin", v, 2048)) ? v : NULL;
@@ -1575,6 +1648,22 @@ static void ivMap(const uint8_t *r)
         for (int p = ram[i].lo >> 8; p <= (ram[i].hi >> 8); p++)
             pgRd[p] = pgWr[p] = ram[i].bits == 8 ? PG_RAM8 : PG_MEM;
     }
+    // A FujiNet cartridge: 8000-9FFF is memory, its end the mailbox.
+    mbOn = romFile;
+    for (int p = 0x80; p < 0xA0; p++)
+        mbOn = mbOn && pgRd[p] == PG_NONE;
+    if (mbOn)
+    {
+        memset(pgRd + 0x80, romWide ? PG_MEM : PG_RAM8, 0x20);
+        memset(pgWr + 0x80, romWide ? PG_MEM : PG_RAM8, 0x20);
+        memset(M + 0x8000, 0, 0x4000);
+        pgWr[IV_MB >> 8] = PG_FUJI;
+        M[IV_MB]         = 'F';
+        M[IV_MB + 1]     = 'N';
+        M[IV_MB + 2]     = 1;
+        M[IV_MB + 0x0F]  = 1;
+    }
+    mbStart();
     for (int a = 0x100; a < 0x360; a++)
         M[a] = 0;
 }
@@ -1716,6 +1805,7 @@ static void ivFireDo(int d)
 static const t_NappSetting ivSet[] = {
     { "Fire button (saved)", ivFireName, ivFireDo },
     { "Joysticks", nfwSwapName, nfwSwapDo },
+    LB_SETTING,
 };
 static const char *const ivHelp[] = {
     " Joystick 1 or the arrows: the left",
@@ -1743,7 +1833,7 @@ static const char *const ivHelp[] = {
 #define NAPC_RUN            ivRunLine
 #define NAPC_HELP           ivHelp
 #define NAPC_SET            ivSet
-#define NAPC_NSET           2
+#define NAPC_NSET           3
 #define NAPC_REDRAW         ivRedraw
 #define NAPC_ZIP            ivZip
 

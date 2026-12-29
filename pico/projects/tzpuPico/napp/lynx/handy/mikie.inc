@@ -193,6 +193,7 @@ static ULONG		mUART_RX_COUNTDOWN;
 static ULONG		mUART_TX_COUNTDOWN;
 static ULONG		mUART_SENDBREAK;
 static ULONG		mUART_TX_DATA;
+static int			mUART_TX_HOLD;		// The byte that waits for the one being sent, -1: none (TXRDY)
 static ULONG		mUART_RX_DATA;
 static ULONG		mUART_RX_READY;
 static ULONG		mUART_PARITY_ENABLE;
@@ -431,6 +432,7 @@ static void mikie_Reset(void)
 
    mUART_SENDBREAK=0;
    mUART_TX_DATA=0;
+   mUART_TX_HOLD=-1;
    mUART_RX_DATA=0;
    mUART_RX_READY=0;
 
@@ -483,6 +485,34 @@ static void mikie_ComLynxTxLoopback(int data)
       mUART_Rx_input_queue[mUART_Rx_output_ptr]=data;
       mUART_Rx_waiting++;
    }
+}
+
+#ifdef LYNX_COMLYNX
+// A byte from the cable (the picoZ80's network), when the Lynx has read the one before.
+static void mikie_ComLynxRx(void)
+{
+   static UBYTE quiet;                        // Lines since the Lynx was sending: a FujiNet waits some 2 ms.
+   if(!(mUART_TX_COUNTDOWN&UART_TX_INACTIVE)) quiet=0;
+   if(quiet<32) {
+      quiet++;
+      return;
+   }
+   if(mUART_Rx_waiting || mUART_RX_READY || !(mUART_RX_COUNTDOWN&UART_RX_INACTIVE)) return;
+   int v=lxByte();
+   if(v<0) return;
+   mUART_Rx_input_queue[mUART_Rx_output_ptr]=v;
+   mUART_Rx_waiting=1;
+   mUART_RX_COUNTDOWN=UART_RX_TIME_PERIOD;
+}
+#endif
+
+static void mikie_ComLynxTxStart(int data)
+{
+   mUART_TX_DATA=data;
+   // Set countdown to transmission
+   mUART_TX_COUNTDOWN=UART_TX_TIME_PERIOD;
+   // Loop back what we transmitted
+   mikie_ComLynxTxLoopback(mUART_TX_DATA);
 }
 
 static ULONG mikie_DisplayRenderLine(void)
@@ -1093,6 +1123,7 @@ static void mikie_Poke(ULONG addr,UBYTE data)
          mUART_PARITY_ENABLE=(data&0x10)?true:false;
          mUART_SENDBREAK=data&0x02;
          mUART_PARITY_EVEN=data&0x01;
+         gNextTimerEvent=gSystemCycleCount;	// Its interrupt is by level: at once, if it is on now
 
          // Reset all errors if required
          if(data&0x08) {
@@ -1115,7 +1146,6 @@ static void mikie_Poke(ULONG addr,UBYTE data)
          // ComLynx only has one output pin, hence Rx & Tx are shorted
          // therefore any transmitted data will loopback
          //
-         mUART_TX_DATA=data;
          // Calculate Parity data
          if(mUART_PARITY_ENABLE) {
             // Calc parity value
@@ -1124,10 +1154,13 @@ static void mikie_Poke(ULONG addr,UBYTE data)
             // If disabled then the PAREVEN bit is sent
             if(mUART_PARITY_EVEN) data|=0x0100;
          }
-         // Set countdown to transmission
-         mUART_TX_COUNTDOWN=UART_TX_TIME_PERIOD;
-         // Loop back what we transmitted
-         mikie_ComLynxTxLoopback(mUART_TX_DATA);
+         // Two registers, as Mikey has: it is ready for a byte (and interrupts) while the one before is sent
+         if(mUART_TX_COUNTDOWN&UART_TX_INACTIVE) mikie_ComLynxTxStart(data);
+         else mUART_TX_HOLD=data;
+         gNextTimerEvent=gSystemCycleCount;
+#ifdef LYNX_COMLYNX
+         lxPut((uint8_t)data);
+#endif
          break;
 
       case (SDONEACK&0xff):
@@ -1576,7 +1609,7 @@ static UBYTE mikie_Peek(ULONG addr)
 
       case (SERCTL&0xff): {
          ULONG retval=0;
-         retval|=(mUART_TX_COUNTDOWN&UART_TX_INACTIVE)?0xA0:0x00;	// Indicate TxDone & TxAllDone
+         retval|=((mUART_TX_COUNTDOWN&UART_TX_INACTIVE)?0x20:0x00)|(mUART_TX_HOLD<0?0x80:0x00);	// Indicate TxDone & TxAllDone
          retval|=(mUART_RX_READY)?0x40:0x00;							// Indicate Rx data ready
          retval|=(mUART_Rx_overun_error)?0x08:0x0;					// Framing error
          retval|=(mUART_Rx_framing_error)?0x04:0x00;					// Rx overrun
@@ -1992,6 +2025,7 @@ static HANDY_HOT void mikie_Update(void)
                mUART_RX_COUNTDOWN--;
             }
 
+            int data_hold;
             if(!mUART_TX_COUNTDOWN) {
                if(mUART_SENDBREAK) {
                   mUART_TX_DATA=UART_BREAK_CODE;
@@ -1999,6 +2033,10 @@ static HANDY_HOT void mikie_Update(void)
                   mUART_TX_COUNTDOWN=UART_TX_TIME_PERIOD;
                   // Loop back what we transmitted
                   mikie_ComLynxTxLoopback(mUART_TX_DATA);
+               } else if(mUART_TX_HOLD>=0) {
+                  data_hold=mUART_TX_HOLD;
+                  mUART_TX_HOLD=-1;
+                  mikie_ComLynxTxStart(data_hold);
                } else {
                   // Serial activity finished
                   mUART_TX_COUNTDOWN=UART_TX_INACTIVE;
@@ -2068,7 +2106,7 @@ static HANDY_HOT void mikie_Update(void)
 
    // If Tx is inactive i.e ready for a byte to eat and the
    // IRQ is enabled then generate it always
-   if((mUART_TX_COUNTDOWN&UART_TX_INACTIVE) && mUART_TX_IRQ_ENABLE) {
+   if(mUART_TX_HOLD<0 && mUART_TX_IRQ_ENABLE) {
       mTimerStatusFlags|=0x10;
       gSystemIRQ=TRUE;	// Added 19/09/06 fix for IRQ issue
    }

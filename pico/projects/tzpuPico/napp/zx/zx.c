@@ -8,6 +8,35 @@
 #ifndef ZX_LOG
 #define ZX_LOG(...)     debugf(__VA_ARGS__)
 #endif
+
+// FujiNet: its card's mailbox and memory, the online games' list, TNFS servers' files.
+static const char *appCheck(const uint8_t *d, uint32_t n)
+{
+    return n >= 20 && d[0] == 19 && d[1] == 0 ? NULL : "Not a Spectrum tape";
+}
+static bool appWant(const char *name)
+{
+    const char *dot = strrchr(name, '.');
+    return dot != NULL && (strcasecmp(dot, ".tap") == 0);
+}
+#define NN_BIG              __attribute__((section(".psram.net")))
+#define TN_TITLE            "ZX Spectrum: network"
+#define TN_SERVERS          "fujinet.online", "apps.irata.online", NULL
+#define TN_WANT(n)          appWant(n)
+#define LB_PLATFORM         "spectrum"
+#define LB_MAX              0x40000
+#define LB_CHECK(name, d, n) appCheck(d, n)
+#define FN_EOL              0x0D
+#include "../napp_lobby.inl"
+#define MB_SIZE             0x1000
+#define MB_DATA             0
+#define MB_SLICE            1024
+#define MB_SLICES           1
+#define MB_STATUS           0x400
+#define MB_STATUS_END       0x4FC
+#define MB_PROTO            1
+#include "../napp_fujimb.inl"
+#define ZX_FUJI
 #include "NabuZx.c"
 
 static char zpFile[MAX_IC_FILENAME_LEN + 1];
@@ -63,6 +92,7 @@ static const char *zpPlug(t_Z80CPU *cpu, const char *file)
     uint8_t *rom = napp_alloc(0x8000), *dos = napp_alloc(0x4000), *old = napp_alloc(0x4000);
     zxFar     = napp_alloc(0x10000);
     zxScratch = napp_alloc(0xC000);
+    zfMem     = napp_alloc(0x20000);
     if (rom == NULL || dos == NULL || old == NULL || zxFar == NULL || zxScratch == NULL || ZP_ROOM(cpu) < 0x200000)
         return "Not enough memory for";
     snprintf(zpFile, sizeof(zpFile), "%s", file);
@@ -253,8 +283,25 @@ static const t_NappSetting zpSet[] = {
     { "Joystick 1 is", zpJoy, zpJoyDo },
     { "Side borders", zpWide, zpWideDo },
     { "Key to press", zpKeyIs, zpKeyDo },
+    LB_SETTING,
     { zpPressSays, NULL, zpPressDo },
 };
+static bool zpNet(t_Z80CPU *cpu)                        // The network's: a command's next step, a tape to start.
+{
+    mbPoll();
+    if (!lbGo)
+        return false;
+    tpImg = NULL;
+    bdImg = NULL;
+    zpFile[0] = 0;
+    memcpy(NMSX_CART(cpu), lbData, lbSize);
+    lbTake(true);
+    if (zxOpen(NMSX_CART(cpu), lbSize, ZP_ROOM(cpu), lbName) != NULL)
+        return false;
+    zpReset("a program of the network's");
+    return false;
+}
+
 static void zpPause(bool on)
 {
     zxQuiet(on);
@@ -262,13 +309,14 @@ static void zpPause(bool on)
 }
 #define NAPD_HELP           ((const char *const *)zpHelp)
 #define NAPD_SET            zpSet
-#define NAPD_NSET           11
+#define NAPD_NSET           12
 #define NAPD_REDRAW         zxRedraw
 #define NAPD_PAUSE(c, on)   zpPause(on)
 #define NAPD_TITLE          "ZX Spectrum"
 #define NAPD_HINT           "a tape or disk in a folder named zx"
 #define NAPD_NOFILE                                     // On its own: the +2's menu.
-#define NAPD_KEEP           0x40000
+#define NAPD_NET(c)         zpNet(c)
+#define NAPD_KEEP           (0x60000 + LB_WORK + FN_WORK + LB_MAX)
 #define NAPD_BEFORE         (nfwKeyMode = NFW_KEYS_NOJOY)
 #define NAPD_START(c, f)    zpPlug(c, f)
 #define NAPD_LINE           NabuZx_Line

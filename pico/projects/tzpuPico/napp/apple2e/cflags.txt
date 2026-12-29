@@ -1,0 +1,3 @@
+# The kit's own flags, and BearSSL: no clock or random numbers of a system's (napp_tls.inl gives it them).
+-mfloat-abi=soft -Os
+-DBR_USE_UNIX_TIME=0 -DBR_USE_WIN32_TIME=0 -DBR_USE_URANDOM=0 -DBR_USE_GETENTROPY=0 -DBR_USE_WIN32_RAND=0

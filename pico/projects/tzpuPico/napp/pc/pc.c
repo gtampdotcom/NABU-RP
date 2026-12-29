@@ -13,7 +13,47 @@
 #define XT_386
 #define XT_SB
 #include "napp_fw.h"
+#include <stdio.h>
+
+// FujiNet: PC, the online games' list, TNFS servers' files.
+static const char *f5Check(const uint8_t *d, uint32_t n);
+static bool appWant(const char *name)
+{
+    const char *dot = strrchr(name, '.');
+    return dot != NULL && (strcasecmp(dot, ".img") == 0 || strcasecmp(dot, ".ima") == 0);
+}
+#define NN_BIG              __attribute__((section(".psram.net")))
+#define TN_TITLE            "PC: network"
+#define TN_SERVERS          "fujinet.online", "apps.irata.online", NULL
+#define TN_WANT(n)          appWant(n)
+#define LB_PLATFORM         "msdos"
+#define LB_MAX              (1760u * 1024u)
+#define LB_CHECK(name, d, n) f5Check(d, n)
+static uint8_t *emAway(uint32_t size);
+static uint8_t *f5Disk(void);
+#define LB_ALLOC(n)         emAway(n)
+#define LB_FILE()           f5Disk()
+#define FN_JCRLF
+#define FN_EOL              0x0A
+#include "../napp_lobby.inl"
+#define XT_FUJI
 #include "NabuXt.c"
+
+static void pcpNet(int dir)
+{
+    (void)dir;
+    if (lbMenu())
+        napp_help_close();
+    else
+        f5Back();
+}
+static bool pcNet(t_Z80CPU *cpu)
+{
+    (void)cpu;
+    if (lbGo)
+        f5Start();
+    return false;
+}
 
 static uint8_t pcpCard;                                 // The card chosen: the PC's as its menu closes.
 
@@ -93,13 +133,15 @@ static void pcpStickSet(int dir)
     napp_cfg_set("stick", msStick);
 }
 static const t_NappSetting pcpSet[] = { { "CPU", pcpCpu, pcpCpuSet }, { "Video", pcpVid, pcpVidSet }, { "Clock", pcpClk, pcpClkSet },
-                                        { "Sound", pcpSnd, pcpSndSet }, { "Joystick 1", pcpStick, pcpStickSet } };
+                                        { "Sound", pcpSnd, pcpSndSet }, { "Joystick 1", pcpStick, pcpStickSet },
+                                        { "Online games", lbBrowse, pcpNet } };
 #define NAPD_HELP           ((const char *const *)pcpHelp)
 #define NAPD_SET            pcpSet
-#define NAPD_NSET           5
+#define NAPD_NSET           6
 #define NAPD_REDRAW         pcpRedraw
 #define NAPD_TITLE          "PC"
 #define NAPD_HINT           ".ima .vfd .img"
+#define NAPD_NET(c)         pcNet(c)
 #define NAPD_KEEP           0x8000
 #define NAPD_BEFORE         (nfwKeyMode = NFW_KEYS_RAW)
 #define NAPD_START(c, f)    pcPlug(c, f)

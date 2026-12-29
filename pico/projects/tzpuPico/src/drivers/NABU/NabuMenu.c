@@ -66,6 +66,7 @@
 //                    msxspeed=1-4 | max  the MSX2's Z80: times an MSX's, or as fast as it goes (1 if not there)
 //                    msxvdp=1|2|4|8|instant  its VDP's commands (1 if not there); [turbo] in a file's name: max, instant
 //                    msxpicture=picoz80  an MSX2's picture by the picoZ80, not by a PICO9918 that is a V9938
+//                  What the main screen shows, favourites too, is in mainmenu.cfg (NabuMenuFav.inl).
 //                  timeout is in the Settings too: off, instant, 3, 5, 10, 15, 20, 30 or 60.
 //                  and is rewritten when the choice, the place or a setting changes. After a reset the browser is
 //                  where it was, after power on where it was when something was last booted. If a file was booted
@@ -137,22 +138,9 @@ static t_NabuMenu *menu = NULL;
 #define MENU_BUF    __attribute__((section(".psram.menu")))    // Core 0's, for a job: not in SRAM, which is full.
 static t_Z80CPU   *menuCpu = NULL;
 
-_Static_assert(NMENU_MAX_ENTRIES * sizeof(t_NabuMenuEntry) <= NABU_MENU_DIR_BANKS * MEMORY_PAGE_SIZE,
-               "menu listing does not fit its PSRAM banks");
-
 // ---------------------------------------------------------------------------
 // Core 0 jobs
 // ---------------------------------------------------------------------------
-static int menuCompare(const void *a, const void *b)
-{
-    const t_NabuMenuEntry *x = a, *y = b;
-    int xk = x->type == NMENU_ENT_PARENT ? 0 : x->type == NMENU_ENT_DIR ? 1 : 2;
-    int yk = y->type == NMENU_ENT_PARENT ? 0 : y->type == NMENU_ENT_DIR ? 1 : 2;
-    if (xk != yk)
-        return xk - yk;
-    return strcasecmp(x->name, y->name);
-}
-
 static bool menuIsNabu(const char *name)
 {
     const char *dot = strrchr(name, '.');
@@ -356,93 +344,7 @@ static bool menuIsSegment(const char *path)
     return base[6] == '.';
 }
 
-// One line of the ESP32's listing: "  <DIR>  name" or "  %7ld name".
-static void menuAddLine(const char *dir, char *line)
-{
-    uint8_t type;
-    char   *name;
-
-    if (menu->count >= NMENU_MAX_ENTRIES)
-        return;
-    while (*line == ' ')
-        line++;
-    if (strncmp(line, "<DIR>  ", 7) == 0)
-    {
-        type = NMENU_ENT_DIR;
-        name = line + 7;
-    }
-    else
-    {
-        unsigned long size = strtoul(line, &name, 10);
-        if (name == line || *name != ' ')
-            return;
-        name++;
-        char *cr = strchr(name, '\r');
-        if (cr != NULL)
-            *cr = '\0';
-        static char path[NMENU_PATH_LEN + NMENU_NAME_LEN] MENU_BUF;
-        snprintf(path, sizeof(path), "%s/%s", dir, name);
-        if (!menuIsImage(path) || (menuIsBin(name) && !menuIsRomSize(size) && menuFolder(path) < 0 && menuPlugin(path) == NULL))  // Else a NABU IPL (not a plugin's).
-            return;
-        type = size > menuMaxSize(path) ? NMENU_ENT_TOOBIG : NMENU_ENT_FILE;
-    }
-
-    size_t len = strlen(name);
-    if (len > 0 && name[len - 1] == '\r')
-        name[--len] = '\0';
-    if (len == 0 || name[0] == '.' || len >= NMENU_NAME_LEN)
-        return;
-    if (strlen(dir) + 1 + len >= (type == NMENU_ENT_DIR ? NMENU_DIR_LEN : NMENU_PATH_LEN))
-        return;
-
-    t_NabuMenuEntry *e = &menu->entry[menu->count++];
-    e->type = type;
-    strcpy(e->name, name);
-}
-
-static bool menuList(const char *dir)
-{
-    static char first[64];
-    uint32_t    start = 0;
-
-    // ".." in the card's root too: there it goes to the main menu (NMENU_CMD_UP fails), for a joystick.
-    menu->entry[0].type = NMENU_ENT_PARENT;
-    strcpy(menu->entry[0].name, "..");
-    menu->count = 1;
-    first[0] = 0;
-    for (;;)
-    {
-        watchdog_update();
-        int n = ESP_readDirAt(dir, start, menu->dirBuf, NMENU_DIRBUF_SIZE);
-        if (n < 0 && start == 0)
-            return false;
-        if (n <= 0)
-            break;
-
-        // An ESP32 without paging sends the first page again.
-        if (start != 0 && strncmp(first, menu->dirBuf, sizeof(first) - 1) == 0)
-            break;
-        snprintf(first, sizeof(first), "%s", menu->dirBuf);
-
-        uint32_t lines = 0;
-        for (char *p = menu->dirBuf; *p != '\0';)
-        {
-            char *nl = strchr(p, '\n');
-            if (nl == NULL)
-                break;
-            *nl = '\0';
-            menuAddLine(dir, p);
-            lines++;
-            p = nl + 1;
-        }
-        if (lines == 0 || menu->count >= NMENU_MAX_ENTRIES)
-            break;
-        start += lines;
-    }
-
-    qsort(menu->entry, menu->count, sizeof(t_NabuMenuEntry), menuCompare);
-    return true;
-}
+#include "NabuMenuList.inl"
 
 static void menuJoin(char *out, const char *dir, const char *name)
 {
@@ -467,7 +369,7 @@ static void menuCursor(uint16_t i, uint16_t top)
         menu->top = 0;
     else if (menu->top > menu->count - NMENU_ROWS)
         menu->top = menu->count - NMENU_ROWS;
-    strcpy(menu->selName, menu->entry[i].name);
+    strcpy(menu->selName, menuName(i));
 }
 
 // The first entry from there on, and around, that starts with that. -1: none.
@@ -476,7 +378,7 @@ static int menuFindFrom(uint16_t from, const char *text, size_t len)
     for (uint16_t n = 0; n < menu->count; n++)
     {
         uint16_t i = (from + n) % menu->count;
-        if (menu->entry[i].type != NMENU_ENT_PARENT && strncasecmp(menu->entry[i].name, text, len) == 0)
+        if (menuType(i) != NMENU_ENT_PARENT && strncasecmp(menuName(i), text, len) == 0)
             return i;
     }
     return -1;
@@ -499,7 +401,7 @@ static void menuFind(char key)
     menu->find[len]     = key;
     menu->find[len + 1] = '\0';
     at = menuFindFrom(0, menu->find, len + 1);
-    if (at >= 0 && len == 0 && strncasecmp(menu->entry[menu->sel].name, menu->find, 1) == 0)
+    if (at >= 0 && len == 0 && strncasecmp(menuName(menu->sel), menu->find, 1) == 0)
         at = menuFindFrom((uint16_t)(menu->sel + 1), menu->find, 1);
     if (at < 0)                                         // No such name: without that key.
     {
@@ -518,11 +420,11 @@ static void menuSeek(const char *name)
     uint16_t top = menu->top;
 
     menu->find[0] = '\0';
-    menu->sel = menu->count > 1 && menu->entry[0].type == NMENU_ENT_PARENT ? 1 : 0;
+    menu->sel = menu->count > 1 && menuType(0) == NMENU_ENT_PARENT ? 1 : 0;
     menu->top = 0;
     for (uint16_t i = 0; i < menu->count; i++)
     {
-        if (strcasecmp(menu->entry[i].name, name) != 0)
+        if (strcasecmp(menuName(i), name) != 0)
             continue;
         menuCursor(i, top);
         return;
@@ -559,11 +461,15 @@ static uint8_t menuPhysByName(const char *name)
     return NMENU_BOOT_NONE;
 }
 
+static void menuFavRead(void);
+static bool menuFavWrite(void);
+
 static void menuReadCfg(void)
 {
     char    *buf = jobBuf;
     uint8_t *p = (uint8_t *)buf;
 
+    menuFavRead();
     menu->cfgRead = true;
     menuJoin(jobName, menu->startDir, "menu.cfg");
     int len = ESP_readFile(jobName, NULL, NULL, NULL, &p, sizeof(jobBuf) - 1, false, 0);
@@ -1795,11 +1701,29 @@ static void menuJob(void *ctx)
             break;
 
         case NMENU_CMD_FILE:
+            if (menu->listKept)                         // Still there? The list is from the card's .menu/.
+            {
+                uint32_t size;
+                bool     isDir;
+                if (!ESP_fileSize(menu->choicePath, &size, &isDir))
+                {
+                    menuIndexDrop(menu->dir);
+                    menu->err = "Not there now. Open the folder again";
+                    ok = false;
+                    break;
+                }
+            }
+            // Falls through.
         case NMENU_CMD_LAST:
             if (menu->choice == NMENU_BOOT_FILE)
                 ok = menuCheckFile();
             if (ok)
                 menuSaveChoice();
+            break;
+
+        case NMENU_CMD_STAR:
+        case NMENU_CMD_MMKEY:
+            ok = menuFavWrite();
             break;
 
         case NMENU_CMD_SET:
@@ -1852,6 +1776,7 @@ static void menuStartJob(uint8_t op)
     menu->conLen  = 0;
     menu->disk    = 0;
     menu->busy    = true;
+    menu->stopList = menu->listing = false;
     if (!queue_try_add(&menuCpu->requestQueue, &msg))
     {
         menu->busy   = false;
@@ -1948,17 +1873,12 @@ static int menuCols(void)
 }
 
 // Its icon in the menu (mkmenu.py): what it would boot as, as far as its name says.
-static uint8_t menuIcon(const t_NabuMenuEntry *e)
+static uint8_t menuIconOf(const char *path)
 {
     enum { I_FOLDER = 1, I_UP, I_NABU, I_CV, I_SG, I_SMS, I_GG, I_MSX, I_MSX2, I_NES, I_PCE, I_VEC, I_ZIP, I_AGI, I_SCI,
-           I_ROM, I_DISK, I_BAS };
-    static char path[NMENU_PATH_LEN + NMENU_NAME_LEN] MENU_BUF;
-
-    if (e->type == NMENU_ENT_DIR)
-        return I_FOLDER;
-    if (e->type == NMENU_ENT_PARENT)
-        return I_UP;
-    snprintf(path, sizeof(path), "%s/%s", menu->dir, e->name);
+           I_ROM, I_DISK, I_BAS, I_SNES = 27, I_VIDEO, I_WEB, I_GAME, I_C64 };
+    if (NabuNative_IsApp(path))                         // A .nap itself (what a plugin opens: below).
+        return 26;
     if (menuIsDisk(path) || NabuDisk_IsImage(path))
         return I_DISK;
     if (menuIsBas(path))
@@ -1976,24 +1896,38 @@ static uint8_t menuIcon(const t_NabuMenuEntry *e)
         case NCON_GAL:    return I_ZIP;
         case NCON_AGI:    return I_AGI;
         case NCON_SCI:    return I_SCI;
-        case NCON_AWE:    return I_SCI;
-        case NCON_DOOM:   return I_SCI;
-        case NCON_WEB:    return I_SCI;
-        case NCON_VIDEO:  return I_SCI;
-        case NCON_TI:     return I_ROM;
-        case NCON_C64:    return I_ROM;
-        case NCON_NATIVE: return I_ROM;
+        case NCON_AWE:    return I_GAME;
+        case NCON_DOOM:   return I_GAME;
+        case NCON_WEB:    return I_WEB;
+        case NCON_VIDEO:  return I_VIDEO;
+        case NCON_TI:     return I_GAME;
+        case NCON_C64:    return NabuNative_PluginFor(path) != NULL ? I_GAME : I_C64;  // (a .prg in a folder vic20)
+        case NCON_NATIVE: return I_GAME;
         case NCON_GB:     return 25;
-        case NCON_A26:    return I_ROM;
+        case NCON_A26:    return I_GAME;
         case NCON_TEXT:   return 23;
         case NCON_XT:     return I_DISK;
-        case NCON_SNES:   return I_NES;
+        case NCON_SNES:   return I_SNES;
         default:          break;
     }
     if (menuIsRom(path))                                // An MSX cartridge, or a NABU IPL if its size says so.
         return menuIsBin(path) && menuFolder(path) < 0 ? I_ROM : I_MSX;
     return I_NABU;                                      // .nabu, .pak
 }
+
+static uint8_t menuIcon(uint32_t i)
+{
+    static char path[NMENU_PATH_LEN + NMENU_NAME_LEN] MENU_BUF;
+
+    if (menuType(i) == NMENU_ENT_DIR)
+        return 1;
+    if (menuType(i) == NMENU_ENT_PARENT)
+        return 2;
+    snprintf(path, sizeof(path), "%s/%s", menu->dir, menuName(i));
+    return menuIconOf(path);
+}
+
+#include "NabuMenuFav.inl"
 
 static void menuFail(const char *err)
 {
@@ -2265,6 +2199,25 @@ static void menuCommand(t_Z80CPU *cpu, uint8_t cmd)
         menu->stream[menu->streamLen++] = menu->phys;
         return;
     }
+    if (cmd == NMENU_CMD_ITEMS)
+    {
+        menuItemsMake((uint8_t)idx, (idx >> 8) != 0);
+        menu->streamLen = menu->streamPos = 0;
+        menu->stream[menu->streamLen++] = itemSel;
+        menu->stream[menu->streamLen++] = itemCount;
+        menu->stream[menu->streamLen++] = items[itemSel] & 15;
+        return;
+    }
+    if (cmd == NMENU_CMD_ITEM)
+    {
+        menuItemRow((uint8_t)idx);
+        return;
+    }
+    if (cmd == NMENU_CMD_MMROW)
+    {
+        menuMmRow((uint8_t)idx);
+        return;
+    }
     if (cmd == NMENU_CMD_HW)
     {
         menuHardware(cpu);
@@ -2397,6 +2350,21 @@ static void menuCommand(t_Z80CPU *cpu, uint8_t cmd)
                menu->choice >= NMENU_BOOT_ROM ? NMENU_ROM_TITLE : "Network");
         return;
     }
+    if (cmd == NMENU_CMD_PROG)                          // While it is busy too.
+    {
+        menu->streamLen = menu->streamPos = 0;
+        if (menu->busy && menu->listing && !menu->stopList)
+        {
+            snprintf(text, sizeof(text), "Reading... %lu files (Esc: stop)", (unsigned long)menu->listRead);
+            menuPut(text, menuCols() - 2, false);
+        }
+        return;
+    }
+    if (cmd == NMENU_CMD_STOP)
+    {
+        menu->stopList = true;
+        return;
+    }
     if (menu->busy)
     {
         if (cmd == NMENU_CMD_NAP)                       // After the job (one from before the reset).
@@ -2424,7 +2392,8 @@ static void menuCommand(t_Z80CPU *cpu, uint8_t cmd)
             int  cols = menuCols(), w = cols - 9 - 11;
             page[0] = '\0';
             if (menu->count > 0)
-                snprintf(page, sizeof(page), "%d/%d", menu->sel / NMENU_ROWS + 1, (menu->count + NMENU_ROWS - 1) / NMENU_ROWS);
+                snprintf(page, sizeof(page), "%d/%d%s", menu->sel / NMENU_ROWS + 1, (menu->count + NMENU_ROWS - 1) / NMENU_ROWS,
+                         menu->listCut || menu->listLong > 0 ? "+" : "");  // Not all of the folder.
             snprintf(text, sizeof(text), "/%s", menu->dir);
             int len = (int)strlen(text);
             snprintf(line, sizeof(line), " NABU-RP %s%-*.*s%10s ", len > w ? "~" : "", len > w ? w - 1 : w, len > w ? w - 1 : w,
@@ -2441,7 +2410,7 @@ static void menuCommand(t_Z80CPU *cpu, uint8_t cmd)
         case NMENU_CMD_ENTER:
         case NMENU_CMD_UP:
             if (cmd == NMENU_CMD_UP ||
-                (idx < menu->count && menu->entry[idx].type == NMENU_ENT_PARENT))
+                (idx < menu->count && menuType(idx) == NMENU_ENT_PARENT))
             {
                 if (menu->dir[0] == '\0')
                 {
@@ -2454,23 +2423,57 @@ static void menuCommand(t_Z80CPU *cpu, uint8_t cmd)
             }
             else
             {
-                if (idx >= menu->count || menu->entry[idx].type != NMENU_ENT_DIR)
+                if (idx >= menu->count || menuType(idx) != NMENU_ENT_DIR)
                 {
                     menuFail("Not a folder");
                     break;
                 }
-                menuJoin(menu->newDir, menu->dir, menu->entry[idx].name);
+                menuJoin(menu->newDir, menu->dir, menuName(idx));
             }
             menuStartJob(cmd);
             break;
 
+        case NMENU_CMD_STAR:
+            if (menuFavStar(idx))
+                menuStartJob(cmd);
+            else
+                menuFail(menu->err);
+            break;
+
+        case NMENU_CMD_MMKEY:
+            menu->failed = false;
+            if (menuMmKey((uint8_t)idx))
+                menuStartJob(cmd);
+            break;
+
+        case NMENU_CMD_FAV:
+        {
+            if ((items[itemSel] & 15) != IT_FAV && (items[itemSel] & 15) != IT_FAVDIR)
+            {
+                menuFail("Not found");
+                break;
+            }
+            const t_MenuFav *f = &favs[items[itemSel] >> 4];
+            if (f->dir)
+            {
+                strcpy(menu->newDir, f->path);
+                menuStartJob(NMENU_CMD_ENTER);
+                break;
+            }
+            strcpy(menu->choicePath, f->path);
+            menu->choice = NMENU_BOOT_FILE;
+            menu->resume = false;
+            menuStartJob(NMENU_CMD_LAST);
+            break;
+        }
+
         case NMENU_CMD_ENTRY:
             if (idx >= menu->count)
                 break;
-            menu->stream[menu->streamLen++] = menu->entry[idx].type;
-            menu->stream[menu->streamLen++] = menuIcon(&menu->entry[idx]);
-            snprintf(text, sizeof(text), "%s%s", menu->entry[idx].name,
-                     menu->entry[idx].type == NMENU_ENT_DIR ? "/" : "");
+            menu->stream[menu->streamLen++] = menuType(idx);
+            menu->stream[menu->streamLen++] = menuIcon(idx);
+            snprintf(text, sizeof(text), "%s%s", menuName(idx),
+                     menuType(idx) == NMENU_ENT_DIR ? "/" : "");
             menuPut(text, menuCols() - 5, false);
             break;
 
@@ -2478,7 +2481,7 @@ static void menuCommand(t_Z80CPU *cpu, uint8_t cmd)
             if (idx >= menu->count)
                 break;
             menu->sel = idx;
-            strcpy(menu->selName, menu->entry[idx].name);
+            strcpy(menu->selName, menuName(idx));
             break;
 
         case NMENU_CMD_TOP:
@@ -2488,10 +2491,10 @@ static void menuCommand(t_Z80CPU *cpu, uint8_t cmd)
 
         case NMENU_CMD_UNZIP:
         {
-            const char *dot = menu->sel < menu->count && (menu->entry[menu->sel].type == NMENU_ENT_FILE || menu->entry[menu->sel].type == NMENU_ENT_TOOBIG) ? strrchr(menu->entry[menu->sel].name, '.') : NULL;
+            const char *dot = menu->sel < menu->count && (menuType(menu->sel) == NMENU_ENT_FILE || menuType(menu->sel) == NMENU_ENT_TOOBIG) ? strrchr(menuName(menu->sel), '.') : NULL;
             if (dot != NULL && strcasecmp(dot, ".zip") == 0)
             {
-                menuJoin(menuUnzipPath, menu->dir, menu->entry[menu->sel].name);
+                menuJoin(menuUnzipPath, menu->dir, menuName(menu->sel));
                 menuStartJob(cmd);
             }
             else
@@ -2547,13 +2550,13 @@ static void menuCommand(t_Z80CPU *cpu, uint8_t cmd)
             break;
 
         case NMENU_CMD_FILE:
-            if (idx >= menu->count || menu->entry[idx].type == NMENU_ENT_DIR ||
-                menu->entry[idx].type == NMENU_ENT_PARENT)
+            if (idx >= menu->count || menuType(idx) == NMENU_ENT_DIR ||
+                menuType(idx) == NMENU_ENT_PARENT)
             {
                 menuFail("Not a file");
                 break;
             }
-            menuJoin(menu->choicePath, menu->dir, menu->entry[idx].name);
+            menuJoin(menu->choicePath, menu->dir, menuName(idx));
             menu->choice = NMENU_BOOT_FILE;
             menu->resume = true;
             menuStartJob(cmd);
@@ -3057,6 +3060,7 @@ uint8_t NabuMenu_Init(t_Z80CPU *cpu, t_drvIFConfig *config)
         menu = (t_NabuMenu *)calloc(1, sizeof(t_NabuMenu));
         if (menu == NULL)
             return 0;
+        favReady   = false;                             // (favs is in .psram too: nothing of it is used before)
         napPath[0] = napErr[0] = '\0';                  // In .psram, which nothing clears but main().
         menu->dirBuf = (char *)malloc(NMENU_DIRBUF_SIZE);
         if (menu->dirBuf == NULL)
@@ -3077,7 +3081,7 @@ uint8_t NabuMenu_Init(t_Z80CPU *cpu, t_drvIFConfig *config)
     }
     menuCpu = cpu;
     NabuNet_Init(cpu->_z80PSRAM->RAM);
-    menu->entry = (t_NabuMenuEntry *)&cpu->_z80PSRAM->RAM[NABU_MENU_DIR_BANK * MEMORY_PAGE_SIZE];
+    menu->list = &cpu->_z80PSRAM->RAM[NABU_MENU_DIR_BANK * MEMORY_PAGE_SIZE];
 
     const char *path = "nabu";
     if (config->ifParamCount > 0 && config->ifParam != NULL && config->ifParam[0].file != NULL &&

@@ -48,7 +48,7 @@ What several plugins share is in `napp/` itself (`napp.h` and `napp_*`) and in `
 ## What it does
 
 - **Boot menu** from the SD card, for the keyboard or a one-button joystick. Programs can also come from the network adapter
-  (HCCA) without a card.
+  (HCCA) without a card. Favourites, and what else is on the main menu, are chosen in its settings (firmware 0.332).
 - **NABU:** the network adapter, `.nabu` programs, RetroNET files, floppy and hard disk images, a virtual RomWBW card.
 - **Built in:** ColecoVision, SG-1000, Master System, Game Gear, MSX, MSX2 and a text viewer.
 - **Plugins** (`.nap` files in the card's `nabu/plugins/`), each with its source in `napp/<name>/`:
@@ -68,6 +68,7 @@ What several plugins share is in `napp/` itself (`napp.h` and `napp_*`) and in `
 | [`cpc`](pico/projects/tzpuPico/napp/cpc) | Amstrad CPC 6128, CPC Plus and GX4000 | `NabuCpc.c`, `NabuCpc*.inl` |
 | [`creativision`](pico/projects/tzpuPico/napp/creativision) | VTech CreatiVision | `NabuCrv.c` |
 | [`doom`](pico/projects/tzpuPico/napp/doom) | Doom | `NabuDoom.c`, `doom/` |
+| [`fujinet`](pico/projects/tzpuPico/napp/fujinet) | FujiNet's online games for the MSX, ColecoVision and Master System | `fujinet.c`, `Fc*.inl` |
 | [`galaga`](pico/projects/tzpuPico/napp/galaga) | Galaga | `NabuGal.c`, `galaga/` |
 | [`gauntlet`](pico/projects/tzpuPico/napp/gauntlet) | Gauntlet | `NabuGaunt.c`, `m68k.inl`, `tms5220.inl` |
 | [`gb`](pico/projects/tzpuPico/napp/gb) | Game Boy and Game Boy Color | `NabuGb.c` |
@@ -87,6 +88,11 @@ What several plugins share is in `napp/` itself (`napp.h` and `napp_*`) and in `
 | [`video`](pico/projects/tzpuPico/napp/video) | Video files | `NabuVideo.c` |
 | [`web`](pico/projects/tzpuPico/napp/web) | Web pages | `NabuWeb.c` |
 | [`zx`](pico/projects/tzpuPico/napp/zx) | ZX Spectrum 128K +2, 48K and Pentagon | `NabuZx.c`, `NabuZx*.inl` |
+
+**Online games:** `a26`, `apple2e`, `astrocade`, `atari7800`, `atari8`, `c64`, `coco3`, `fujinet`, `intv`, `lynx`, `nes`, `pc` and `zx` have a
+[FujiNet](https://fujinet.online) of their own, over the picoZ80's WiFi: FujiNet's lobby and its games, and programs from TNFS servers. No FujiNet
+and no PC are needed. The games are not included: they come from FujiNet's servers when you choose them. The sources: `napp_lobby.inl`
+(the list), `napp_tnfs.inl`, `napp_fuji.inl` (the device) and `napp_fuji*.inl` (how each machine reaches it).
 
 All of them run on the NABU's own TMS9918A. Most look better with an F18A or a PICO9918, which have more colours and a finer picture.
 
@@ -175,5 +181,6 @@ the [Z80 library](https://github.com/redcode/Z80) (Manuel Sainz de Baranda y Go√
 [ScummVM](https://www.scummvm.org) (what is known of AGI, SCI and Another World), the Parrot Cart plugins,
 [Handy](https://github.com/libretro/libretro-handy) (K. Wilkins, zlib; the Atari Lynx, by way of [parrot-plugin-lynx](https://github.com/plasticbugs/parrot-plugin-lynx)),
 [C-BIOS](http://cbios.sourceforge.net/), [BearSSL](https://bearssl.org) (Thomas Pornin),
+[FujiNet](https://github.com/FujiNetWIFI/fujinet-firmware) (GPL v3: the Atari 2600's text and pictures, with Omegamatrix's 36 character kernel; and how its devices behave),
 [DigiRain](https://github.com/eej/nabudigirain) (Erik E. Johnson, with emutyworks' fonts and a random routine by way of ARTRAG, John Hassink and
 Huey of Trilobyte), [pl_mpeg](https://github.com/phoboslab/pl_mpeg) and the Raspberry Pi Pico SDK.

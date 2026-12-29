@@ -481,10 +481,33 @@ static uint16_t romProbe(t_Z80CPU *cpu)
     return back == inv ? NABU_ROM_MIN_SIZE : NABU_ROM_MAX_SIZE;
 }
 
+// NABU's ROMs, by the sum of their first 4KB: that says the size too. romProbe() asks the motherboard's RAM, which nothing
+// else here needs: where it does not answer, a 4KB ROM seemed to have 8KB, over the RAM that NABU's code has at 1000h.
+static const char *romKnown(const uint8_t *rom, uint16_t *size, uint32_t *sum)
+{
+    static const struct { uint16_t sum, size; const char *name; } roms[] = {
+        {0x3CD9, NABU_ROM_MIN_SIZE, "Rev A"}, {0xE694, NABU_ROM_MIN_SIZE, "14"}, {0xE4E4, NABU_ROM_MIN_SIZE, "14p"},
+        {0xEB93, NABU_ROM_MIN_SIZE, "17"}, {0xDF1A, NABU_ROM_MAX_SIZE, "Rev B"}, {0xD10F, NABU_ROM_MAX_SIZE, "29"}};
+    *sum = 0;
+    for (int i = 0; i < NABU_ROM_MIN_SIZE; i++)
+        *sum += rom[i];
+    *sum &= 0xFFFF;
+    for (size_t i = 0; i < sizeof(roms) / sizeof(roms[0]); i++)
+        if (roms[i].sum == *sum)
+        {
+            *size = roms[i].size;
+            return roms[i].name;
+        }
+    // One that somebody changed: their start, C3 0A 00 07 and the version's digits ("14"; 27 and 29 have 8KB).
+    if (rom[0] == 0xC3 && rom[1] == 0x0A && rom[2] == 0x00 && rom[3] == 0x07 && (rom[4] == '1' || rom[4] == '2'))
+        *size = rom[4] == '1' ? NABU_ROM_MIN_SIZE : NABU_ROM_MAX_SIZE;
+    return NULL;
+}
+
+// name: which it is; "14 E72A": a changed one, with the sum of its first 4KB; else "?", the sum, and "/8" if it seems to
+// have 8KB.
 bool NabuPC_ReadRom(t_Z80CPU *cpu, char *name, size_t len)
 {
-    static const struct { uint16_t sum; const char *name; } roms[] = {
-        {0x3CD9, "Rev A"}, {0x00B9, "Rev B"}, {0xE694, "14"}, {0xE4E4, "14p"}, {0xEB93, "17"}, {0xBEAD, "29"}};
     uint8_t *rom = &cpu->_z80PSRAM->RAM[NABU_ROM_BANK * MEMORY_PAGE_SIZE];
     uint32_t sum = 0, odd = 0, other = 0;
     bool     same = true;
@@ -493,27 +516,29 @@ bool NabuPC_ReadRom(t_Z80CPU *cpu, char *name, size_t len)
     if (!NabuPC_OwnsRom() || !romEnabled || ramReal)
         return true;
     Z80CPU_writePhysicalIO(cpu, NABU_IO_CONTROL, controlReg & ~NABU_CTRL_ROMSEL);
-    uint16_t size  = romProbe(cpu);
+    uint16_t probed = romProbe(cpu), size = probed;
     uint8_t  first = romByte(cpu, 0, &odd);
     for (int i = 1; i < 256; i++)                       // All the same: nothing there, or not decoded.
         same = same && romByte(cpu, (uint16_t)i, &odd) == first;
     if (!same)
     {
-        for (int i = 0; i < size; i++)
+        for (int i = 0; i < NABU_ROM_MAX_SIZE; i++)     // All of it: the size is known after it.
         {
             uint8_t b = romByte(cpu, (uint16_t)i, &odd);
             other += rom[i] != b;
             rom[i] = b;
-            sum += b;
         }
+        const char *known = romKnown(rom, &size, &sum);
         iplSize = size;
-        snprintf(name, len, "?%04X", (unsigned)(sum & 0xFFFF));
-        for (size_t i = 0; i < sizeof(roms) / sizeof(roms[0]); i++)
-            if (roms[i].sum == (sum & 0xFFFF))
-                snprintf(name, len, "%s", roms[i].name);
+        if (known != NULL)
+            snprintf(name, len, "%s", known);
+        else if (rom[0] == 0xC3 && rom[3] == 0x07 && (rom[4] == '1' || rom[4] == '2') && rom[5] >= '0' && rom[5] <= '9')
+            snprintf(name, len, "%c%c %04X", rom[4], rom[5], (unsigned)sum);
+        else
+            snprintf(name, len, "?%04X%s", (unsigned)sum, size == NABU_ROM_MAX_SIZE ? "/8" : "");
     }
-    debugf("NabuPC: the NABU's ROM %s, %dKB, starts %02X %02X %02X %02X, read twice %lu, not as before %lu\r\n",
-           same ? "NOT READ" : name, size / 1024, first, romByte(cpu, 1, &odd), romByte(cpu, 2, &odd), romByte(cpu, 3, &odd),
+    debugf("NabuPC: the NABU's ROM %s, %dKB (the RAM behind it says %d), starts %02X %02X %02X %02X, read twice %lu, not as before %lu\r\n",
+           same ? "NOT READ" : name, size / 1024, probed / 1024, first, romByte(cpu, 1, &odd), romByte(cpu, 2, &odd), romByte(cpu, 3, &odd),
            (unsigned long)odd, (unsigned long)other);
     return !same;
 }
@@ -553,6 +578,8 @@ static void nabuSetupRom(t_Z80CPU *cpu, t_FlashAppConfigHeader *appConfig, t_drv
 
         Z80CPU_taskMirrorPhysicalToInternalRAM(cpu,
             ((uint32_t)NABU_ROM_BANK << 16) | 0x0000, 0x0000, romSize);
+        uint32_t sum;
+        (void)romKnown(rom, &romSize, &sum);
     }
 
     uint32_t cksum = 0;

@@ -6,11 +6,38 @@
 #define NAPP_PLUGIN
 #define NFW_QUEUE                                       // The driver has PIC_OUT: what is seen changes in the blank.
 #include "napp_fw.h"
+
+#include "drivers/NABU/NabuC64.h"
+
+// FujiNet: C64, the online games' list, TNFS servers' files.
+static const char *appCheck(const uint8_t *d, uint32_t n)
+{
+    return NabuC64_IsFile(d, n) ? NULL : "Not a C64 disk, tape or program";
+}
+static bool appWant(const char *name)
+{
+    const char *dot = strrchr(name, '.');
+    return dot != NULL && (strcasecmp(dot, ".prg") == 0 || strcasecmp(dot, ".d64") == 0 || strcasecmp(dot, ".t64") == 0);
+}
+#define NN_BIG              __attribute__((section(".psram.net")))
+#define TN_TITLE            "C64: network"
+#define TN_SERVERS          "ec.tnfs.io/c64", "fujinet.online", "apps.irata.online", NULL
+#define TN_WANT(n)          appWant(n)
+#define LB_PLATFORM         "c64"
+#define LB_MAX              0x80000
+#define LB_CHECK(name, d, n) appCheck(d, n)
+#define FN_RAWKEY           1
+#define FN_PETSCII
+#define FN_EOL              0x0D
+#include "../napp_lobby.inl"
+#include "../napp_fujiec.inl"
+#define C64_FUJI
 #include "NabuC64.c"
 
+static uint8_t *c64pRoms;
 static const char *c64Plug(t_Z80CPU *cpu, const char *file)
 {
-    uint8_t *roms = napp_alloc(0x10000);
+    uint8_t *roms = c64pRoms = napp_alloc(0x10000);
     if (roms == NULL)
         return "Not enough memory for";
     int size = 0;
@@ -27,6 +54,18 @@ static const char *c64Plug(t_Z80CPU *cpu, const char *file)
         return why;
     NabuC64_Start(cpu, roms, NMSX_CART(cpu), (uint32_t)size);
     return NULL;
+}
+
+// An online game, or a TNFS server's file: in the place of what was opened, and the C64 starts again.
+static bool c64Net(t_Z80CPU *cpu)
+{
+    if (!lbGo)
+        return false;
+    memcpy(NMSX_CART(cpu), lbData, lbSize);
+    uint32_t n = lbSize;
+    lbTake(true);
+    NabuC64_Start(cpu, c64pRoms, NMSX_CART(cpu), n);
+    return true;
 }
 
 static const char *c64pWide(void)   { return c64Narrow ? "The middle 256" : "Squeezed"; }
@@ -47,17 +86,19 @@ static const char *c64pHelp[] = {
 static const t_NappSetting c64pSet[] = {
     { "Picture", c64pWide, c64pWideDo },
     { "Joysticks", c64pSwap, c64pSwapDo },
+    LB_SETTING,
 };
 #define NAPD_HELP           ((const char *const *)c64pHelp)
 #define NAPD_SET            c64pSet
-#define NAPD_NSET           2
+#define NAPD_NSET           3
 #define NAPD_REDRAW         picRedraw
 #define NAPD_TITLE          "C64"
 #define NAPD_HINT           ".d64 .t64 .prg"
 #define NAPD_NOFILE                                     // On its own: BASIC.
-#define NAPD_KEEP           0x20000
+#define NAPD_KEEP           (0x20000 + 2 * LB_MAX + LB_WORK + FN_WORK)
 #define NAPD_BEFORE         (nfwKeyMode = NFW_KEYS_NOJOY)
 #define NAPD_START(c, f)    c64Plug(c, f)
+#define NAPD_NET(c)         c64Net(c)
 #define NAPD_LINE           NabuC64_Line
 #define NAPD_RUN            NabuC64_Run
 #include "../napp_drv.inl"

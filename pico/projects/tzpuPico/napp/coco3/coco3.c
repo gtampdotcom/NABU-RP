@@ -8,8 +8,32 @@
 #ifndef C3_LOG
 #define C3_LOG(...)     debugf(__VA_ARGS__)
 #endif
+
+// FujiNet: DriveWire, the online games' list, TNFS servers' files.
+static const char *appCheck(const uint8_t *d, uint32_t n)
+{
+    (void)d;
+    return n >= 0x8000 ? NULL : "Not a CoCo disk";
+}
+static bool appWant(const char *name)
+{
+    const char *dot = strrchr(name, '.');
+    return dot != NULL && (strcasecmp(dot, ".dsk") == 0);
+}
+#define NN_BIG              __attribute__((section(".psram.net")))
+#define TN_TITLE            "CoCo 3: network"
+#define TN_SERVERS          "fujinet.online", "apps.irata.online", NULL
+#define TN_WANT(n)          appWant(n)
+#define LB_PLATFORM         "coco"
+#define LB_MAX              0x60000
+#define LB_CHECK(name, d, n) appCheck(d, n)
+#define FN_EOL              0x0D
+#include "../napp_lobby.inl"
+#include "../napp_fujidw.inl"
+#define C3_FUJI
 #include "NabuCoco3.c"
 
+static uint8_t *cpDisk;                                 // Disk BASIC's ROM, once it is there.
 static char cpFile[MAX_IC_FILENAME_LEN + 1];
 
 // The file whole, by pieces that are asked for again if the card does not give them. NULL, or what is wrong with it.
@@ -52,6 +76,7 @@ static const char *cpPlug(t_Z80CPU *cpu, const char *file)
     int      size = 0;
     if (rom == NULL || spare == NULL || disk == NULL || room < 0x110000)
         return "Not enough memory for";
+    cpDisk = disk;
     snprintf(cpFile, sizeof(cpFile), "%s", file);
     const char *why = NabuC3_Roms(rom, NMSX_CART(cpu), NabuMenu_StartDir());
     if (why != NULL)
@@ -82,6 +107,24 @@ static const char *cpPlug(t_Z80CPU *cpu, const char *file)
     c3Dummy = spare + C3_SLOW;
     NabuC3_Start(cpu);
     return NULL;
+}
+
+static bool cpNet(t_Z80CPU *cpu)                        // The network's: a command's next step, a disk to start.
+{
+    dwPoll();
+    if (!lbGo)
+        return false;
+    uint32_t room = (MEMORY_PAGE_BANKS - NABU_MSX_CART_BANK) * (uint32_t)MEMORY_PAGE_SIZE, n = lbSize;
+    fdSave(true);                                       // What the one before it wrote.
+    memcpy(NMSX_CART(cpu), lbData, n);
+    lbTake(true);
+    cpFile[0] = 0;
+    if (c3Open(NMSX_CART(cpu), n, room, lbName) != NULL
+        || NabuC3_DiskRom(cpDisk, NMSX_CART(cpu) + ((n + 0xFFF) & ~0xFFFu), NabuMenu_StartDir()) != NULL)
+        return false;
+    NabuC3_NoFile();
+    c3Power();
+    return false;
 }
 
 static const struct { const char *name; uint8_t key; } cpKeys[] = {
@@ -173,16 +216,18 @@ static const t_NappSetting cpSet[] = {
     { "Processor (RESET)", cpCpu, cpCpuDo },
     { "Hard disk: the part", cpPart, cpPartDo },
     { "Disk: the program", cpProg, cpProgDo },
+    LB_SETTING,
     { "RESET, start it", cpPress, cpResetDo },
 };
 #define NAPD_HELP           ((const char *const *)cpHelp)
 #define NAPD_SET            cpSet
-#define NAPD_NSET           13
+#define NAPD_NSET           14
 #define NAPD_REDRAW         picRedraw
 #define NAPD_TITLE          "CoCo 3"
 #define NAPD_HINT           "a cartridge or disk in a folder named coco3"
 #define NAPD_NOFILE                                     // On its own: BASIC.
-#define NAPD_KEEP           0x80000
+#define NAPD_NET(c)         cpNet(c)
+#define NAPD_KEEP           (0x80000 + LB_WORK + FN_WORK + LB_MAX)
 #define NAPD_BEFORE         (nfwKeyMode = NFW_KEYS_NOJOY)
 #define NAPD_START(c, f)    cpPlug(c, f)
 #define NAPD_LINE           NabuC3_Line

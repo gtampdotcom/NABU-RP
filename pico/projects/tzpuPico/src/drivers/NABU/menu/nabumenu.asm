@@ -36,6 +36,8 @@ C_ROM   EQU 10
 C_POS   EQU 11
 C_TOP   EQU 12
 C_SEEK  EQU 13
+C_PROG  EQU 1Bh         ; how far the reading of a folder is
+C_STOP  EQU 1Ch         ; no more of it
 C_FIND  EQU 14
 C_GO    EQU 0Fh
 C_CFG   EQU 10h
@@ -52,9 +54,12 @@ C_NET   EQU 1Ah         ; Network files: its program (a job), then GO
 C_UNZIP EQU 18h         ; U: a .zip at the cursor unpacked to a folder (a job); else as FIND of "u"
 C_SAVER EQU 15h         ; [0,0]: its seconds (16 bit, 0 = none), minutes, name; [1,m] the minutes; [2,1/FFh] the next
                         ; or previous; [3,0] boot it
-IT_SET  EQU 7           ; the kinds of main menu item (ktab): the settings,
-IT_LAST EQU 8           ; the last choice,
-IT_NET  EQU 9           ; Network files
+C_ITEMS EQU 1Dh         ; the main menu's lines (NabuMenuFav.inl): [cursor, last]; the cursor, how many, its kind
+C_ITEM  EQU 1Eh         ; [row]: 0, text; or 1/2 (with the cursor), icon, text
+C_FAV   EQU 1Fh         ; the favourite with the cursor (a job)
+C_STAR  EQU 20h         ; [entry]: on the main menu (a job)
+C_MMKEY EQU 21h         ; [key]: the Main menu page of the Settings (a job): 1 back, 2 to the browser
+C_MMROW EQU 22h         ; [row]: its colours, text
 ST_OK   EQU 0
 ST_BUSY EQU 1
 ST_ERR  EQU 2
@@ -72,12 +77,6 @@ HWC     EQU 0E1h        ; the hardware: grey
 HWROW   EQU 20          ; CPU, RAM, video, slots: rows 20-23
 SDROW   EQU 18          ; the SD card's state, the autoboot countdown
 MAINMSG EQU 19          ; the main screen's messages
-I_SD    EQU 19
-I_NET   EQU 20
-I_ROM   EQU 16
-I_GEAR  EQU 21
-I_PLAY  EQU 22
-I_DISK  EQU 17
 MARK    EQU 3FFEh       ; 'M' and the columns while the menu is on screen, for the tests
 ROWS    EQU 22          ; entries per browser page (NMENU_ROWS): rows 1-22
 TOPROW  EQU 1
@@ -143,7 +142,8 @@ kout    DB 0            ; out,
 kq      DS 16           ; the keys
 phys    DB 0            ; the physical devices to boot: bit 0 the floppy card, 1 the hard disk card, 2 RomWBW
 nitems  DB 0            ; main menu items,
-itab    DS 10           ; their kinds
+kind    DB 0            ; the kind of the one with the cursor
+pickm   DB 0            ; the browser chooses a favourite for the Settings
 vtitle  DS 40           ; the main menu's title (C_HW): at most 37 and its 0
 idle    DW 0            ; seconds without a key
 svsec   DW 0            ; the screensaver starts after so many, 0 = none
@@ -229,6 +229,7 @@ tvkey:  in a,(P_KBDC)
 mainscr:
         xor a
         ld (inbr),a
+        ld (pickm),a
         call cls
         ld a,C_HW               ; the title with the version, the CPU, then the hardware found
         out (P_CMD),a
@@ -274,7 +275,7 @@ mainloop:
         call nz,onesec
         call getkey
         or a
-        jr z,mainloop
+        jp z,mainloop
         push af
         call cancel
         pop af
@@ -291,15 +292,16 @@ mainloop:
         ld a,9
 ml1:    ld hl,nitems
         cp (hl)
-        jr nc,mainloop
+        jp nc,mainloop
         ld (sel),a
         call drawitems
-m_go:   ld a,(sel)
-        ld e,a
-        ld d,0
-        ld hl,itab
-        add hl,de
-        ld a,(hl)               ; its kind
+m_go:   ld a,(kind)
+        cp 10
+        ld b,a
+        ld a,C_FAV              ; a favourite: a file,
+        jp z,bootjob
+        ld a,b
+        jr nc,m_dir             ; or a folder
         or a
         jp z,browse
         dec a
@@ -315,144 +317,84 @@ m_go:   ld a,(sel)
         jp nz,bootlast
         ld a,C_NET
         jp bootjob
+m_dir:  ld a,(sdst)
+        or a
+        jp nz,mainloop
+        ld a,C_FAV
+        out (P_CMD),a
+        call waitlst
+        jp z,breset
+        jp booterr
 
 m_up:   ld a,(sel)
         or a
-        jr z,mainloop
+        jp z,mainloop
         dec a
         jr m_set
 m_down: ld a,(sel)
         inc a
         ld hl,nitems
         cp (hl)
-        jr nc,mainloop
+        jp nc,mainloop
 m_set:  ld (sel),a
         call drawitems
         jp mainloop
 
-; The items: the SD card, the network, its files, the motherboard's ROM, the physical devices found, the settings, the last choice.
-mkitems:
-        ld hl,itab
-        ld (hl),0
-        inc hl
-        ld (hl),1
-        inc hl
-        ld (hl),IT_NET
-        inc hl
-        ld (hl),2
-        inc hl
-        ld a,(phys)
-        ld c,a
-        ld a,4
-        ld b,3
-mk2:    srl c
-        jr nc,mk3
-        ld (hl),a
-        inc hl
-mk3:    inc a
-        djnz mk2
-        ld (hl),a               ; IT_SET
-        inc hl
-        ld a,(last)
-        or a
-        jr z,mk4
-        ld (hl),IT_LAST
-        inc hl
-mk4:    ld de,itab
-        or a
-        sbc hl,de
-        ld a,l
-        ld (nitems),a
-        ret
-
-; From row 5, every other row; every row with physical devices (up to 9 items).
+; The items, as the driver has them (C_ITEMS): rows 5-17.
 drawitems:
-        call mkitems
-        ld hl,itab
-        ld bc,5*256+0
-di_2:   push hl
-        push bc
-        ld a,(hl)
-        ld e,a
-        add a,a
-        add a,e
-        ld e,a
-        ld d,0
-        ld hl,ktab
-        add hl,de
-        ld a,(hl)               ; icon,
-        inc hl
-        ld e,(hl)               ; text
-        inc hl
-        ld d,(hl)
-        ex de,hl
+        ld a,(sel)
+        ld l,a
+        ld a,(last)
+        ld h,a
+        call arg
+        ld a,C_ITEMS
+        out (P_CMD),a
+        in a,(P_DATA)
+        ld (sel),a
+        in a,(P_DATA)
+        ld (nitems),a
+        in a,(P_DATA)
+        ld (kind),a
+        ld b,5
+di_1:   push bc
         call item
         pop bc
-        pop hl
-        ld a,(hl)
-        cp IT_LAST
-        jr z,di_3
-        inc hl
-        inc c
         inc b
-        ld a,(phys)
-        or a
-        jr nz,di_4
-        inc b
-di_4:   ld a,(nitems)
-        cp c
-        jr nz,di_2
+        ld a,b
+        cp SDROW
+        jr c,di_1
         ret
-di_3:   inc b                   ; the name of the saved choice, below it
-        ld c,6
-        push bc
-        ld a,C_INFO
-        out (P_CMD),a
-        ld b,5
-di_1:   in a,(P_DATA)           ; count, timeout, type, MoonSound
-        djnz di_1
-        pop bc
-        call at
-        call vaddr
-        ld a,10
-        call wid
-        jp streamz
 
-; item: A icon, HL text, B row, C item number - inverse when selected: " icon text". Its number's key picks it too
-item:   ld (icon),a
-        ld a,(sel)
-        cp c
-        ld a,0
-        jr nz,item1
-        ld a,80h
-item1:  ld (attr),a
-        push bc
+; Row B: " icon text", inverse with the cursor, or a text alone.
+item:   ld a,b
+        sub 5
+        ld l,a
+        ld h,0
+        call arg
+        ld a,C_ITEM
+        out (P_CMD),a
         ld c,2
         call at
         call vaddr
-        pop bc
+        in a,(P_DATA)
+        push bc
+        sub 1
+        jr c,item4
+        jr z,item1
+        ld a,80h
+item1:  ld (attr),a
         ld a,' '
         call putc
-        ld a,(icon)
+        in a,(P_DATA)
+        ld (icon),a
         call puticon
         ld a,' '
         call putc
-        push bc
         ld a,8
         call wid
-        call putpad
+        call streamz
         pop bc
-        ld a,4
-        call setlen
-        ld a,(attr)
-        or a
-        ld a,SELC
-        jr nz,item2
-        ld a,NORMC
-item2:  push bc
-        ld c,2
-        call paint
-        pop bc
+        call rowcol
         ld a,(attr)
         or a
         jr nz,item3
@@ -465,6 +407,20 @@ item2:  push bc
 item3:  xor a
         ld (attr),a
         ret
+item4:  ld a,4
+        call wid
+        call streamz
+        pop bc
+; Row B from column 2 in the colours of attr.
+rowcol: ld a,4
+        call setlen
+        ld a,(attr)
+        or a
+        ld a,SELC
+        jr nz,item2
+        ld a,NORMC
+item2:  ld c,2
+        jp paint
 
 ; SD card state line
 drawsd: ld hl,t_reading
@@ -590,8 +546,7 @@ os1:    ld a,(cdown)
         dec a
         ld (cdown),a
         jp nz,drawcd
-        ld a,(nitems)           ; the last choice: the last item
-        dec a
+        ld a,0FFh               ; the last choice: its item, if it is shown
         ld (sel),a
         call drawitems
         pop hl                  ; not back to the main loop
@@ -623,7 +578,7 @@ drawcd: ld a,(sdst)
 ; ---------------------------------------------------------------------------
 ; Settings
 ; ---------------------------------------------------------------------------
-; 1: the columns, 2: the autoboot's seconds, 3: the screensaver, 4: its minutes, 5: back.
+; 1: the columns, 2: the autoboot's seconds, 3: the screensaver, 4: its minutes, 5: what the main menu shows, 6: back.
 ; Up and down choose; left, right, GO and the number change; GO on the screensaver tests it. (The MSX's FM sound and the MSX2's speeds are in the
 ; MSX's own menu now: TV/NABU while it runs.)
 settings:
@@ -653,7 +608,7 @@ st_loop:
         jr z,st_more
         sub '1'
         jr c,st_loop
-        cp 5
+        cp 6
         jr nc,st_loop
         ld (ssel),a
         jr st_more
@@ -666,7 +621,7 @@ st_up:  ld a,(ssel)
         dec a
         jr st_s
 st_dn:  ld a,(ssel)
-        cp 4
+        cp 5
         jr nc,st_loop
         inc a
 st_s:   ld (ssel),a
@@ -688,7 +643,7 @@ st_less:
         ld a,(ssel)
         ld l,0FFh
         cp 4
-        jp z,st_loop            ; Back: only forward
+        jp nc,st_loop           ; Main menu, Back: only forward
         or a
         jr z,st_tog
         dec a
@@ -703,7 +658,8 @@ st_more:
         ld a,(ssel)
         ld l,1
         cp 4
-        jr z,st_back
+        jp z,mmenu
+        jr nc,st_back
         or a
         jr z,st_tog
         dec a
@@ -829,8 +785,12 @@ setitm: ld hl,t_blank           ; no "needs an F18A" any more
         ld a,(cols)
         call dec8
         call sdone
-        ld hl,t_back
+        ld hl,t_main
         ld bc,13*256+4
+        call sitem1
+        call sdone
+        ld hl,t_back
+        ld bc,15*256+5
         call sitem1
         call sdone
         ld hl,t_sav
@@ -958,6 +918,78 @@ si1:    ld (attr),a
         jp puts
 
 ; ---------------------------------------------------------------------------
+; Settings, Main menu: the driver has the page (NabuMenuFav.inl), this shows it and passes the keys on.
+; ---------------------------------------------------------------------------
+mmenu:  ld a,(sdst)
+        or a
+        jp nz,st_loop
+        ld l,a                  ; 0: from the start
+mm_at:  push hl
+        xor a
+        ld (inbr),a
+        ld (pickm),a
+        call cls
+        pop hl
+mm_key: ld h,0
+        call arg
+        ld a,C_MMKEY
+        out (P_CMD),a
+        call waitjob
+        in a,(P_DATA)
+        dec a
+        ld a,4
+        jp z,st_at              ; back
+        jp p,mm_add
+        ld b,1
+mm_1:   push bc                 ; rows 1-22
+        ld l,b
+        ld h,0
+        call arg
+        ld a,C_MMROW
+        out (P_CMD),a
+        ld c,2
+        call at
+        call vaddr
+        in a,(P_DATA)
+        ld hl,mmcols
+        add a,l
+        ld l,a
+        adc a,h
+        sub l
+        ld h,a
+        ld a,(hl)
+        push af
+        cp SELC
+        ld a,80h
+        jr z,mm_2
+        xor a
+mm_2:   ld (attr),a
+        ld a,4
+        call wid
+        call streamz
+        xor a
+        ld (attr),a
+        ld a,4
+        call setlen
+        pop af
+        pop bc
+        ld c,2
+        call paint
+        inc b
+        ld a,b
+        cp 23
+        jr c,mm_1
+mm_3:   call tick
+        call getkey
+        or a
+        jr z,mm_3
+        ld l,a
+        jr mm_key
+mm_add: ld (pickm),a             ; (not 0) the browser, to choose one
+        jp browse
+mmcols: DB NORMC,SELC,TITC,HWC
+
+; ---------------------------------------------------------------------------
 ; Boot choices
 ; ---------------------------------------------------------------------------
 boothcca:
@@ -1082,6 +1114,36 @@ waitjob:
         ld b,64
         call waitsd
         or a
+        ret
+
+; The same for a folder, for as long as it takes: it says how far it is, and Esc is enough of it.
+waitlst:
+        ld b,30                 ; frames till it says
+wl1:    push bc
+        call render
+        call getkey
+        pop bc
+        cp K_BACK
+        jr nz,wl2
+        ld a,C_STOP
+        out (P_CMD),a
+wl2:    in a,(P_CMD)
+        cp ST_BUSY
+        jr nz,wl3
+        in a,(P_VDPC)           ; frame flag
+        rla
+        jr nc,wl1
+        djnz wl1
+        ld bc,MSGROW*256+1
+        call at
+        call vaddr
+        ld a,C_PROG
+        out (P_CMD),a
+        ld a,2
+        call wid
+        call streamz
+        jr waitlst
+wl3:    or a
         ret
 
 showerr:
@@ -1231,7 +1293,7 @@ held:   ld a,(rcnt)             ; C: the key is one that is held (gkheld)
 
 b_back: ld a,C_UP
         out (P_CMD),a
-        call waitjob
+        call waitlst
         jp z,breset
         call mainscr            ; already at the top, or the card has gone
         jp mainloop
@@ -1244,9 +1306,12 @@ b_ok:   ld hl,(count)
         call entry
         in a,(P_DATA)           ; 0 file, 1 folder, 2 parent, 3 file too big
         dec a
-        jr z,b_dir
+        jr z,b_fold
         dec a
         jr z,b_back             ; "..": in the card's root, to the main menu
+        ld a,(pickm)
+        or a
+        jr nz,b_star
         ld hl,(bsel)
         call arg
         ld a,C_FILE             ; the driver refuses a file too big with the reason
@@ -1255,13 +1320,37 @@ b_ok:   ld hl,(count)
         jp z,go
 b_err:  call showerr
         jp brloop
+; Chosen for the Settings: on the main menu, and back there.
+b_star: ld hl,(bsel)
+        call arg
+        ld a,C_STAR
+        out (P_CMD),a
+        call waitjob
+        jr nz,b_err
+        ld l,0FFh
+        jp mm_at
+; A folder, when one is chosen for the Settings: it, or into it?
+b_fold: ld a,(pickm)
+        or a
+        jr z,b_dir
+        ld hl,t_fold
+        call hint
+bf1:    call tick
+        call getkey
+        or a
+        jr z,bf1
+        cp K_RIGHT
+        jr z,b_star
+        cp K_OK
+        jr z,b_dir
+        jp brdraw
 b_unz:  ld a,C_UNZIP
         jr b_job
 b_dir:  ld hl,(bsel)
         call arg
         ld a,C_ENTER
 b_job:  out (P_CMD),a
-        call waitjob
+        call waitlst
         jr nz,b_err
 breset: ld a,C_SEEK             ; the driver knows where it was
         call seek
@@ -1328,10 +1417,19 @@ dlh:    ld hl,(bsel)
         xor a
         call wid
         call streamz
-        ld hl,t_blank           ; clear an old message
-        ld bc,MSGROW*256+1
+        ld a,(pickm)             ; over an old message
+        or a
+        ld hl,t_blank
+        jr z,hint
+        ld hl,t_pick
+hint:   ld bc,MSGROW*256+1
         call at
-        jp dsd2
+        call dsd2
+        ld a,2
+        call setlen
+        ld a,HWC
+        ld bc,MSGROW*256+1
+        jp paint
 dla:    ld (idx),hl             ; entry HL's row
         ld de,(top)
         or a
@@ -2288,39 +2386,13 @@ bmpreg: DB 02h,80h, 0FFh,83h, 03h,84h
 ; zip, AGI, SCI, ROM, disk, BASIC, SD card, network, gear, play
 icols:  DB 00h,0B1h,0E1h,71h,51h,91h,91h,91h,31h,31h,81h,0D1h,71h
         DB 0E1h,0B1h,0B1h,0E1h,51h,31h,0F1h,71h,0E1h,31h
-        DB 0F1h,00h,21h         ; 23: text, 24: none, 25: GB
+        DB 0F1h,00h,21h,0D1h,0E1h,0A1h,71h,31h,51h ; 23: text, 24: none, 25: GB, 26: .nap, 27: SNES, video, web, a game, C64
 
 t_title:  DB "NABU-RP",0
-t_sd:     DB "SD card",0
-t_hcca:   DB "Network",0
-t_rom:    DB "ROM",0
 t_set:    DB "Settings",0
-t_pfd:    DB "Floppy",0
-t_phd:    DB "Hard Drive",0
-t_pwbw:   DB "RomWBW card",0
-; The items' kinds (mkitems): icon, text.
-ktab:     DB I_SD
-          DW t_sd
-          DB I_NET
-          DW t_hcca
-          DB I_ROM
-          DW t_rom
-          DB I_ROM               ; (3: not used)
-          DW t_rom
-          DB I_DISK
-          DW t_pfd
-          DB I_DISK
-          DW t_phd
-          DB I_ROM
-          DW t_pwbw
-          DB I_GEAR
-          DW t_set
-          DB I_PLAY
-          DW t_last
-          DB I_NET
-          DW t_net
-t_last:   DB "Last choice:",0
-t_net:    DB "Network files",0
+t_main:   DB " Main menu: choose what it shows",0
+t_pick:   DB "Choose a file or a folder",0
+t_fold:   DB "Right: add this folder   GO: open it",0
 t_cols:   DB " Columns: ",0
 t_tmo:    DB " Autoboot: ",0
 t_sav:    DB " Screensaver: ",0

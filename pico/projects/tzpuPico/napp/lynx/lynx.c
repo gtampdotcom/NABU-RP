@@ -16,7 +16,8 @@
 //   the picture and swaps A and B, so a joystick of one button does everything.
 //   BIOS: lynxboot.img (512 bytes), the user's, in plugins/lynx/ (or the menu's folder, or the root).
 //   Cartridges: .lnx (with its header, or without), .lyx, BLL programs (.o), or a .zip with one in it.
-//   Not: the EEPROM a few games save to (they do not save), ComLynx.
+//   ComLynx has a FujiNet on it: the picoZ80's own network (napp_fujilx.inl).
+//   Not: the EEPROM a few games save to (they do not save).
 // Copyright (c) 2026 NABU persona contributors. GNU General Public License v3.0. Handy: zlib (handy/LICENSE).
 #define NAPP_PLUGIN
 #define NFW_QUEUE                                       // What is seen changes in the blank.
@@ -38,6 +39,29 @@
 #define LY_FAR
 #endif
 
+
+// FujiNet: Atari Lynx, the online games' list, TNFS servers' files.
+static const char *appCheck(const uint8_t *d, uint32_t n)
+{
+    return n > 1024 && memcmp(d, "LYNX", 4) == 0 ? NULL : "Not a Lynx cartridge";
+}
+static bool appWant(const char *name)
+{
+    const char *dot = strrchr(name, '.');
+    return dot != NULL && (strcasecmp(dot, ".lnx") == 0);
+}
+#define NN_BIG              __attribute__((section(".psram.net")))
+#define TN_TITLE            "Atari Lynx: network"
+#define TN_SERVERS          "fujinet.online", "apps.irata.online", NULL
+#define TN_WANT(n)          appWant(n)
+#define LB_PLATFORM         "lynx"
+#define LB_MAX              0x80040
+#define LB_CHECK(name, d, n) appCheck(d, n)
+#define FN_RAWKEY           1
+#define FN_EOL              0x0A
+#include "../napp_lobby.inl"
+#include "../napp_fujilx.inl"
+#define LYNX_COMLYNX
 #include "handy/handy.c"
 
 #define TMS_H           192
@@ -617,6 +641,8 @@ static void LY_HOT lyRun(void)
     uint32_t ticks = (uint32_t)(lyAcc / (60000u * 262u));
     lyAcc -= (uint64_t)ticks * (60000u * 262u);
     lynx_run(ticks);
+    lxPoll();
+    mikie_ComLynxRx();
     lyDacLine();
 }
 
@@ -746,7 +772,13 @@ static const char *lyWhy(const uint8_t *r, uint32_t size)
         return "Needs lynxboot.img in plugins/lynx/";
     snprintf(lyKey, sizeof(lyKey), "t%08lX", (unsigned long)crc32_of(r, size));
     uint32_t room = lynx_cart_room(r, size);
-    uint8_t *mem  = napp_alloc(room);
+    static uint8_t *mem;                                        // Kept for the next one, if it is no bigger.
+    static uint32_t has;
+    if (room > has)
+    {
+        mem = napp_alloc(room);
+        has = mem != NULL ? room : 0;
+    }
     if (mem == NULL)
         return "Too big for the plugin's memory";
     int e = lynx_load(r, size, lyBios, mem, room);
@@ -795,6 +827,7 @@ static void lyStart(t_Z80CPU *cpu, const uint8_t *r, uint32_t size, uint8_t *wor
     lyPics = 0;
     lyT0   = napp->micros();
     lynx_reset();
+    lxReset();
     lySeen  = 0;
     frReady = false;
     lyAcc   = 0;
@@ -880,6 +913,7 @@ static const t_NappSetting lySet[] = {
     { "Option 1", lyOpt1Name, lyOpt1Do },
     { "Option 2", lyOpt2Name, lyOpt2Do },
     { "Pause", lyPauseName, lyPauseDo },
+    LB_SETTING,
 };
 static const char *const lyHelp[] = {
     " Joystick 1, or the arrows: the d-pad",
@@ -905,7 +939,7 @@ static const char *const lyHelp[] = {
 #define NAPC_RUN            lyRunLine
 #define NAPC_HELP           lyHelp
 #define NAPC_SET            lySet
-#define NAPC_NSET           5
+#define NAPC_NSET           6
 #define NAPC_REDRAW         lyRedraw
 #define NAPC_ZIP            lyZip
 #define NAPC_BEFORE         (nfwFire = napp_cfg_get("swapbuttons", 0) != 0)

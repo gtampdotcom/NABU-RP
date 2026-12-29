@@ -1,0 +1,5 @@
+The cartridge side of an Atari 2600's FujiNet, from fujinet-firmware (https://github.com/FujiNetWIFI/fujinet-firmware,
+pico/atari-2600/firmware and pico/common), GNU General Public License v3.0: the mailbox's layout, how a store to it is
+taken, and the text and pictures that the cartridge makes for its programs. vcs_font.h is made by its tools/mkfont.py.
+The 36-column text kernel in vcs_k36.c is Omegamatrix's "36 Character Kernel (redux)" (AtariAge, 2021), which FujiNet has
+with their permission. vcs_cart.h is changed (its first line says how); the others are as they were.

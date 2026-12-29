@@ -183,7 +183,12 @@ static bool fsHave, fsOn;                               // there is a folder; it
 static bool fsHook(void);
 static bool msArmed;                                    // NabuXtMouse.inl: the same, for INT 33h's vector.
 static void msDosHook(void);
+#ifdef XT_FUJI
+static bool f5Hook(void);
+#define PC_DOS_HOOK(n) ((n) == 0xF5 ? f5Hook() : (n) == 0x21 && AX == 0x4B00 && (msArmed ? msDosHook() : (void)0, fsArmed && fsHook()))
+#else
 #define PC_DOS_HOOK(n) ((n) == 0x21 && AX == 0x4B00 && (msArmed ? msDosHook() : (void)0, fsArmed && fsHook()))
+#endif
 #ifdef NABU_HOST
 static int  pcIntLog = -1;                              // The host's: XT_INTLOG=<lines>, the INTs programs call, logged.
 static void pcIntShow(uint8_t n);
@@ -949,7 +954,7 @@ static XT_HOT int pcIrq(void)
 #define ROM_FONT        0xFA6E                          // 00h-7Fh, where a PC has them.
 #define ROM_VIDPARM     0xF0A4
 
-enum { CB_FS = 0xF0, CB_FS1, CB_FS2, CB_FS3, CB_MS, CB_MS1, CB_EMS, CB_EMS1, CB_XMS, CB_POST = 0xFE };      // 0F FF nn: the calls into C.
+enum { CB_FS = 0xF0, CB_FS1, CB_FS2, CB_FS3, CB_MS, CB_MS1, CB_EMS, CB_EMS1, CB_XMS, CB_FUJI, CB_POST = 0xFE };      // 0F FF nn: the calls into C.
 static void fsRom(void);
 static void msRom(void);
 static void xmsRom(void);
@@ -1641,6 +1646,9 @@ static void pcBiosCall(uint8_t n)
         break;
     case 0x33: int33(); break;
     case 0x67: int67(); break;
+#ifdef XT_FUJI
+    case CB_FUJI: f5Hook(); break;                        // (By its address: the CPU's own has been here already.)
+#endif
     case CB_EMS: emDevEs = cS[S_ES]; emDevBx = BX; break;
     case CB_EMS1: emDevDo(); break;
     case CB_XMS: xmsCall(); break;
@@ -1753,6 +1761,8 @@ static bool pcJobDo(void)
 
 static void pcDiskWrite(uint32_t at, uint32_t len)
 {
+    if (pcDiskPath[0] == 0)                             // The network's: only here.
+        return;
     pcJob.op  = PJ_WRITE;
     snprintf(pcJob.path, sizeof(pcJob.path), "%s", pcDiskPath);
     pcJob.at  = at;
@@ -1838,6 +1848,10 @@ static bool pcDiskLoad(void)
     pcDiskGeometry();
     return pcSpt != 0;
 }
+
+#ifdef XT_FUJI
+#include "NabuXtFuji.inl"
+#endif
 
 // ---------------------------------------------------------------------------
 // The picture

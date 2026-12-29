@@ -590,6 +590,10 @@ static uint8_t __func_in_RAM(ioRead)(uint16_t a)
     }
     else if (a >= 0x4020)
     {
+#ifdef NES_FUJI
+        if (mbOn && a >= 0x5000 && a < 0x5800)          // A FujiNet's mailbox.
+            return mbMem[a & 0x7FF];
+#endif
         v = mapRead(a);
     }
     return v;
@@ -638,6 +642,16 @@ static void __func_in_RAM(ioWrite)(uint16_t a, uint8_t v)
     {
         if (a >= 0x6000 && a < 0x8000 && wrRam != NULL)
             wrRam[a & 0x1FFF] = v;
+#ifdef NES_FUJI
+        if (mbOn && a >= 0x5000 && a < 0x6000)
+        {
+            if (a >= 0x5500 && a < 0x5520)
+                mbReg((uint8_t)a, v);
+            else if ((a & 0xFF00) == 0x5700)
+                mbTx(v);
+            return;
+        }
+#endif
         mapWrite(a, v);
     }
 }
@@ -1882,11 +1896,22 @@ void NabuNes_Start(t_Z80CPU *cpu, uint8_t *rom, uint32_t size, uint8_t *work)
     chrRam  = rom[5] == 0;
     chr     = chrRam ? work + 0x8000 : prg + prg8 * 0x2000;
     chr1    = chrRam ? (mapper == 13 || mapper == 168 ? 16 : 8) : nesChrRom(rom, size);
+    if (chrRam && (rom[7] & 0x0C) == 0x08)              // A NES 2.0 header says how much there is.
+    {
+        int n = rom[11] & 15, m = rom[11] >> 4;         // With a battery, or not.
+        n = n > m ? n : m;
+        if (n >= 8)
+            chr1 = 4u << (n > 9 ? 3 : n - 6);           // 16K, 32K: tileDirty has no more.
+    }
     chrRamFrom = chrRam ? 0 : chr1;
     if (mapper == 119)
         chr1 += 8;                                      // After the ROM.
     prgRam  = work;
-    memset(work, 0, 0xC000);
+#ifdef NES_FUJI
+    mbOn = memcmp(prg + prg8 * 0x2000u - 16, "FUJI", 4) == 0;   // FujiNet programs say so.
+    mbStart();
+#endif
+    memset(work, 0, 0x10000);
 
     memset(ram, 0, sizeof(ram));
     memset(ciram, 0, sizeof(ciram));
@@ -1961,7 +1986,7 @@ void NabuNes_Start(t_Z80CPU *cpu, uint8_t *rom, uint32_t size, uint8_t *work)
     nesTms = !NabuF18A_Present(cpu);
     if (nesTms)
     {
-        g2Init(work + 0xC000);                          // After the CHR RAM (nes.c's NAPC_WORK).
+        g2Init(work + 0x10000);                          // After the CHR RAM (nes.c's NAPC_WORK).
         for (int y = 0; y < 240; y++)
             nesTmsY[y] = -1;
         for (int ty = 0; ty < 192; ty++)

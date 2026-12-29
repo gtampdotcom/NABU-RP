@@ -8,6 +8,35 @@
 #ifndef AS_LOG
 #define AS_LOG(...)     debugf(__VA_ARGS__)
 #endif
+
+// FujiNet: its cartridge's mailbox at 3B00h, the online games' list, TNFS servers' files.
+static const char *appCheck(const uint8_t *d, uint32_t n)
+{
+    return n < 0x400 || (n > 0x2000 && ((n & 0xFFF) != 0 || memcmp(d + 0x1CFC, "FUJI", 4) != 0)) ? "Not an Astrocade cartridge" : NULL;
+}
+static bool appWant(const char *name)
+{
+    const char *dot = strrchr(name, '.');
+    return dot != NULL && (strcasecmp(dot, ".bin") == 0 || strcasecmp(dot, ".rom") == 0);
+}
+#define NN_BIG              __attribute__((section(".psram.net")))
+#define TN_TITLE            "Astrocade: network"
+#define TN_SERVERS          "fujinet.online", "apps.irata.online", NULL
+#define TN_WANT(n)          appWant(n)
+#define LB_PLATFORM         "astrocade"
+#define LB_MAX              0x72000
+#define LB_CHECK(name, d, n) appCheck(d, n)
+#define FN_EOL              0x0A
+#include "../napp_lobby.inl"
+#define MB_SIZE             0x2000                      // All of the cartridge's window.
+#define MB_DATA             0x1B00
+#define MB_SLICE            256
+#define MB_SLICES           4
+#define MB_STATUS           0x1C00
+#define MB_STATUS_END       0x1CFC
+#define MB_PROTO            2
+#include "../napp_fujimb.inl"
+#define AS_FUJI
 #include "NabuAstro.c"
 
 #define APP_ROOM(cpu)   ((MEMORY_PAGE_BANKS - NABU_MSX_CART_BANK) * (uint32_t)MEMORY_PAGE_SIZE)
@@ -42,13 +71,12 @@ static const char *appPlug(t_Z80CPU *cpu, const char *file)
     uint8_t *rom = napp_alloc(0x2000), *more = napp_alloc(0xB000), *to = NMSX_CART(cpu);
     uint32_t size = 0;
     bool     dir = false;
-    static uint8_t cart[0x2000];
     if (rom == NULL || more == NULL)
         return "Not enough memory for";
     if (!appBios(rom, to))
         return "Needs astro.bin in plugins/astrocade/";
     asBios = rom;
-    asCart = cart;
+    asCart = mbMem;
     asMore = more - 0x5000;
     if (file[0] != 0)
     {
@@ -67,6 +95,20 @@ static const char *appPlug(t_Z80CPU *cpu, const char *file)
     asExtra  = napp_cfg_get("ram", 0) != 0;
     NabuAstro_Start(cpu);
     return NULL;
+}
+
+static bool appNet(t_Z80CPU *cpu)                       // The network's: a command's next step, a cartridge to start.
+{
+    mbPoll();
+    if (!lbGo)
+        return false;
+    memcpy(NMSX_CART(cpu), lbData, lbSize);
+    lbTake(true);
+    if (asOpen(NMSX_CART(cpu), lbSize, APP_ROOM(cpu)) != NULL)
+        return false;
+    nfwClearVram();
+    NabuAstro_Start(cpu);
+    return true;
 }
 
 static const struct { const char *name; uint8_t key; } appKeys[] = {
@@ -122,16 +164,18 @@ static const t_NappSetting appSet[] = {
     { appPressSays, NULL, appPressDo },
     { "The keys are", appLetters, appLettersDo },
     { "Memory (restarts)", appRam, appRamDo },
+    LB_SETTING,
 };
 #define NAPD_HELP           ((const char *const *)(asBasic ? appHelpBasic : appHelp))
 #define NAPD_SET            appSet
-#define NAPD_NSET           7
+#define NAPD_NSET           8
 #define NAPD_REDRAW         asRedraw
 #define NAPD_PAUSE(c, on)   asQuiet(on)
 #define NAPD_TITLE          "Astrocade"
 #define NAPD_HINT           "a cartridge in a folder named astrocade"
 #define NAPD_NOFILE                                     // On its own: the console's own games.
-#define NAPD_KEEP           0x40000
+#define NAPD_NET(c)         appNet(c)
+#define NAPD_KEEP           (0x40000 + LB_WORK + FN_WORK + LB_MAX)
 #define NAPD_BEFORE         (nfwKeyMode = NFW_KEYS_NOJOY)
 #define NAPD_START(c, f)    appPlug(c, f)
 #define NAPD_LINE           NabuAstro_Line
