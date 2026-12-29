@@ -591,10 +591,8 @@ write(os.path.join(out, 'wifi.html'), page('Connecting to WiFi: NABU-RP', '''<ma
 </ol>
 <p>This green line says that it is saved:</p>
 %s
-<h2>3. Restart the ESP32</h2>
-<p>There is no Reboot button next to that line. Use the menu at the top right: <b>Reboot</b>, then <b>ESP32</b>.</p>
-%s
-<p>The NABU's own reset button is not enough: it does not restart the ESP32, which only reads the WiFi settings when it starts. Turning everything off and on again also works, but pull the USB cable out too, as it can keep the ESP32 running.</p>
+<h2>3. Restart</h2>
+<p>Turn the NABU PC off and on again.</p>
 <h2>4. Check it</h2>
 <p>Wait about half a minute, then open the WiFi Manager again, still over USB. At the top is now your network's name, and the address that your router gave the board after <b>IP (assigned)</b>:</p>
 %s
@@ -616,7 +614,6 @@ write(os.path.join(out, 'wifi.html'), page('Connecting to WiFi: NABU-RP', '''<ma
 </main>'''.replace('% in it', '%% in it') % (shot('wm-open', 'The WiFi Manager, marked in the menu on the left'),
       shot('wm-form', 'Configure WiFi: 1 Client, 2 SSID, 3 Password, 4 DHCP Mode Enabled, 5 the Save button'),
       shot('wm-saved', "Data values accepted. Press 'Reboot' to initiate network connection with the new configuration."),
-      shot('wm-reboot', 'The Reboot menu at the top right: 1 Reboot, 2 ESP32'),
       shot('wm-connected', 'WiFi Configuration with the network name, the signal and the assigned address')), '', 'Install'))
 
 tree = 'nabu\n  plugins\n' + ''.join('    %s\n%s' % (k, ''.join('      %s\n' % f[0] for f in fs)) for _, k, _, fs in sorted(ROMS, key=lambda r: r[1]))
