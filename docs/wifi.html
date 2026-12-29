@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Connecting to WiFi: NABU-RP</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><div class="wrap"><a class="logo" href="index.html">NABU<b>-RP</b></a><nav><a href="index.html#plugins">Plugins</a><a href="screensavers.html">Screensavers</a><a href="index.html#install" aria-current="page">Install</a><a href="index.html#make">Make your own</a><a href="https://github.com/gtampdotcom/NABU-RP">Source code</a></nav></div></header>
+<main class="wrap guide">
+<p class="back"><a href="index.html#install">Back to Install</a></p>
+<h1>Connecting the picoZ80 to your WiFi</h1>
+<p class="lead">With WiFi, update.nap can get new plugins from this website, and the online games work. You set it up once, on the board's own web page.</p>
+<p>WiFi is optional: USB is enough to install everything, but the online games need WiFi. The board is not radio certified, so read <a href="https://eaw.app/picoz80/#networking">the author's notes on networking</a> first.</p>
+<h2>WiFi or HCCA?</h2>
+<p>The NABU's own software does not use this WiFi. It uses the HCCA port, the network connector on the back of the NABU, with a NABU network adapter, usually a program on a PC:</p>
+<table>
+<tr><th><b>HCCA</b></th><td><b>Network</b> in the boot menu, which starts the NABU from the adapter, <b>Network files</b>, and NABU programs that go online, such as Cloud CP/M.</td></tr>
+<tr><th><b>WiFi</b></th><td>Everything else: online games in the emulators, <code>update.nap</code>, <code>web.nap</code>, and the board's web page.</td></tr>
+</table>
+<p>So keep the HCCA cable if you use NABU network software: WiFi does not replace it. <code>update.nap</code> and <code>web.nap</code> can also work over HCCA.</p>
+<h2>What you need</h2>
+<ul>
+<li>A 2.4 GHz WiFi network with WPA2 security. The board cannot use 5 GHz.</li>
+<li>A network name (SSID) and password made only of the letters A to Z, digits, and these: <code>- _ . ! ~ * ' ( )</code>. The board's page stores a space or any other sign wrongly, and then it cannot connect. If yours has one, use your router's guest network with a simple name and password.</li>
+<li>The board's USB cable, and a PC on which the board's web page opens. If it does not, start with <a href="firmware/index.html">installing the firmware</a>.</li>
+</ul>
+<h2>1. Open the WiFi Manager</h2>
+<p>Turn the NABU on and leave it in the boot menu. On your PC, open <code>http://192.168.7.1</code>. On the left, choose <b>Settings</b>, then <b>WiFi Manager</b>.</p>
+<img class="shot" src="img/wm-open.png" width="1200" height="440" alt="The WiFi Manager, marked in the menu on the left">
+<h2>2. Type in your network</h2>
+<p>Under <b>Configure WiFi</b>:</p>
+<img class="shot" src="img/wm-form.png" width="950" height="408" alt="Configure WiFi: 1 Client, 2 SSID, 3 Password, 4 DHCP Mode Enabled, 5 the Save button">
+<ol>
+<li>Choose <b>Client</b>. The board then joins your network, instead of making one of its own.</li>
+<li><b>SSID:</b> the name of your WiFi network. Capital and small letters matter.</li>
+<li><b>Password:</b> the password of your WiFi. The page shows it as you type.</li>
+<li><b>DHCP Mode:</b> choose <b>Enabled</b>, so that your router gives the board its address. Leave TX Power at 0.</li>
+<li>Press <b>Save</b>.</li>
+</ol>
+<p>This green line says that it is saved:</p>
+<img class="shot" src="img/wm-saved.png" width="950" height="146" alt="Data values accepted. Press &#x27;Reboot&#x27; to initiate network connection with the new configuration.">
+<h2>3. Restart the ESP32</h2>
+<p>There is no Reboot button next to that line. Use the menu at the top right: <b>Reboot</b>, then <b>ESP32</b>.</p>
+<img class="shot" src="img/wm-reboot.png" width="500" height="290" alt="The Reboot menu at the top right: 1 Reboot, 2 ESP32">
+<p>The NABU's own reset button is not enough: it does not restart the ESP32, which only reads the WiFi settings when it starts. Turning everything off and on again also works, but pull the USB cable out too, as it can keep the ESP32 running.</p>
+<h2>4. Check it</h2>
+<p>Wait about half a minute, then open the WiFi Manager again, still over USB. At the top is now your network's name, and the address that your router gave the board after <b>IP (assigned)</b>:</p>
+<img class="shot" src="img/wm-connected.png" width="950" height="170" alt="WiFi Configuration with the network name, the signal and the assigned address">
+<p>From now on the board's web page also opens at that address, here <code>http://192.168.1.50</code>, from any computer or phone on your WiFi. Your router can give it another address later: look here again, or set a fixed one for it in the router.</p>
+<p><b>RSSI</b> is the signal. Nearer to 0 is better: -50 is strong, -80 is weak.</p>
+<h2>5. Use it</h2>
+<p>Choose <code>update.nap</code> in the NABU's boot menu. It gets the plugins and screensavers from this website.</p>
+<h2>If it does not work</h2>
+<table>
+<tr><th>IP (assigned) stays empty</th><td>The board has not joined. Type the name and password again, and check them for spaces and signs that the board cannot store. Make sure that the network is 2.4 GHz, and that the router allows WPA2: some are set to WPA3 only.</td></tr>
+<tr><th>The name or password now has a + or % in it</th><td>It had a space or sign that the page stores wrongly. Use another network name or password, such as a guest network's.</td></tr>
+<tr><th>RSSI is -80 or lower, or it comes and goes</th><td>The signal is weak. Move the NABU or the router.</td></tr>
+<tr><th>A WiFi network called pZ80 appears</th><td>That is the board: it is still set to Access Point. Do step 2 again, with <b>Client</b>.</td></tr>
+<tr><th>Your WiFi in config.json does nothing</th><td>The board does not use the name and password there. The WiFi Manager keeps its own.</td></tr>
+</table>
+<h2>Without a USB cable</h2>
+<p>A board that has the WiFi firmware but no network yet makes a WiFi network of its own. On a phone or PC, join <code>pZ80</code> with the password <code>pZ80pZ80</code>, and open <code>http://192.168.4.1</code>. Then go on from step 1. That network is gone after step 3, so look up the board's new address in your router. Everybody can read this password here, so do not leave the board like that.</p>
+<p class="small">The WiFi Manager is part of the picoZ80's own web page, by Philip Smart. The network in the pictures is an example.</p>
+</main>
+<footer><div class="wrap">
+<p>If you're interested in a similar cool project for the ColecoVision, check out <a href="https://parrotcart.com">parrotcart.com</a>.</p>
+<p>NABU-RP is a modified derivative of the <a href="https://eaw.app">picoZ80 project</a> by Philip Smart, engineers@work (eaw.app). It is
+not the original project, and its author has not endorsed it. GNU GPL v3; <a href="https://github.com/gtampdotcom/NABU-RP#licences-and-credits">licences and credits</a>.</p>
+<p>No games and no system ROMs are included. The names of computers, consoles and games belong to their owners.</p>
+</div></footer>
+</body>
+</html>

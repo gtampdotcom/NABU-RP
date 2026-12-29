@@ -33,7 +33,8 @@
 <ol>
 <li>Choose <b>Config &gt; Editor</b>. It opens <code>config.json</code>.</li>
 <li><b>If you have not changed the board's network settings:</b> <button type="button" class="copy" data-part="all">Copy the NABU configuration</button>, then select everything in the editor and paste over it.</li>
-<li><b>If you have, for WiFi for example:</b> <button type="button" class="copy" data-part="rp2350">Copy it without the network part</button>, then select from the top of the file down to just before the line that starts with <code>"esp32":</code> and paste over that. Your network settings are in what is left. If there is no such line, use the first button and write your WiFi details in its <code>"wifi"</code> part before you save.</li>
+<li><b>If you have:</b> <button type="button" class="copy" data-part="rp2350">Copy it without the network part</button>, then select from the top of the file down to just before the line that starts with <code>"esp32":</code> and paste over that. Your network settings are in what is left. If there is no such line, use the first button.</li>
+<li>Your WiFi name and password are not in this file: <a href="../wifi.html">the WiFi Manager keeps them</a>.</li>
 <li>Press <b>Save</b>. The editor keeps the old file on the card as <code>config.json;1</code>, or the next free number.</li>
 <li>Choose <b>Actions &gt; Reload RP2350 Config</b>. The NABU restarts with the NABU-RP menu.</li>
 </ol>
@@ -42,7 +43,7 @@
 <h2>4. Get the plugins</h2>
 <p><b>Over USB:</b> upload everything in one file with the board's File Manager: <a href="../sdcard.html">how to do it, with pictures</a>.</p>
 <p><b>With a card reader:</b> <a href="../NABU-RP-sdcard.zip" download>download everything in one zip</a> and extract it onto the card.</p>
-<p><b>With WiFi:</b> <code>update.nap</code> gets them all from the NABU. WiFi is optional. It needs the author's "WiFi + USB" firmware, which is in the same update package. On some boards that is all it takes; others may not have the WiFi antenna parts fitted. The board is not radio certified, so read <a href="https://eaw.app/picoz80/#networking">the author's notes on networking</a> first.</p>
+<p><b>With WiFi:</b> <code>update.nap</code> gets them all from the NABU: <a href="../wifi.html">how to connect to WiFi, with pictures</a>. WiFi is optional. It needs the author's "WiFi + USB" firmware, which is in the same update package. The board is not radio certified, so read <a href="https://eaw.app/picoz80/#networking">the author's notes on networking</a> first.</p>
 <p>Some plugins need ROMs of the real machine, which are not included: <a href="../roms.html">which ones, and where they go</a>. Your games go in the <code>nabu</code> folder: <a href="../games.html">which folder names to use</a>.</p>
 <h2 id="sdcard">What the SD card needs</h2>
 <p>The card must be FAT32. Cards up to 32 GB are the safest choice. For the NABU, only these matter:</p>

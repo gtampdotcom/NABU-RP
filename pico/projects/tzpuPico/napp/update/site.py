@@ -454,7 +454,8 @@ if os.path.exists(fw) and float(ver) >= 0.309:
 <ol>
 <li>Choose <b>Config &gt; Editor</b>. It opens <code>config.json</code>.</li>
 <li><b>If you have not changed the board's network settings:</b> <button type="button" class="copy" data-part="all">Copy the NABU configuration</button>, then select everything in the editor and paste over it.</li>
-<li><b>If you have, for WiFi for example:</b> <button type="button" class="copy" data-part="rp2350">Copy it without the network part</button>, then select from the top of the file down to just before the line that starts with <code>"esp32":</code> and paste over that. Your network settings are in what is left. If there is no such line, use the first button and write your WiFi details in its <code>"wifi"</code> part before you save.</li>
+<li><b>If you have:</b> <button type="button" class="copy" data-part="rp2350">Copy it without the network part</button>, then select from the top of the file down to just before the line that starts with <code>"esp32":</code> and paste over that. Your network settings are in what is left. If there is no such line, use the first button.</li>
+<li>Your WiFi name and password are not in this file: <a href="../wifi.html">the WiFi Manager keeps them</a>.</li>
 <li>Press <b>Save</b>. The editor keeps the old file on the card as <code>config.json;1</code>, or the next free number.</li>
 <li>Choose <b>Actions &gt; Reload RP2350 Config</b>. The NABU restarts with the NABU-RP menu.</li>
 </ol>
@@ -463,7 +464,7 @@ if os.path.exists(fw) and float(ver) >= 0.309:
 <h2>4. Get the plugins</h2>
 <p><b>Over USB:</b> upload everything in one file with the board's File Manager: <a href="../sdcard.html">how to do it, with pictures</a>.</p>
 <p><b>With a card reader:</b> <a href="../NABU-RP-sdcard.zip" download>download everything in one zip</a> and extract it onto the card.</p>
-<p><b>With WiFi:</b> <code>update.nap</code> gets them all from the NABU. WiFi is optional. It needs the author's "WiFi + USB" firmware, which is in the same update package. On some boards that is all it takes; others may not have the WiFi antenna parts fitted. The board is not radio certified, so read <a href="https://eaw.app/picoz80/#networking">the author's notes on networking</a> first.</p>
+<p><b>With WiFi:</b> <code>update.nap</code> gets them all from the NABU: <a href="../wifi.html">how to connect to WiFi, with pictures</a>. WiFi is optional. It needs the author's "WiFi + USB" firmware, which is in the same update package. The board is not radio certified, so read <a href="https://eaw.app/picoz80/#networking">the author's notes on networking</a> first.</p>
 <p>Some plugins need ROMs of the real machine, which are not included: <a href="../roms.html">which ones, and where they go</a>. Your games go in the <code>nabu</code> folder: <a href="../games.html">which folder names to use</a>.</p>
 <h2 id="sdcard">What the SD card needs</h2>
 <p>The card must be FAT32. Cards up to 32 GB are the safest choice. For the NABU, only these matter:</p>
@@ -500,11 +501,11 @@ if os.path.exists(fw) and float(ver) >= 0.309:
 </script>'''.replace('CONFIG', CFG) % (FW, ver, FW, CFG, CFG), '../', 'Install'))
 
 # How to get all of it onto the card with the board's own File Manager. The pictures (fm-*.png) are its page.
+def shot(n, alt):
+    shutil.copyfile(os.path.join(HERE, n + '.png'), os.path.join(out, 'img', n + '.png'))
+    return '<img class="shot" src="img/%s.png" width="%d" height="%d" alt="%s">' % ((n,) + pngsize(os.path.join(HERE, n + '.png')) + (E(alt),))
 def fm(n, alt):
-    shutil.copyfile(os.path.join(HERE, 'fm-%s.png' % n), os.path.join(out, 'img', 'fm-%s.png' % n))
-    with open(os.path.join(HERE, 'fm-%s.png' % n), 'rb') as f:
-        head = f.read(24)
-    return '<img class="shot" src="img/fm-%s.png" width="%d" height="%d" alt="%s">' % (n, int.from_bytes(head[16:20], 'big'), int.from_bytes(head[20:24], 'big'), E(alt))
+    return shot('fm-' + n, alt)
 write(os.path.join(out, 'sdcard.html'), page('Filling the SD card: NABU-RP', '''<main class="wrap guide">
 <p class="back"><a href="index.html#install">Back to Install</a></p>
 <h1>Filling the SD card from your PC</h1>
@@ -512,7 +513,7 @@ write(os.path.join(out, 'sdcard.html'), page('Filling the SD card: NABU-RP', '''
 <p class="buttons"><a class="button" href="%s" download>Download the .tar (%.1f MB)</a></p>
 <p>Do not unpack it: the board does that. The board needs the <a href="firmware/index.html">NABU-RP firmware</a> to use what is in it.</p>
 <h2>1. Open the File Manager</h2>
-<p>Turn the NABU on. On your PC, open the board's web page: <code>http://192.168.7.1</code> over USB, or the board's own address if it is on your WiFi. Choose <b>File Manager</b> on the left.</p>
+<p>Turn the NABU on. On your PC, open the board's web page: <code>http://192.168.7.1</code> over USB, or the board's own address if it is <a href="wifi.html">on your WiFi</a>. Choose <b>File Manager</b> on the left.</p>
 %s
 <h2>2. Upload the .tar</h2>
 %s
@@ -557,6 +558,68 @@ write(os.path.join(out, 'sdcard.html'), page('Filling the SD card: NABU-RP', '''
               fm('upload', 'The top of the file list: 1 the line /sdcard, 2 Select File, 3 the Upload button'), TAR, TAR,
               fm('unpack', 'An orange bar: Unpacking archive on device, please wait'), fm('done', 'The file list with the new nabu and NABU-RP licences folders'),
               fm('game', 'The folder /sdcard/nabu/nes with MyGame.nes chosen'), ZIP), '', 'Install'))
+
+# How to put the board on the WiFi, with its own WiFi Manager. The pictures (wm-*.png) are its page, with an invented network.
+write(os.path.join(out, 'wifi.html'), page('Connecting to WiFi: NABU-RP', '''<main class="wrap guide">
+<p class="back"><a href="index.html#install">Back to Install</a></p>
+<h1>Connecting the picoZ80 to your WiFi</h1>
+<p class="lead">With WiFi, update.nap can get new plugins from this website, and the online games work. You set it up once, on the board's own web page.</p>
+<p>WiFi is optional: USB is enough to install everything, but the online games need WiFi. The board is not radio certified, so read <a href="https://eaw.app/picoz80/#networking">the author's notes on networking</a> first.</p>
+<h2>WiFi or HCCA?</h2>
+<p>The NABU's own software does not use this WiFi. It uses the HCCA port, the network connector on the back of the NABU, with a NABU network adapter, usually a program on a PC:</p>
+<table>
+<tr><th><b>HCCA</b></th><td><b>Network</b> in the boot menu, which starts the NABU from the adapter, <b>Network files</b>, and NABU programs that go online, such as Cloud CP/M.</td></tr>
+<tr><th><b>WiFi</b></th><td>Everything else: online games in the emulators, <code>update.nap</code>, <code>web.nap</code>, and the board's web page.</td></tr>
+</table>
+<p>So keep the HCCA cable if you use NABU network software: WiFi does not replace it. <code>update.nap</code> and <code>web.nap</code> can also work over HCCA.</p>
+<h2>What you need</h2>
+<ul>
+<li>A 2.4 GHz WiFi network with WPA2 security. The board cannot use 5 GHz.</li>
+<li>A network name (SSID) and password made only of the letters A to Z, digits, and these: <code>- _ . ! ~ * ' ( )</code>. The board's page stores a space or any other sign wrongly, and then it cannot connect. If yours has one, use your router's guest network with a simple name and password.</li>
+<li>The board's USB cable, and a PC on which the board's web page opens. If it does not, start with <a href="firmware/index.html">installing the firmware</a>.</li>
+</ul>
+<h2>1. Open the WiFi Manager</h2>
+<p>Turn the NABU on and leave it in the boot menu. On your PC, open <code>http://192.168.7.1</code>. On the left, choose <b>Settings</b>, then <b>WiFi Manager</b>.</p>
+%s
+<h2>2. Type in your network</h2>
+<p>Under <b>Configure WiFi</b>:</p>
+%s
+<ol>
+<li>Choose <b>Client</b>. The board then joins your network, instead of making one of its own.</li>
+<li><b>SSID:</b> the name of your WiFi network. Capital and small letters matter.</li>
+<li><b>Password:</b> the password of your WiFi. The page shows it as you type.</li>
+<li><b>DHCP Mode:</b> choose <b>Enabled</b>, so that your router gives the board its address. Leave TX Power at 0.</li>
+<li>Press <b>Save</b>.</li>
+</ol>
+<p>This green line says that it is saved:</p>
+%s
+<h2>3. Restart the ESP32</h2>
+<p>There is no Reboot button next to that line. Use the menu at the top right: <b>Reboot</b>, then <b>ESP32</b>.</p>
+%s
+<p>The NABU's own reset button is not enough: it does not restart the ESP32, which only reads the WiFi settings when it starts. Turning everything off and on again also works, but pull the USB cable out too, as it can keep the ESP32 running.</p>
+<h2>4. Check it</h2>
+<p>Wait about half a minute, then open the WiFi Manager again, still over USB. At the top is now your network's name, and the address that your router gave the board after <b>IP (assigned)</b>:</p>
+%s
+<p>From now on the board's web page also opens at that address, here <code>http://192.168.1.50</code>, from any computer or phone on your WiFi. Your router can give it another address later: look here again, or set a fixed one for it in the router.</p>
+<p><b>RSSI</b> is the signal. Nearer to 0 is better: -50 is strong, -80 is weak.</p>
+<h2>5. Use it</h2>
+<p>Choose <code>update.nap</code> in the NABU's boot menu. It gets the plugins and screensavers from this website.</p>
+<h2>If it does not work</h2>
+<table>
+<tr><th>IP (assigned) stays empty</th><td>The board has not joined. Type the name and password again, and check them for spaces and signs that the board cannot store. Make sure that the network is 2.4 GHz, and that the router allows WPA2: some are set to WPA3 only.</td></tr>
+<tr><th>The name or password now has a + or % in it</th><td>It had a space or sign that the page stores wrongly. Use another network name or password, such as a guest network's.</td></tr>
+<tr><th>RSSI is -80 or lower, or it comes and goes</th><td>The signal is weak. Move the NABU or the router.</td></tr>
+<tr><th>A WiFi network called pZ80 appears</th><td>That is the board: it is still set to Access Point. Do step 2 again, with <b>Client</b>.</td></tr>
+<tr><th>Your WiFi in config.json does nothing</th><td>The board does not use the name and password there. The WiFi Manager keeps its own.</td></tr>
+</table>
+<h2>Without a USB cable</h2>
+<p>A board that has the WiFi firmware but no network yet makes a WiFi network of its own. On a phone or PC, join <code>pZ80</code> with the password <code>pZ80pZ80</code>, and open <code>http://192.168.4.1</code>. Then go on from step 1. That network is gone after step 3, so look up the board's new address in your router. Everybody can read this password here, so do not leave the board like that.</p>
+<p class="small">The WiFi Manager is part of the picoZ80's own web page, by Philip Smart. The network in the pictures is an example.</p>
+</main>'''.replace('% in it', '%% in it') % (shot('wm-open', 'The WiFi Manager, marked in the menu on the left'),
+      shot('wm-form', 'Configure WiFi: 1 Client, 2 SSID, 3 Password, 4 DHCP Mode Enabled, 5 the Save button'),
+      shot('wm-saved', "Data values accepted. Press 'Reboot' to initiate network connection with the new configuration."),
+      shot('wm-reboot', 'The Reboot menu at the top right: 1 Reboot, 2 ESP32'),
+      shot('wm-connected', 'WiFi Configuration with the network name, the signal and the assigned address')), '', 'Install'))
 
 tree = 'nabu\n  plugins\n' + ''.join('    %s\n%s' % (k, ''.join('      %s\n' % f[0] for f in fs)) for _, k, _, fs in sorted(ROMS, key=lambda r: r[1]))
 gamerows = ''.join('<tr id="%s"><th>%s</th><td><code>nabu/%s</code></td><td>%s</td><td>%s</td><td>%s</td></tr>\n' % (
@@ -621,7 +684,7 @@ write(os.path.join(out, 'index.html'), page('NABU-RP: plugins for the NABU PC', 
 </div></section>
 <section class="wrap" id="plugins">
 <h2>Plugins</h2>
-<p><b>Online games:</b> with the picoZ80 on your WiFi, FujiNet's games can be played in the <a href="plugins/fujinet/index.html">MSX, ColecoVision and Master System</a>, and from the menu (TV/NABU) of the Apple IIe, Atari 2600, 7800, 800XL and Lynx, Astrocade, Commodore 64, CoCo 3, Intellivision, NES, PC and ZX Spectrum. A FujiNet is not needed.</p>
+<p><b>Online games:</b> with the picoZ80 <a href="wifi.html">on your WiFi</a>, FujiNet's games can be played in the <a href="plugins/fujinet/index.html">MSX, ColecoVision and Master System</a>, and from the menu (TV/NABU) of the Apple IIe, Atari 2600, 7800, 800XL and Lynx, Astrocade, Commodore 64, CoCo 3, Intellivision, NES, PC and ZX Spectrum. A FujiNet is not needed.</p>
 <div class="find" hidden><div class="chips" role="group" aria-label="Type">%s</div>
 <label>Search <input type="search" id="q" autocomplete="off"></label></div>
 <p class="small" id="none" role="status"></p>
@@ -632,7 +695,7 @@ write(os.path.join(out, 'index.html'), page('NABU-RP: plugins for the NABU PC', 
 <h2>Install</h2>
 <ol class="steps">
 <li><h3>Put NABU-RP on the board</h3><p>Over USB, from your PC: <a href="firmware/index.html">how to install it</a>. Then put <a href="update.nap" download>update.nap</a> in the SD card's <code>nabu</code> folder.</p></li>
-<li><h3>Run update.nap on the NABU</h3><p>If the picoZ80 is on your WiFi, choose update.nap in the boot menu. It lists the plugins here and what is on your card.</p></li>
+<li><h3>Run update.nap on the NABU</h3><p>If the picoZ80 is <a href="wifi.html">on your WiFi</a>, choose update.nap in the boot menu. It lists the plugins here and what is on your card.</p></li>
 <li><h3>Get them all</h3><p>Choose "Get all new and updated". Run it again whenever you want the latest.</p></li>
 </ol>
 <p>No WiFi, or rather do it by hand? Upload one file with the board's File Manager, over USB: <a href="sdcard.html">how to do it, with pictures</a>. Or, with a card reader, <a href="NABU-RP-sdcard.zip" download>download the zip</a> (%.1f MB) and extract it onto the SD card. Both have %s, in their folders, a folder for each machine's games and one for its system ROMs. Or take one plugin from its page and put it in <code>nabu/plugins</code>. The boot menu then opens that plugin's files by itself.</p>

@@ -147,7 +147,7 @@ The result is `build/gb/gb.nap`. Plugins can be built without the Pico SDK and w
 longer connects to the older versions of it. Follow the
 [ESP32 update package](https://eaw.app/picoz80-usermanual/#esp32-update-package) section of the picoZ80 User Manual (you need
 4.24 or later) until the board's web page opens on your PC at `http://192.168.7.1`. USB is enough for everything below. WiFi is
-optional: it needs the "WiFi + USB" firmware from the same package, and some boards may not have the antenna parts fitted. Read
+optional: it needs the "WiFi + USB" firmware from the same package. Read
 the author's [notes on networking](https://eaw.app/picoz80/#networking) first, as the board is not radio certified.
 
 Then keep a copy of your SD card and your `config.json`.

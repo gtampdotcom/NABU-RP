@@ -47,6 +47,7 @@ NabuIplRoms.h
 !/docs/roms.html
 !/docs/games.html
 !/docs/sdcard.html
+!/docs/wifi.html
 !/docs/screensavers.html
 !/docs/plugins/*/index.html
 Trumbowyg-main.zip
@@ -93,6 +94,7 @@ __pycache__/
 *.sta
 *.png
 !/pico/projects/tzpuPico/napp/update/fm-*.png
+!/pico/projects/tzpuPico/napp/update/wm-*.png
 !/docs/img/*.png
 !/pico/projects/tzpuPico/napp/*/screen.png
 !/pico/projects/tzpuPico/napp/savers/*.png
