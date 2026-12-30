@@ -1,5 +1,5 @@
 // NabuI8048.inl - the Intel 8048 for NabuOdyssey2.c, by the instruction.
-//   Included twice: the first time without MGET, for M8 alone. Before the second: MGET(address), MXGET(a), MXPUT(a, v), MP1(v), MP2(v) (written), MP2IN(), MBUSIN(), MT1(), MBURN(cycles) (time goes on, the
+//   Included twice: the first time without MGET, for M8 alone. Before the second: MGET(address), MXGET(a), MXPUT(a, v), MP1(v), MP2(v) (written), MP2IN(), MBUSIN(), MT0(), MT1(), MBURN(cycles) (time goes on, the
 //   timer's too: it calls m8Count()), M_HOT.
 // Copyright (c) 2026 NABU persona contributors. GNU General Public License v3.0.
 #ifndef MGET
@@ -212,8 +212,8 @@ static void M_HOT m8Step(void)                          // An instruction, and b
         break;
     case 0x65: M8.count = 0; break;
     case 0x16: m8If(M8.tFlag); M8.tFlag = false; break;
-    case 0x26: m8If(true); break;                       // T0 is low: nothing is there.
-    case 0x36: m8If(false); break;
+    case 0x26: m8If(!MT0()); break;
+    case 0x36: m8If(MT0()); break;
     case 0x46: m8If(!MT1()); break;
     case 0x56: m8If(MT1()); break;
     case 0x76: m8If(M8.f1); break;

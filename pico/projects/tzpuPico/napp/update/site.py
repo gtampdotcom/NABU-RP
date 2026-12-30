@@ -251,7 +251,7 @@ ROMS = [
         ('msx2.rom', 32768, '6103b39f1e38d1aa2d84b1c3219c44f1abb5436e', 'An MSX2\'s BIOS and BASIC (Philips NMS 8250)'),
         ('msx2ext.rom', 16384, '5c1f9c7fb655e43d38e5dd1fcc6b942b2ff68b02', 'The same MSX2\'s extension ROM'),
         ('nextor.rom', 131072, 'd03ea188cb0d6cfcb07a02fcc8ec01896a3a7fb7', 'Optional, for disks: Nextor 2.1.4 for the Sunrise IDE')]),
-    ('Odyssey 2', 'odyssey2', 'MAME\'s <code>odyssey2.zip</code> in the same folder works in place of the file.', [
+    ('Odyssey 2', 'odyssey2', 'MAME\'s <code>odyssey2.zip</code> in the same folder works in place of the file. Optional, for The Voice: O2EM\'s recordings, <code>E480.WAV</code> to <code>EE96.WAV</code>, in a folder <code>voice</code> in there, or its speech ROMs, <code>sp0256b-019.bin</code> (2K) and <code>spr128-003.bin</code> (16K), next to <code>o2rom.bin</code>.', [
         ('o2rom.bin', 1024, 'b2e1955d957a475de2411770452eff4ea19f4cee', 'The console\'s BIOS')]),
     ('Ohio Scientific C1P', 'c1p', 'MAME\'s <code>c1p.zip</code> in the same folder works in place of the files.', [
         ('basus01.u9', 2048, 'b41bf24b4470b6e969d32fe48d604637276f846e', 'BASIC, 1 of 4'),

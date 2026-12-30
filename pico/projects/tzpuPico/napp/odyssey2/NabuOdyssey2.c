@@ -1,7 +1,7 @@
 // NabuOdyssey2.c - the Magnavox Odyssey 2 (1978; Philips Videopac G7000) for the NABU picoZ80 (odyssey2.c: its plugin).
 //   The 8048 at 5.37 MHz (NabuI8048.inl), 15 clocks a cycle; the 8244: the grid, 12 characters and 4 groups of 4, 4 sprites, what
 //   touches what, and the sound, 24 bits that go round; 128 bytes of RAM, two joysticks, the keyboard.
-//   Cartridges: 2K to 8K by the ports, 3K banks, 16K with a latch, and FujiNet's: 1K and pages of 2K, its mailbox at F20h.
+//   The Voice (NabuVoice.inl). Cartridges: 2K to 8K by the ports, 3K banks, 16K with a latch, 4 in 1 Row's, and FujiNet's: 1K and pages of 2K, its mailbox at F20h.
 //   What the hardware does is from MAME's src/mame/philips/odyssey2.cpp and src/devices/video/i8244.cpp (BSD-3-Clause; Peter Trauner,
 //   Wilbert Pol, hap; thanks to Kevin Horton), and so are the character shapes that are in the 8244.
 // Copyright (c) 2026 NABU persona contributors. GNU General Public License v3.0.
@@ -27,6 +27,7 @@
 
 #define O2_ALL          263                             // Lines of 455 dots of 7.16 MHz; a cycle is 20 of them.
 #define O2_WIDE         455
+#define O2_EU_LINES     313                             // Europe's: 456 dots of 7.09 MHz, a cycle is 18 of them.
 #define O2_HBLANK       366                             // Here the beam goes back: our line is drawn, and the sound goes on.
 #define O2_VBLANK       242
 
@@ -39,6 +40,8 @@ static uint8_t        o2Latch, o2Reg, o2Page;
 static uint16_t       o2Win, o2Poke;
 static uint8_t        inKeys[8], inStick[2];            // Pressed is 1: up right down left button.
 static bool           o2On;
+static bool           o2Eu;                             // A Videopac's 50 pictures a second, by these:
+static int            o2Lines = O2_ALL, o2Wide = O2_WIDE, o2Each = 20, o2Gate = 413, o2HEnd = 453, o2VEnd;
 static int            o2Line, o2Dot;
 static uint32_t       o2Frames;
 
@@ -47,12 +50,16 @@ static uint8_t        vStatus, vTouch, vBeamX, vBeamY;  // The registers A1, A2,
 static uint8_t        vWas[O2_WIDE + 64], vOver[O2_WIDE + 64], vDot[O2_WIDE + 64];
 static uint8_t        sSlow, sCount;
 static bool           sNew, sDue;
+static bool           o2Four;                           // Videopac 40's 4K: its first 1K is data, read through the port 2.
+#include "NabuVoice.inl"
 
 // ---------------------------------------------------------------------------
 // The cartridge
 // ---------------------------------------------------------------------------
 static void O2_HOT o2Map(void)                          // The ports 10 and 11 choose the bank; both are 1 at a reset: the last.
 {
+    if (o2Four)
+        return;
     int            b = M8.p1 & 3;
     uint32_t       n = o2Bank > 0 ? o2Size / o2Bank : 0;
     const uint8_t *p;
@@ -142,7 +149,7 @@ static uint8_t O2_HOT vMirror(uint8_t a)
 static int O2_HOT vBeam(void)
 {
     int v = o2Line == 0 && o2Dot < O2_HBLANK ? O2_ALL : o2Line;
-    if (o2Dot >= 413)
+    if (o2Dot >= o2Gate)
         v++;
     return v > O2_ALL ? O2_ALL : v;
 }
@@ -153,7 +160,7 @@ static uint8_t O2_HOT vGet(uint8_t a)
     switch (a)
     {
     case 0xA1:
-        v = (uint8_t)(vStatus | (o2Dot >= 225 && o2Dot < 413 && vBeam() <= O2_VBLANK ? 1 : 0) | (vReg[0xA0] & 2));
+        v = (uint8_t)(vStatus | (o2Dot >= 225 && o2Dot < o2Gate && vBeam() <= O2_VBLANK ? 1 : 0) | (vReg[0xA0] & 2));
         M8.irq  = false;
         vStatus &= 0x33;
         return v;
@@ -237,7 +244,7 @@ static void O2_HOT vMajor(int line)
     {
         const uint8_t *o = vReg + 0x40 + q * 16;
         int y = o[0];
-        if (y < 14 || line < y)
+        if ((y < 14 && !o2Eu) || line < y)
             continue;
         int high = 7 - (((y >> 1) + o[14]) & 7);        // As high as its last one.
         if (line >= y + (high == 0 ? 8 : high) * 2)
@@ -249,7 +256,7 @@ static void O2_HOT vMajor(int line)
     {
         const uint8_t *o = vReg + 0x10 + i * 4;
         int y = o[0];
-        if (y < 14 || line < y)
+        if ((y < 14 && !o2Eu) || line < y)
             continue;
         int high = 7 - (((y >> 1) + o[2]) & 7);
         if (line >= y + (high == 0 ? 8 : high) * 2)
@@ -305,6 +312,9 @@ static void O2_HOT vGrid(int line)
 
 #define O2_TOP          1                               // Our first line, and the first dot of it: 4 of theirs are 3 of the NABU's.
 #define O2_LEFT         2
+static uint8_t        euPic[PIC_LINES][256] __attribute__((section(".psram.o2eu")));   // Europe's picture, till it is whole.
+static bool           euReady;
+static uint32_t       euPace;
 static void O2_HOT vDraw(int line)
 {
     uint8_t v = vReg[0xA3], ground = (uint8_t)((v >> 3 & 1) << 2 | (v >> 4 & 1) << 1 | (v >> 5 & 1)), light = M8.p1 & 0x80 ? 0 : 8;
@@ -322,7 +332,7 @@ static void O2_HOT vDraw(int line)
     }
     if (line < O2_TOP || line >= O2_TOP + PIC_LINES)
         return;
-    uint8_t       *to = picBuf[line - O2_TOP];
+    uint8_t       *to = o2Eu ? euPic[line - O2_TOP] : picBuf[line - O2_TOP];
     const uint8_t *from = vDot + O2_LEFT;
     for (int i = 0; i < 85; i++, from += 4, to += 3)
     {
@@ -375,6 +385,7 @@ static void O2_HOT sLine(void)
     }
     if (!(how & 0x80))
         boxPut(8, 0);
+    voLine();
 }
 
 // ---------------------------------------------------------------------------
@@ -387,6 +398,8 @@ static uint8_t O2_HOT o2InX(uint8_t a)
         v &= o2Ram[a];
     if ((M8.p1 & 0x48) == 0)
         v &= vGet(a);
+    if (o2Four && (M8.p1 & 2))
+        v &= o2File[(M8.p2 & 15) << 8 | a];
     return v;
 }
 static void O2_HOT o2OutX(uint8_t a, uint8_t v)
@@ -402,6 +415,8 @@ static void O2_HOT o2OutX(uint8_t a, uint8_t v)
             o2Latch = v;
             o2Map();
         }
+        else if (!mbOn)
+            voPut(a, v);
     }
     if (!(M8.p1 & 8))
         vPut(a, v);
@@ -420,9 +435,9 @@ static uint8_t O2_HOT o2InBus(void)
 }
 static uint8_t O2_HOT o2T1(void)                        // The beam goes back, or it is under the picture.
 {
-    if ((o2Line == O2_VBLANK && o2Dot >= O2_HBLANK - 1) || o2Line > O2_VBLANK || (o2Line == 0 && o2Dot < O2_HBLANK))
+    if ((o2Line == O2_VBLANK && o2Dot >= O2_HBLANK - 1) || (o2Line > O2_VBLANK && o2Line != o2VEnd) || (o2Line == o2VEnd && o2Dot < O2_HBLANK))
         return 1;
-    return o2Dot >= O2_HBLANK && o2Dot < 453;
+    return o2Dot >= O2_HBLANK && o2Dot < o2HEnd;
 }
 static void o2Burn(int cycles);
 #define MGET(a)         o2Get((uint16_t)(a))
@@ -432,6 +447,7 @@ static void o2Burn(int cycles);
 #define MP2(v)          (void)(v)
 #define MP2IN()         o2InP2()
 #define MBUSIN()        o2InBus()
+#define MT0()           voT0()
 #define MT1()           o2T1()
 #define MBURN(n)        o2Burn(n)
 #define M_HOT           O2_HOT
@@ -442,22 +458,23 @@ static void O2_HOT o2Burn(int cycles)                   // Time goes on.
     if (M8.count != 0)
         m8Count(cycles);
     int was = o2Dot;
-    o2Dot += cycles * 20;
+    o2Dot += cycles * o2Each;
     if (was < O2_HBLANK && o2Dot >= O2_HBLANK)
     {
         if (o2Line <= O2_VBLANK)
             vDraw(o2Line);
         if (o2Line == O2_VBLANK)
         {
+            euReady  = o2Eu;
             vStatus |= 8;
             M8.irq = true;
         }
         sLine();
     }
-    if (o2Dot >= O2_WIDE)
+    if (o2Dot >= o2Wide)
     {
-        o2Dot -= O2_WIDE;
-        if (++o2Line >= O2_ALL)
+        o2Dot -= o2Wide;
+        if (++o2Line >= o2Lines)
         {
             o2Line = 0;
             o2Frames++;
@@ -536,10 +553,25 @@ static void o2Power(void)
     o2Page  = o2Reg = o2Latch = 0;
     o2Win   = o2Poke = 0;
     o2Frames = 0;
+    voReset();
+    voNow   = voLast = 0;
+    voUp    = false;
     if (mbOn)
         mbStart();
     m8Table();
     m8Reset();
+}
+
+static void o2Tv(bool eu)
+{
+    o2Eu    = eu;
+    o2Lines = eu ? O2_EU_LINES : O2_ALL;
+    o2Wide  = eu ? 456 : O2_WIDE;
+    o2Each  = eu ? 18 : 20;
+    o2Gate  = eu ? 414 : 413;
+    o2HEnd  = eu ? 454 : 453;
+    o2VEnd  = eu ? 312 : 0;
+    memset(euPic, 0, sizeof(euPic));
 }
 
 static bool o2IsApp(const uint8_t *d, uint32_t n)       // FujiNet's 1K and pages of 2K.
@@ -559,7 +591,11 @@ static void o2Cart(uint8_t *d, uint32_t n)
     o2Bank = o2IsApp(d, n) ? 0 : n % 0xC00 == 0 ? 0xC00 : 0x800;
     mbOn   = o2Bank == 0 || memcmp(d + n - o2Bank + (o2Bank == 0xC00 ? 0xB2C : 0x72C), "FUJI", 4) == 0;
     o2Rd[0] = o2Bios;
-    debugf("Odyssey2: cartridge %u bytes, crc %08x, banks of %u%s", (unsigned)n, (unsigned)boxCrc(d, n), (unsigned)o2Bank, mbOn ? ", a FujiNet program" : "");
+    uint32_t crc = boxCrc(d, n);
+    o2Four = crc == 0x3BFEF56Bu || crc == 0x7C747245u || crc == 0x9B5E9356u || crc == 0xAFB23F89u;      // (Musician is one.)
+    if (o2Four)
+        o2Rd[1] = d + 0x400, o2Rd[2] = d + 0x800, o2Rd[3] = d + 0xC00;
+    debugf("Odyssey2: cartridge %u bytes, crc %08x, banks of %u%s", (unsigned)n, (unsigned)crc, (unsigned)o2Bank, mbOn ? ", a FujiNet program" : "");
 }
 
 // ---------------------------------------------------------------------------
@@ -574,9 +610,27 @@ void O2_HOT NabuO2_Line(t_Z80CPU *cpu)
     if (!o2On || !picStep(cpu))
         return;
     PIC_LINE(cpu);
-    int want = (picY + 2) % 262;                        // Its line is the picture's: a short frame of the NABU's runs those
-    while (o2Line != want)                              // that it misses at once.
-        m8Step();
+    if (o2Eu)
+    {
+        euPace += 15557;                                // Its lines a second; the NABU's are 60 times 262: now and then there is none.
+        if (euPace >= 15720)
+        {
+            euPace -= 15720;
+            for (int line = o2Line; o2Line == line;)
+                m8Step();
+        }
+        if (euReady && picY == 239)
+        {
+            euReady = false;
+            memcpy(picBuf, euPic, sizeof(picBuf));
+        }
+    }
+    else
+    {
+        int want = (picY + 2) % 262;                    // Its line is the picture's: a short frame of the NABU's runs those
+        while (o2Line != want)                          // that it misses at once.
+            m8Step();
+    }
     if (picY == 240)
     {
 #ifdef PIC_TMS

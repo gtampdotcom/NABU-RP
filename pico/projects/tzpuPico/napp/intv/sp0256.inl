@@ -30,7 +30,11 @@ typedef struct
     bool     interp;
 } t_SpFilt;
 
+// SP_ROM_AT(i): optional, the byte at i of its 64K (the Odyssey 2's Voice).
+
+#ifndef SP_ROM_AT
 static const uint8_t *spRomV;                   // 2K at 1000h; NULL: no Intellivoice.
+#endif
 static t_SpFilt  spF;
 static bool      spSilent, spHalted;
 static uint16_t  spLrq;
@@ -144,8 +148,12 @@ static inline uint32_t spBitrev32(uint32_t v)
 
 static inline uint32_t spRomAt(uint32_t i)
 {
+#ifdef SP_ROM_AT
+    return SP_ROM_AT(i);
+#else
     i &= 0xFFFF;
     return i >= 0x1000 && i < 0x1800 ? spRomV[i - 0x1000] : 0;
+#endif
 }
 
 static inline int16_t spIq(uint8_t x)
