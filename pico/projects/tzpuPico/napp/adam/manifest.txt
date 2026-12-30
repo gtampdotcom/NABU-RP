@@ -1,0 +1,5 @@
+# What the Coleco Adam opens when it is in the menu's plugins/ folder (see NabuApp.h). Started by itself: its menu, for the online games.
+version=0.1
+ext=.ddp
+folder=adam coleco-adam colecoadam
+folderext=.ddp .dsk .zip

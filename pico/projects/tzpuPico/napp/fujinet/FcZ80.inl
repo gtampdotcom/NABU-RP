@@ -1,6 +1,6 @@
 // FcZ80.inl - a Z80 by the T-state, without delays. From napp/zx/NabuZxZ80.inl (there: with the Spectrum's).
 // Before including it: ZGET(a), ZPUT(a, v), ZIN(port), ZOUT(port, v) (they add their time), ZACK() (an interrupt's vector),
-// ZTRAP(op) (ED FC to ED FF: the emulator's own), ZM1 (T-states more for an opcode: an MSX's), Z_HOT.
+// ZIM0 (optional: IM 0 runs the RST that ZACK() gives), ZRETI() (optional: a RETI, for the Z80's own chips), ZTRAP(op) (ED FC to ED FF: the emulator's own), ZM1 (T-states more for an opcode: an MSX's), Z_HOT.
 // z80Run(until) runs to z.t >= until; z.irq: its INT line; z.nmi: an NMI is to come.
 // Copyright (c) 2026 NABU persona contributors. GNU General Public License v3.0.
 
@@ -251,6 +251,10 @@ static void Z_HOT zEd(void)
             case 5:
                 z.pc   = z.wz.w = zPop();
                 z.iff1 = z.iff2;
+#ifdef ZRETI
+                if (n == 1)
+                    ZRETI();
+#endif
                 return;
             case 6:
                 z.im = (n & 3) < 2 ? 0 : (uint8_t)((n & 3) - 1);
@@ -476,6 +480,11 @@ static void Z_HOT zInt(void)
     uint8_t vec = ZACK();
     z.t += 7;
     zPush(z.pc);
+#ifdef ZIM0
+    if (z.im == 0)                                      // An RST, on the bus.
+        z.pc = vec & 0x38;
+    else
+#endif
     z.pc = z.im == 2 ? zRd16((uint16_t)((z.i << 8) | vec)) : 0x38;
     z.wz.w = z.pc;
 }

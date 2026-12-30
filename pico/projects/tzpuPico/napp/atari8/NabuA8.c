@@ -21,6 +21,7 @@
 //                  DOS does. Cartridges: 8K, 16K, and XEGS's of 32K to 1M (.car, .rom, .bin).
 //                  Keys: the NABU's are the Atari's. The arrows are CTRL and - = + *, YES is RETURN, NO is BREAK,
 //                  >>> is START, <<< is SELECT, PAUSE is OPTION, the second button START.
+//                  With A8_5200 it is the Atari 5200 (napp/atari5200): the same chips elsewhere, NabuA52.inl.
 //
 // Copyright:       (c) 2026 NABU persona contributors
 //
@@ -130,6 +131,7 @@ static int a8ReadUp(const char *path, const char *startDir, const char *name, ui
     return 0;
 }
 
+#ifndef A8_5200
 static bool a8ReadOne(const char *path, const char *startDir, const char *const *names, uint8_t *to, int size)
 {
     for (int i = 0; names[i] != NULL; i++)
@@ -164,6 +166,7 @@ static const char *NabuA8_Roms(t_Z80CPU *cpu, uint8_t *roms, const char *path, c
     roms[A8_ROMS - 1] = hasBas;
     return NULL;
 }
+#endif
 
 // ---------------------------------------------------------------------------
 // The machine
@@ -287,6 +290,9 @@ static inline void a8Wr(uint16_t a, uint8_t v)
 #endif
 #include "m6502.inl"
 
+#ifdef A8_5200
+#include "../atari5200/NabuA52.inl"
+#else
 // What PORTB and the cartridge say is where.
 static void A8_HOT a8Banks(void)
 {
@@ -370,6 +376,7 @@ static void A8_HOT a8Banks(void)
         a8IoPg[p] = 1;
     }
 }
+#endif
 
 // What ANTIC reads (it sees no I/O).
 static inline uint8_t antRd(uint16_t a)
@@ -377,6 +384,10 @@ static inline uint8_t antRd(uint16_t a)
     if (__builtin_expect(a8AntX != NULL, 0) && (a >> 14) == 1)
         return a8AntX[a & 0x3FFF];
     const uint8_t *p = a8Map[a >> 8];
+#ifdef A8_5200
+    if (__builtin_expect(p == NULL, 0) && a >= 0x4000 && a < 0xC000)
+        return a52Rom(a);
+#endif
     return p != NULL ? p[a & 0xFF] : 0xFF;
 }
 
@@ -596,12 +607,21 @@ static void A8_HOT pkLine(void)
     }
 }
 
+#ifdef A8_5200
+#define A8_SHIFTED      a52Lower()                      // The lower button of the controller that is looked at.
+#else
+#define A8_SHIFTED      (pkShift && A8_KEY_HELD)
+#endif
 static uint8_t A8_HOT pkRead(int r)
 {
     switch (r)
     {
         case 0: case 1: case 2: case 3: case 4: case 5: case 6: case 7:
+#ifdef A8_5200
+            return a52Pot(r);
+#else
             return 228;                                 // No paddles.
+#endif
         case 8:  return 0;                              // ALLPOT: done.
         case 9:  return pkKbcode;
         case 10:
@@ -611,7 +631,7 @@ static uint8_t A8_HOT pkRead(int r)
             return (uint8_t)(pkRand ^ (uint32_t)s6Cyc);
         case 13: return pkSerin;
         case 14: return (uint8_t)~(pkIrq | (sioTxT == 0 ? 0x08 : 0));       // Bit 3 is not a latch: nothing going out.
-        case 15: return (uint8_t)((sioOutPos > 1 && sioOutPos < sioOutLen ? 0xF1 : 0xF3) | (A8_KEY_HELD ? 0 : 4) | (pkShift && A8_KEY_HELD ? 0 : 8));
+        case 15: return (uint8_t)((sioOutPos > 1 && sioOutPos < sioOutLen ? 0xF1 : 0xF3) | (A8_KEY_HELD ? 0 : 4) | (A8_SHIFTED ? 0 : 8));
         default: return 0xFF;
     }
 }
@@ -718,9 +738,14 @@ static uint8_t A8_HOT gtRead(int r)
         case 8: case 9: case 10: case 11:   return gtM2pl[r - 8];
         case 12: case 13: case 14: case 15: return gtP2pl[r - 12];
         case 16: case 17: case 18: return gtTrig[r - 16];
+#ifdef A8_5200
+        case 19: return gtTrig[3];
+        case 31: return (uint8_t)(~a52Consol & 15);     // No keys: what it was given.
+#else
         case 19: return a8Will ? !a8WillOff : a8CartBanks > 0 || a8Bob;              // TRIG3: a cartridge in its slot (RD5); not BASIC.
-        case 20: return 0x0F;                           // PAL: NTSC.
         case 31: return (uint8_t)(~gtConsol & 7);
+#endif
+        case 20: return 0x0F;                           // PAL: NTSC.
         default: return 0x0F;
     }
 }
@@ -747,6 +772,9 @@ static void A8_HOT gtWrite(int r, uint8_t v)
             memset(gtM2pl, 0, 4);
             memset(gtP2pl, 0, 4);
             break;
+#ifdef A8_5200
+        case 31: a52Consol = v; break;                  // Which controller's keypad, the pots on.
+#endif
         default: break;
     }
 }
@@ -871,6 +899,32 @@ static void a8WillAt(uint16_t a)                        // D500 on: a bank, and 
     a8Banks();
 }
 
+#ifdef A8_5200
+static uint8_t A8_HOT a8IoRd(uint16_t a)
+{
+    switch (a >> 12)
+    {
+        case 0xC: return gtRead(a & 31);
+        case 0xD: return antRead(a & 15);
+        case 0xE: return a >= 0xE800 ? pkRead(a & 15) : 0xFF;
+        default:  return a52CartRd(a);
+    }
+}
+
+static void A8_HOT a8IoWr(uint16_t a, uint8_t v)
+{
+    switch (a >> 12)
+    {
+        case 0xC: gtWrite(a & 31, v); break;
+        case 0xD: antWrite(a & 15, v); break;
+        case 0xE:
+            if (a >= 0xE800)
+                pkWrite(a & 15, v);
+            break;
+        default:  a52CartAt(a); break;                  // A bank's switch does not see which it is.
+    }
+}
+#else
 static uint8_t A8_HOT a8IoRd(uint16_t a)
 {
     if (a8Will && (a >> 8) == 0xD5)
@@ -915,6 +969,7 @@ static void A8_HOT a8IoWr(uint16_t a, uint8_t v)
         default: break;
     }
 }
+#endif
 
 // A mode's lines, bytes (at the normal width) and colour clocks a byte.
 static const uint8_t antRows[16]  = { 1, 1, 8, 10, 8, 16, 8, 16, 8, 4, 4, 2, 1, 2, 1, 1 };
@@ -1518,6 +1573,7 @@ static void A8_HOT a8Jam(uint8_t op)
 // ---------------------------------------------------------------------------
 // The keyboard: what the NABU sends, as the Atari's key codes
 // ---------------------------------------------------------------------------
+#ifndef A8_5200
 #define AK_SHIFT        0x40
 #define AK_CTRL         0x80
 #define AK_NONE         0xFF
@@ -1644,6 +1700,7 @@ static __attribute__((unused)) void a8Console(int key)
     if (key >= 0 && key < 3)
         gtConsolTime[key] = 10;
 }
+#endif
 
 // ---------------------------------------------------------------------------
 // The line
@@ -1726,6 +1783,10 @@ void A8_HOT NabuA8_Line(t_Z80CPU *cpu)
     }
     if (picY == 0)
         a8Frame(cpu);
+#ifdef A8_5200
+    else if ((picY & 63) == 0)
+        a52Repeat();
+#endif
 #ifdef A8_FUJI
     if ((picY & 63) == 32 && (piaPactl & 0x81) == 0x01 && !a8NetWait && a8NetProceed())
     {
@@ -1784,6 +1845,9 @@ static void a8Power(bool cold)
     if (cold)
         a8NetReset();
 #endif
+#ifdef A8_5200
+    a52Power(cold);
+#endif
     piaPactl = piaPbctl = 0x3C;
     piaOrb = piaDdrb = 0xFF;                            // PORTB: the OS on, BASIC off till the OS says.
     piaDdrb = 0;
@@ -1817,6 +1881,7 @@ static void a8Power(bool cold)
     s6ResetCpu();
 }
 
+#ifndef A8_5200
 // A cartridge without a header: Williams' starts from its first bank (its vectors are there), an XEGS one from its last.
 // Both can have them: then by how it switches (an indexed D5xx).
 static bool a8IsWill(const uint8_t *f, uint32_t n)
@@ -1941,6 +2006,16 @@ static bool NabuA8_Start(t_Z80CPU *cpu, const uint8_t *roms, uint8_t *file, uint
             a8SioAt = 0;
     }
     a8Patch(A8_XEX_BACK);
+#else
+// The BIOS is roms (2K); the cartridge is laid out as it is seen (a52Open), at file.
+static bool NabuA8_Start(t_Z80CPU *cpu, const uint8_t *roms, uint8_t *file)
+{
+    memcpy(a8Os + 0x3000, roms, 0x800);
+    memcpy(a8Os + 0x3800, roms, 0x800);
+    a8File      = file;
+    a8Kind      = A8_CART;
+    a8SioAt     = 0;
+#endif
 
     for (int i = 0; i < 256; i++)
         a8Sq[i] = (uint16_t)(i * 5 / 4);
@@ -1949,6 +2024,9 @@ static bool NabuA8_Start(t_Z80CPU *cpu, const uint8_t *roms, uint8_t *file, uint
     a8Narrow = a8Swap = false;
     kSym = false;
     a8Joy[0] = a8Joy[1] = 0x0F;
+#ifdef A8_5200
+    a52Centre();
+#endif
     gtTrig[0] = gtTrig[1] = gtTrig[2] = gtTrig[3] = 1;
     a8Power(true);
 
@@ -1973,9 +2051,11 @@ static bool NabuA8_Start(t_Z80CPU *cpu, const uint8_t *roms, uint8_t *file, uint
     picBorder  = 0;
     a8On       = true;
     f18Restore = true;
+#ifndef A8_5200
     A8_LOG("NabuA8: %s, %u bytes, BASIC %s, SIO at %04X", a8Kind == A8_ATR ? "disk" : a8Kind == A8_XFD ? "disk (xfd)" :
            a8Kind == A8_XEX ? "program" : a8Kind == A8_CART ? "cartridge" : "nothing", (unsigned)size,
            a8WantBasic ? "on" : "off", a8SioAt);
+#endif
     return true;
 }
 

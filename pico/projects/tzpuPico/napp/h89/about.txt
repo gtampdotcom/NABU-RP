@@ -1,0 +1,20 @@
+name: Heathkit H89
+type: Computers
+short: Heath's CP/M computer of 1979 (Zenith sold it as the Z-89), with its H19 terminal and its disk drives, and FujiNet's online games.
+roms: MAME's h89.zip in nabu/plugins/h89
+opens: .h8d disks, and .zip in a folder named h89, heathkit or heath. Started by itself: the monitor (B starts a disk)
+more: Both of its processors run, each with its own ROM: the computer and the terminal. Disks of ten hard sectors, 100K to 400K; what is written to them is kept. A disk that has only a program on it needs CP/M: put yours in nabu/plugins/h89 as cpm.h8d. If you have none, the one that FujiNet's server has on its M.U.L.E. disk is fetched once and kept there. The program then starts by itself. All 80 columns on an F18A or PICO9918; on the NABU's own video chip 40 of them, or all in small letters. The arrows and joystick 1 are the keypad's arrows, the button is Space or any key you choose. Online: FujiAcro, FujiBarrage, FujiBlast, FujiNet Golf and M.U.L.E., over the picoZ80's WiFi. Those five were tried; HDOS disks were not, as there were none to try.
+picture: FujiBlast
+icon:
+............
+.##########.
+.#......#.#.
+.#.##...#.#.
+.#......#.#.
+.#.###..###.
+.#......#.#.
+.##########.
+############
+#.#.#.#.#.##
+############
+............

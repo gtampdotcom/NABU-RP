@@ -1,0 +1,5 @@
+# What the H89 opens when it is in the menu's plugins/ folder (see NabuApp.h). Started by itself: its monitor, and its menu.
+version=0.1
+ext=.h8d
+folder=h89 heathkit heath
+folderext=.h8d .zip

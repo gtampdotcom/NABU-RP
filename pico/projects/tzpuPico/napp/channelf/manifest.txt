@@ -1,0 +1,4 @@
+# What the Channel F opens when it is in the menu's plugins/ folder (see NabuApp.h). Started by itself: the console's own games, and its menu.
+version=0.1
+folder=channelf chanf fairchild
+folderext=.zip .bin .chf .rom

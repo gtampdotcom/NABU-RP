@@ -1,0 +1,5 @@
+# What the Atari 5200 opens when it is in the menu's plugins/ folder (see NabuApp.h). Started by itself: its menu, for the online games.
+version=0.1
+ext=.a52
+folder=atari5200 atari-5200 a5200 5200
+folderext=.a52 .bin .rom .car .zip

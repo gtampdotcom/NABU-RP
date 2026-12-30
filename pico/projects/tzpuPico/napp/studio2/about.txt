@@ -1,0 +1,20 @@
+name: RCA Studio II
+type: Consoles
+short: RCA's console of 1977, black and white, played with two keypads, with FujiNet's online games.
+roms: studio2.rom (2K; boot0.rom is a name for it too), or MAME's studio2.zip, in nabu/plugins/studio2
+opens: .st2, .bin, .rom and .zip in a folder named studio2, studioii or rca. Started by itself it has the console's own five games
+more: The left keypad is the NABU's 1 to 0, the right one Q to P; a joystick is 2, 4, 6 and 8, its button 5. The menu (TV/NABU) presses any key for you, so one joystick is enough. DEL is CLEAR: then 1 to 5 choose one of the console's own games. The picture is as large as on a TV, or larger by a setting. Online: FujiBarrage, FujiBlast, FujiNet Golf and M.U.L.E., over the picoZ80's WiFi. Those four, the console's own games and test programs were tried, not the cartridges of its time, as there were none to try.
+picture: FujiNet Golf
+icon:
+............
+............
+.####.#####.
+.#..#.#...#.
+.####.#...#.
+......#...#.
+.####.#...#.
+.#..#.#...#.
+.####.#####.
+............
+............
+............

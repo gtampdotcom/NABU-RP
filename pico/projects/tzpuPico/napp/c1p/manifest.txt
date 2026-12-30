@@ -1,0 +1,5 @@
+# What the Ohio Scientific C1P opens when it is in the menu's plugins/ folder (see NabuApp.h). Started by itself: BASIC, and its menu.
+version=0.1
+ext=.65d
+folder=c1p osi osic1p superboard
+folderext=.65d .bas .txt .lod .zip

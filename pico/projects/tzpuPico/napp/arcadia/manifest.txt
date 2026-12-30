@@ -1,0 +1,4 @@
+# What the Arcadia 2001 opens when it is in the menu's plugins/ folder (see NabuApp.h). Started by itself: its menu, for the online games.
+version=0.1
+folder=arcadia arcadia2001 emerson
+folderext=.zip .bin .rom

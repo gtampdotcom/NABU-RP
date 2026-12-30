@@ -1,0 +1,4 @@
+# What the Studio II opens when it is in the menu's plugins/ folder (see NabuApp.h). Started by itself: the console's own games, and its menu.
+version=0.1
+folder=studio2 studioii rca
+folderext=.zip .st2 .bin .rom

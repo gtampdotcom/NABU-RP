@@ -1,0 +1,4 @@
+# What the PMD 85 opens when it is in the menu's plugins/ folder (see NabuApp.h). Started by itself: BASIC, and its menu.
+version=0.1
+folder=pmd85 pmd-85 pmd
+folderext=.rmm .mrm .ptp .pmd .zip

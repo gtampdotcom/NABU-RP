@@ -203,6 +203,10 @@ if os.path.isdir(ssrc):
 # The system ROMs: the folder in nabu/plugins/, the name, its size, the SHA-1 of the dump NABU-RP was tested with (test.py's
 # romdirs-*, and the Apple IIe's and Intellivision's own tests), and what that is.
 ROMS = [
+    ('Adam', 'adam', 'MAME\'s <code>adam.zip</code> in the same folder works in place of the three files.', [
+        ('os7.rom', 8192, '45bedc4cbdeac66c7df59e9e599195c778d86a92', 'The ColecoVision\'s BIOS, which the Adam has too'),
+        ('wp.rom', 32768, 'd4aec4efe1431e56fe52d83baf9118542c525255', 'SmartWriter'),
+        ('eos.rom', 8192, 'ad3c20ef444f10af7ae8eb75c81e500d9b1bba3d', 'EOS-6, the first 8K of its ROM')]),
     ('Amstrad CPC', 'cpc', 'MAME\'s <code>cpc6128.zip</code> in the same folder works in place of the two files.', [
         ('cpc6128.rom', 32768, '5977adbad3f7c1e0e082cd02fe76a700d9860c30', 'The CPC 6128\'s OS and BASIC 1.1 (English)'),
         ('amsdos.rom', 16384, '39102c8e9cb55fcc0b9b62098780ed4a3cb6a4bb', 'For disks: AMSDOS')]),
@@ -210,6 +214,8 @@ ROMS = [
         ('AppleIIe.rom', 16384, 'b8ea90abe135a0031065e01697c4a3a20d51198b', 'The computer\'s ROM (Platinum, enhanced)'),
         ('apple2e-character.rom', 4096, 'b2b5d87f52693817fc747df087a4aa1ddcdb1f10', 'Its characters (342-0265-A)'),
         ('AppleIIe_DiskII.rom', 256, 'd4181c9f046aafc3fb326b381baac809d9e38d16', 'The Disk II\'s')]),
+    ('Atari 5200', 'atari5200', 'MAME\'s <code>a5200.zip</code> in the same folder works in place of the file.', [
+        ('5200.rom', 2048, '6ad7a1e8c9fad486fbec9498cb48bf5bc3adc530', 'The console\'s BIOS')]),
     ('Atari 800XL', 'atari8', 'MAME\'s <code>a800xl.zip</code> in the same folder works in place of the two files. Without BASIC it starts as an 800XL with OPTION held.', [
         ('atarixl.rom', 16384, 'ae4f523ba08b6fd59f3cae515a2b2410bbd98f55', 'The 800XL\'s OS, revision 2'),
         ('ataribas.rom', 8192, '3693c9cb9bf3b41bae1150f7a8264992468fc8c0', 'Optional: BASIC, revision C')]),
@@ -217,6 +223,9 @@ ROMS = [
         ('lynxboot.img', 512, 'e4ed47fae31693e016b081c6bda48da5b70d7ccb', 'The Lynx\'s boot ROM')]),
     ('Bally Astrocade', 'astrocade', 'MAME\'s <code>astrocde.zip</code> in the same folder works in place of the file.', [
         ('astro.bin', 8192, 'b902c941997c9d150a560435bf517c6a28137ecc', 'The console\'s ROM, with its built-in games')]),
+    ('Channel F', 'channelf', 'MAME\'s <code>channelf.zip</code> in the same folder works in place of the two files.', [
+        ('sl31253.bin', 1024, '81193965a374d77b99b4743d317824b53c3e3c78', 'The console\'s first ROM'),
+        ('sl31254.bin', 1024, '8f70d1b74483ba3a37e86cf16c849d601a8c3d2c', 'Its second: Tennis and Hockey')]),
     ('CoCo 3', 'coco3', 'MAME\'s <code>coco3.zip</code> and <code>coco_fdc_v11.zip</code> in the same folder work in place of the two files.', [
         ('coco3.rom', 32768, 'e0d82953fb6fd03768604933df1ce8bc51fc427d', 'The Color Computer 3\'s BASIC (NTSC)'),
         ('disk11.rom', 8192, '10bdc5aa2d7d7f205f67b47b19003a4bd89defd1', 'For disks and hard disks: Disk BASIC 1.1')]),
@@ -228,6 +237,11 @@ ROMS = [
         ('characters.901225-01.bin', 4096, 'adc7c31e18c7c7413d54802ef2f4193da14711aa', 'The characters')]),
     ('CreatiVision', 'creativision', 'MAME\'s <code>crvision.zip</code> in the same folder works in place of the file.', [
         ('bioscv.rom', 2048, '5ac620c529e4965efb5560fe824854a44c983757', 'The console\'s BIOS')]),
+    ('Heathkit H89', 'h89', 'MAME\'s <code>h89.zip</code> in the same folder works in place of the four files.', [
+        ('mtr90.rom', 4096, 'd6f3d71ff270a663003ec18a3ed1fa49f627123a', 'The monitor, MTR-90'),
+        ('h17.rom', 2048, '0c0ee95d7cb1a760f924769e10c0db1678f2435c', 'The disk drives\' ROM'),
+        ('h19.rom', 4096, 'fb4093d5b763be21a9580a0defebed664b1f7a7b', 'The terminal\'s program'),
+        ('h19font.rom', 2048, '130fb4ea8754106340c318592eec2d8a0deaf3d0', 'The terminal\'s characters')]),
     ('Intellivision', 'intv', '', [
         ('exec.bin', 8192, '5a65b922b562cb1f57dab51b73151283f0e20c7a', 'The Executive ROM'),
         ('grom.bin', 2048, 'f9608bb4ad1cfe3640d02844c7ad8e0bcd974917', 'The graphics ROM'),
@@ -237,10 +251,28 @@ ROMS = [
         ('msx2.rom', 32768, '6103b39f1e38d1aa2d84b1c3219c44f1abb5436e', 'An MSX2\'s BIOS and BASIC (Philips NMS 8250)'),
         ('msx2ext.rom', 16384, '5c1f9c7fb655e43d38e5dd1fcc6b942b2ff68b02', 'The same MSX2\'s extension ROM'),
         ('nextor.rom', 131072, 'd03ea188cb0d6cfcb07a02fcc8ec01896a3a7fb7', 'Optional, for disks: Nextor 2.1.4 for the Sunrise IDE')]),
+    ('Odyssey 2', 'odyssey2', 'MAME\'s <code>odyssey2.zip</code> in the same folder works in place of the file.', [
+        ('o2rom.bin', 1024, 'b2e1955d957a475de2411770452eff4ea19f4cee', 'The console\'s BIOS')]),
+    ('Ohio Scientific C1P', 'c1p', 'MAME\'s <code>c1p.zip</code> in the same folder works in place of the files.', [
+        ('basus01.u9', 2048, 'b41bf24b4470b6e969d32fe48d604637276f846e', 'BASIC, 1 of 4'),
+        ('basus02.u10', 2048, '1397f0dc170c16c8e0c7d02e63099e986e86385b', 'BASIC, 2 of 4'),
+        ('basus03.u11', 2048, 'f5e8ee93a5e0656657d0cc60ef44e8a24b8b0a80', 'BASIC, 3 of 4'),
+        ('basus04.u12', 2048, '71f210163e4268cba2dd78a97c4d8f5dcebf980e', 'BASIC, 4 of 4'),
+        ('monde01.u13', 2048, '4a0241c4015b94c436d0f0f58b3dd9d5207cd847', 'The monitor'),
+        ('chgsup2.u41', 2048, '87c6271497c5b00a974d905766e91bb965180594', 'The characters'),
+        ('basic3.rom', 2048, '11407eb24d1ba7afb889b7677c987e8be1a61aab', 'Optional: BASIC 3 of 4 without its fault with strings')]),
+    ('PMD 85', 'pmd85', 'MAME\'s <code>pmd851.zip</code> in the same folder works in place of the two files.', [
+        ('pmd85-1.bin', 4096, 'afa3ec0d03228adc5287a4cba905ce7ad0497dff', 'The monitor'),
+        ('pmd85-1.bas', 9216, '3bd0f92f37a3f2ee539916dc75508bda37433a72', 'BASIC-G')]),
+    ('RCA Studio II', 'studio2', 'MAME\'s <code>studio2.zip</code> in the same folder works in place of the file.', [
+        ('studio2.rom', 2048, 'f2650dacc9daab06b9fdf0e7748e977b2907010c', 'The console\'s ROM, with its five games')]),
     ('TI-99/4A', 'ti99', '', [
         ('994arom.bin', 8192, '6541705116598ab462ea9403c00656d6353ceb85', 'The console\'s ROM'),
         ('994agrom.bin', 24576, '0c5eaad0093ed89e9562a2c0ee6a370bdc9df439', 'The console\'s GROMs'),
         ('spchrom.bin', 32768, '382292295c00dff348d7e17c5ce4da12a1d87763', 'Optional: the speech synthesizer\'s')]),
+    ('TRS-80 Model II', 'trs80m2', 'MAME\'s <code>trs80m2.zip</code> in the same folder works in place of the two files.', [
+        ('boot.rom', 2048, 'aee0625bcbd8620b28ab705e15ad9bea804c8476', 'The ROM that starts a disk'),
+        ('font.rom', 2048, '32a29dc202b7fcf21838289cc3bffc51ef943dab', 'The characters')]),
     ('Vectrex', 'vectrex', '', [
         ('vectrex.rom', 8192, '77a220d5d98846b606dff608f7b5d00183ec3bab', 'The console\'s ROM (284001-1)')]),
     ('VIC-20', 'vic20', 'MAME\'s <code>vic20.zip</code> and <code>vic20p.zip</code> in the same folder work in place of the files. One of the two KERNALs is enough: with both, NTSC and PAL games run at their own speed.', [
@@ -255,28 +287,38 @@ ROMS = [
 # Where games go: folders whose name says what a .bin or .rom in them is (NabuMenu.c menuFolders, and the plugins'
 # folder= and kind= in their manifests). The first name is the zip's folder. Names, files anywhere, files only there.
 GAMES = [
+    ('Adam', ['adam', 'coleco-adam', 'colecoadam'], '.ddp', '.dsk .zip'),
     ('Amstrad CPC', ['cpc', 'amstrad', 'cpc6128', 'amstradcpc'], '.cpr', '.dsk .rom .zip'),
     ('Apple IIe', ['apple2e', 'apple2', 'appleii', 'appleiie'], '.do .po .nib .hdv .2mg', '.dsk .zip'),
+    ('Arcadia 2001', ['arcadia', 'arcadia2001', 'emerson'], '', '.bin .rom .zip'),
     ('Atari 2600', ['atari2600', 'atari 2600', 'atari-2600', 'a2600', '2600', 'vcs', 'atari vcs'], '.a26', '.bin .rom'),
+    ('Atari 5200', ['atari5200', 'atari-5200', 'a5200', '5200'], '.a52', '.bin .rom .car .zip'),
     ('Atari 7800', ['atari7800', 'atari-7800', 'a7800', '7800'], '.a78', '.bin .zip'),
     ('Atari 800XL', ['atari8bit', 'atari8', 'atari800', 'atari800xl', 'atarixl', 'a8bit', 'a800', 'atari-8bit'], '.atr .xex .xfd .car', '.com .rom .bin'),
     ('Atari Lynx', ['lynx', 'atarilynx', 'atari-lynx'], '.lnx .lyx', '.o .zip'),
     ('Bally Astrocade', ['astrocade', 'bally', 'astrocde'], '', '.bin .rom .zip'),
+    ('Channel F', ['channelf', 'chanf', 'fairchild'], '', '.bin .chf .rom .zip'),
     ('CoCo 3', ['coco3', 'coco', 'coco2', 'trs80coco'], '', '.ccc .rom .dsk .vdk .jvc .vhd .zip'),
     ('ColecoVision', ['coleco', 'colecovision', 'cv'], '.col', '.bin .rom'),
     ('CreatiVision', ['creativision', 'crvision', 'funvision', 'wizzard'], '', '.bin .rom .zip'),
     ('Game Boy and Game Boy Color', ['gb', 'gbc', 'gameboy', 'game boy', 'gameboy color', 'game boy color', 'dmg', 'cgb'], '.gb .gbc', '.bin .rom'),
     ('Game Gear', ['gg', 'gamegear', 'game gear'], '.gg', '.bin .rom'),
+    ('Heathkit H89', ['h89', 'heathkit', 'heath'], '.h8d', '.zip'),
     ('Intellivision', ['intv', 'intellivision', 'inty'], '.int .itv', '.bin .rom .zip'),
     ('Master System', ['sms', 'mastersystem', 'master system'], '.sms', '.bin .rom'),
     ('MSX', ['msx', 'msx1'], '.rom .bas', '.bin'),
     ('MSX2', ['msx2', 'msx2+'], '.mx2 .mxd', '.rom .bin .dsk .bas'),
     ('NES', ['nes', 'famicom'], '.nes', '.bin .rom'),
+    ('Odyssey 2', ['odyssey2', 'o2', 'videopac', 'g7000'], '', '.bin .rom .o2 .zip'),
+    ('Ohio Scientific C1P', ['c1p', 'osi', 'osic1p', 'superboard'], '.65d', '.bas .txt .lod .zip'),
     ('PC (DOS)', ['pc', 'dos'], '.ima .vfd', '.img'),
     ('PC Engine', ['pce', 'pcengine', 'pc engine', 'tg16', 'turbografx', 'turbografx-16'], '.pce', '.bin .rom'),
+    ('PMD 85', ['pmd85', 'pmd-85', 'pmd'], '', '.rmm .mrm .ptp .pmd .zip'),
+    ('RCA Studio II', ['studio2', 'studioii', 'rca'], '', '.st2 .bin .rom .zip'),
     ('SG-1000', ['sg1000', 'sg', 'sg-1000'], '.sg', '.bin .rom'),
     ('SNES', ['snes', 'sfc', 'super nintendo', 'super famicom'], '.sfc .smc', '.bin .rom'),
     ('TI-99/4A', ['ti99', 'ti-99', 'ti994a', 'ti-994a', 'ti99_4a', 'ti-99_4a', 'ti-99-4a', 'ti99-4a'], '.ctg', '.zip .bin .c .d .g'),
+    ('TRS-80 Model II', ['trs80m2', 'model2', 'trs-80-model-ii'], '', '.imd .dsk .img .zip'),
     ('Vectrex', ['vectrex', 'vec'], '.vec .gam', '.bin .rom'),
     ('VIC-20', ['vic20', 'vic-20', 'vic1001', 'vc20'], '', '.crt .prg .tap .d64 .t64 .a0 .b0 .20 .40 .60 .70 .bin .rom .zip'),
     ('ZX Spectrum', ['zx', 'spectrum', 'zxspectrum', 'sinclair'], '', '.tap .tzx .z80 .sna .szx .sp .trd .scl .fdi .zip'),
@@ -382,7 +424,7 @@ saversec = '' if not nsav else '''<section class="wrap" id="screensavers">
 
 all_.sort(key=lambda a: a['name'].lower())
 # A plugin that has a game folder: what it opens, from GAMES, with every name of that folder.
-PLUGDIR = {'a26': 'atari2600', 'apple2e': 'apple2e', 'astrocade': 'astrocade', 'atari7800': 'atari7800', 'atari8': 'atari8bit', 'coco3': 'coco3', 'cpc': 'cpc', 'creativision': 'creativision', 'lynx': 'lynx', 'gb': 'gb', 'intv': 'intv', 'nes': 'nes', 'pc': 'pc', 'pce': 'pce',
+PLUGDIR = {'a26': 'atari2600', 'adam': 'adam', 'arcadia': 'arcadia', 'atari5200': 'atari5200', 'c1p': 'c1p', 'channelf': 'channelf', 'h89': 'h89', 'odyssey2': 'odyssey2', 'pmd85': 'pmd85', 'studio2': 'studio2', 'trs80m2': 'trs80m2', 'apple2e': 'apple2e', 'astrocade': 'astrocade', 'atari7800': 'atari7800', 'atari8': 'atari8bit', 'coco3': 'coco3', 'cpc': 'cpc', 'creativision': 'creativision', 'lynx': 'lynx', 'gb': 'gb', 'intv': 'intv', 'nes': 'nes', 'pc': 'pc', 'pce': 'pce',
            'snes': 'snes', 'ti99': 'ti99', 'vectrex': 'vectrex', 'vic20': 'vic20', 'zx': 'zx'}
 for a in all_:
     g = next((x for x in GAMES if a['id'] in PLUGDIR and x[1][0] == PLUGDIR[a['id']]), None)
@@ -414,7 +456,7 @@ for a in all_:
 </section>
 <dl class="facts">%s</dl>%s
 </main>''' % (icon(a), E(a['name']), E(a['short']), E(a.get('more', '')), a['file'], a['file'], SRC, a['id'], E(a['ver']), a['size'], pic, facts,
-               ('<p><a href="../../roms.html#%s">Its ROMs: names, hashes and where they go</a></p>' % a['id'] if a['id'] in ('apple2e', 'astrocade', 'atari8', 'c64', 'coco3', 'cpc', 'creativision', 'intv', 'lynx', 'ti99', 'vectrex', 'vic20', 'zx') else '<p><a href="../../roms.html#coleco">The ColecoVision\'s ROM: name, hash and where it goes</a></p>' if a['id'] == 'fujinet' else '') + ('<p><a href="../../games.html#%s">Where its games go</a></p>' % a['gamedir'] if a.get('gamedir') else '')), '../../', 'Plugins'))
+               ('<p><a href="../../roms.html#%s">Its ROMs: names, hashes and where they go</a></p>' % a['id'] if a['id'] in ('adam', 'apple2e', 'astrocade', 'atari5200', 'c1p', 'channelf', 'h89', 'odyssey2', 'pmd85', 'studio2', 'trs80m2', 'atari8', 'c64', 'coco3', 'cpc', 'creativision', 'intv', 'lynx', 'ti99', 'vectrex', 'vic20', 'zx') else '<p><a href="../../roms.html#coleco">The ColecoVision\'s ROM: name, hash and where it goes</a></p>' if a['id'] == 'fujinet' else '') + ('<p><a href="../../games.html#%s">Where its games go</a></p>' % a['gamedir'] if a.get('gamedir') else '')), '../../', 'Plugins'))
 
 FW = 'NabuZ80_0x10020000.bin'
 top = os.path.normpath(os.path.join(NAPP, '..', '..', '..', '..'))
@@ -679,7 +721,7 @@ write(os.path.join(out, 'index.html'), page('NABU-RP: plugins for the NABU PC', 
 </div></section>
 <section class="wrap" id="plugins">
 <h2>Plugins</h2>
-<p><b>Online games:</b> with the picoZ80 <a href="wifi.html">on your WiFi</a>, FujiNet's games can be played in the <a href="plugins/fujinet/index.html">MSX, ColecoVision and Master System</a>, and from the menu (TV/NABU) of the Apple IIe, Atari 2600, 7800, 800XL and Lynx, Astrocade, Commodore 64, CoCo 3, Intellivision, NES, PC and ZX Spectrum. A FujiNet is not needed.</p>
+<p><b>Online games:</b> with the picoZ80 <a href="wifi.html">on your WiFi</a>, FujiNet's games can be played in the <a href="plugins/fujinet/index.html">MSX, ColecoVision and Master System</a>, and from the menu (TV/NABU) of the Adam, Apple IIe, Arcadia 2001, Atari 2600, 5200, 7800, 800XL and Lynx, Astrocade, Channel F, Commodore 64, CoCo 3, Heathkit H89, Intellivision, NES, Odyssey 2, Ohio Scientific C1P, PC, PMD 85, Studio II, TRS-80 Model II and ZX Spectrum. A FujiNet is not needed.</p>
 <div class="find" hidden><div class="chips" role="group" aria-label="Type">%s</div>
 <label>Search <input type="search" id="q" autocomplete="off"></label></div>
 <p class="small" id="none" role="status"></p>

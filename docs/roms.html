@@ -16,19 +16,36 @@
 <p>Each machine has its own folder in <code>nabu/plugins</code> on the SD card. <a href="NABU-RP-sdcard.zip" download>The zip for the SD card</a> has these folders, with a <code>readme.txt</code> in each. Without it, make the ones you need. Upper and lower case do not matter.</p>
 <pre>nabu
   plugins
+    adam
+      os7.rom
+      wp.rom
+      eos.rom
     apple2e
       AppleIIe.rom
       apple2e-character.rom
       AppleIIe_DiskII.rom
     astrocade
       astro.bin
+    atari5200
+      5200.rom
     atari8
       atarixl.rom
       ataribas.rom
+    c1p
+      basus01.u9
+      basus02.u10
+      basus03.u11
+      basus04.u12
+      monde01.u13
+      chgsup2.u41
+      basic3.rom
     c64
       basic.901226-01.bin
       kernal.901227-03.bin
       characters.901225-01.bin
+    channelf
+      sl31253.bin
+      sl31254.bin
     coco3
       coco3.rom
       disk11.rom
@@ -39,6 +56,11 @@
       amsdos.rom
     creativision
       bioscv.rom
+    h89
+      mtr90.rom
+      h17.rom
+      h19.rom
+      h19font.rom
     intv
       exec.bin
       grom.bin
@@ -50,10 +72,20 @@
       msx2.rom
       msx2ext.rom
       nextor.rom
+    odyssey2
+      o2rom.bin
+    pmd85
+      pmd85-1.bin
+      pmd85-1.bas
+    studio2
+      studio2.rom
     ti99
       994arom.bin
       994agrom.bin
       spchrom.bin
+    trs80m2
+      boot.rom
+      font.rom
     vectrex
       vectrex.rom
     vic20
@@ -69,6 +101,14 @@
 <p class="small">The <code>coleco</code> and <code>msx</code> folders need firmware 0.313 or later. The <code>c64</code>, <code>ti99</code> and <code>vectrex</code> folders need version 0.5 or later of those plugins.</p>
 <h2>Names, sizes and hashes</h2>
 <p>These are the files NABU-RP was tested with, in the MAME emulator. The names must be as they are here. A file with another hash may work too, if it has the right size: it can be another version of the same ROM.</p>
+<h3 id="adam">Adam: <code>nabu/plugins/adam</code></h3>
+<p>MAME's <code>adam.zip</code> in the same folder works in place of the three files.</p>
+<div class="wide"><table class="roms">
+<tr><th>File</th><th>Bytes</th><th>What it is</th><th>SHA-1</th></tr>
+<tr><td><code>os7.rom</code></td><td>8,192</td><td>The ColecoVision&#x27;s BIOS, which the Adam has too</td><td><code>45bedc4cbdeac66c7df59e9e599195c778d86a92</code></td></tr>
+<tr><td><code>wp.rom</code></td><td>32,768</td><td>SmartWriter</td><td><code>d4aec4efe1431e56fe52d83baf9118542c525255</code></td></tr>
+<tr><td><code>eos.rom</code></td><td>8,192</td><td>EOS-6, the first 8K of its ROM</td><td><code>ad3c20ef444f10af7ae8eb75c81e500d9b1bba3d</code></td></tr>
+</table></div>
 <h3 id="cpc">Amstrad CPC: <code>nabu/plugins/cpc</code></h3>
 <p>MAME's <code>cpc6128.zip</code> in the same folder works in place of the two files.</p>
 <div class="wide"><table class="roms">
@@ -82,6 +122,12 @@
 <tr><td><code>AppleIIe.rom</code></td><td>16,384</td><td>The computer&#x27;s ROM (Platinum, enhanced)</td><td><code>b8ea90abe135a0031065e01697c4a3a20d51198b</code></td></tr>
 <tr><td><code>apple2e-character.rom</code></td><td>4,096</td><td>Its characters (342-0265-A)</td><td><code>b2b5d87f52693817fc747df087a4aa1ddcdb1f10</code></td></tr>
 <tr><td><code>AppleIIe_DiskII.rom</code></td><td>256</td><td>The Disk II&#x27;s</td><td><code>d4181c9f046aafc3fb326b381baac809d9e38d16</code></td></tr>
+</table></div>
+<h3 id="atari5200">Atari 5200: <code>nabu/plugins/atari5200</code></h3>
+<p>MAME's <code>a5200.zip</code> in the same folder works in place of the file.</p>
+<div class="wide"><table class="roms">
+<tr><th>File</th><th>Bytes</th><th>What it is</th><th>SHA-1</th></tr>
+<tr><td><code>5200.rom</code></td><td>2,048</td><td>The console&#x27;s BIOS</td><td><code>6ad7a1e8c9fad486fbec9498cb48bf5bc3adc530</code></td></tr>
 </table></div>
 <h3 id="atari8">Atari 800XL: <code>nabu/plugins/atari8</code></h3>
 <p>MAME's <code>a800xl.zip</code> in the same folder works in place of the two files. Without BASIC it starts as an 800XL with OPTION held.</p>
@@ -100,6 +146,13 @@
 <div class="wide"><table class="roms">
 <tr><th>File</th><th>Bytes</th><th>What it is</th><th>SHA-1</th></tr>
 <tr><td><code>astro.bin</code></td><td>8,192</td><td>The console&#x27;s ROM, with its built-in games</td><td><code>b902c941997c9d150a560435bf517c6a28137ecc</code></td></tr>
+</table></div>
+<h3 id="channelf">Channel F: <code>nabu/plugins/channelf</code></h3>
+<p>MAME's <code>channelf.zip</code> in the same folder works in place of the two files.</p>
+<div class="wide"><table class="roms">
+<tr><th>File</th><th>Bytes</th><th>What it is</th><th>SHA-1</th></tr>
+<tr><td><code>sl31253.bin</code></td><td>1,024</td><td>The console&#x27;s first ROM</td><td><code>81193965a374d77b99b4743d317824b53c3e3c78</code></td></tr>
+<tr><td><code>sl31254.bin</code></td><td>1,024</td><td>Its second: Tennis and Hockey</td><td><code>8f70d1b74483ba3a37e86cf16c849d601a8c3d2c</code></td></tr>
 </table></div>
 <h3 id="coco3">CoCo 3: <code>nabu/plugins/coco3</code></h3>
 <p>MAME's <code>coco3.zip</code> and <code>coco_fdc_v11.zip</code> in the same folder work in place of the two files.</p>
@@ -128,6 +181,15 @@
 <tr><th>File</th><th>Bytes</th><th>What it is</th><th>SHA-1</th></tr>
 <tr><td><code>bioscv.rom</code></td><td>2,048</td><td>The console&#x27;s BIOS</td><td><code>5ac620c529e4965efb5560fe824854a44c983757</code></td></tr>
 </table></div>
+<h3 id="h89">Heathkit H89: <code>nabu/plugins/h89</code></h3>
+<p>MAME's <code>h89.zip</code> in the same folder works in place of the four files.</p>
+<div class="wide"><table class="roms">
+<tr><th>File</th><th>Bytes</th><th>What it is</th><th>SHA-1</th></tr>
+<tr><td><code>mtr90.rom</code></td><td>4,096</td><td>The monitor, MTR-90</td><td><code>d6f3d71ff270a663003ec18a3ed1fa49f627123a</code></td></tr>
+<tr><td><code>h17.rom</code></td><td>2,048</td><td>The disk drives&#x27; ROM</td><td><code>0c0ee95d7cb1a760f924769e10c0db1678f2435c</code></td></tr>
+<tr><td><code>h19.rom</code></td><td>4,096</td><td>The terminal&#x27;s program</td><td><code>fb4093d5b763be21a9580a0defebed664b1f7a7b</code></td></tr>
+<tr><td><code>h19font.rom</code></td><td>2,048</td><td>The terminal&#x27;s characters</td><td><code>130fb4ea8754106340c318592eec2d8a0deaf3d0</code></td></tr>
+</table></div>
 <h3 id="intv">Intellivision: <code>nabu/plugins/intv</code></h3>
 <div class="wide"><table class="roms">
 <tr><th>File</th><th>Bytes</th><th>What it is</th><th>SHA-1</th></tr>
@@ -144,12 +206,50 @@
 <tr><td><code>msx2ext.rom</code></td><td>16,384</td><td>The same MSX2&#x27;s extension ROM</td><td><code>5c1f9c7fb655e43d38e5dd1fcc6b942b2ff68b02</code></td></tr>
 <tr><td><code>nextor.rom</code></td><td>131,072</td><td>Optional, for disks: Nextor 2.1.4 for the Sunrise IDE</td><td><code>d03ea188cb0d6cfcb07a02fcc8ec01896a3a7fb7</code></td></tr>
 </table></div>
+<h3 id="odyssey2">Odyssey 2: <code>nabu/plugins/odyssey2</code></h3>
+<p>MAME's <code>odyssey2.zip</code> in the same folder works in place of the file.</p>
+<div class="wide"><table class="roms">
+<tr><th>File</th><th>Bytes</th><th>What it is</th><th>SHA-1</th></tr>
+<tr><td><code>o2rom.bin</code></td><td>1,024</td><td>The console&#x27;s BIOS</td><td><code>b2e1955d957a475de2411770452eff4ea19f4cee</code></td></tr>
+</table></div>
+<h3 id="c1p">Ohio Scientific C1P: <code>nabu/plugins/c1p</code></h3>
+<p>MAME's <code>c1p.zip</code> in the same folder works in place of the files.</p>
+<div class="wide"><table class="roms">
+<tr><th>File</th><th>Bytes</th><th>What it is</th><th>SHA-1</th></tr>
+<tr><td><code>basus01.u9</code></td><td>2,048</td><td>BASIC, 1 of 4</td><td><code>b41bf24b4470b6e969d32fe48d604637276f846e</code></td></tr>
+<tr><td><code>basus02.u10</code></td><td>2,048</td><td>BASIC, 2 of 4</td><td><code>1397f0dc170c16c8e0c7d02e63099e986e86385b</code></td></tr>
+<tr><td><code>basus03.u11</code></td><td>2,048</td><td>BASIC, 3 of 4</td><td><code>f5e8ee93a5e0656657d0cc60ef44e8a24b8b0a80</code></td></tr>
+<tr><td><code>basus04.u12</code></td><td>2,048</td><td>BASIC, 4 of 4</td><td><code>71f210163e4268cba2dd78a97c4d8f5dcebf980e</code></td></tr>
+<tr><td><code>monde01.u13</code></td><td>2,048</td><td>The monitor</td><td><code>4a0241c4015b94c436d0f0f58b3dd9d5207cd847</code></td></tr>
+<tr><td><code>chgsup2.u41</code></td><td>2,048</td><td>The characters</td><td><code>87c6271497c5b00a974d905766e91bb965180594</code></td></tr>
+<tr><td><code>basic3.rom</code></td><td>2,048</td><td>Optional: BASIC 3 of 4 without its fault with strings</td><td><code>11407eb24d1ba7afb889b7677c987e8be1a61aab</code></td></tr>
+</table></div>
+<h3 id="pmd85">PMD 85: <code>nabu/plugins/pmd85</code></h3>
+<p>MAME's <code>pmd851.zip</code> in the same folder works in place of the two files.</p>
+<div class="wide"><table class="roms">
+<tr><th>File</th><th>Bytes</th><th>What it is</th><th>SHA-1</th></tr>
+<tr><td><code>pmd85-1.bin</code></td><td>4,096</td><td>The monitor</td><td><code>afa3ec0d03228adc5287a4cba905ce7ad0497dff</code></td></tr>
+<tr><td><code>pmd85-1.bas</code></td><td>9,216</td><td>BASIC-G</td><td><code>3bd0f92f37a3f2ee539916dc75508bda37433a72</code></td></tr>
+</table></div>
+<h3 id="studio2">RCA Studio II: <code>nabu/plugins/studio2</code></h3>
+<p>MAME's <code>studio2.zip</code> in the same folder works in place of the file.</p>
+<div class="wide"><table class="roms">
+<tr><th>File</th><th>Bytes</th><th>What it is</th><th>SHA-1</th></tr>
+<tr><td><code>studio2.rom</code></td><td>2,048</td><td>The console&#x27;s ROM, with its five games</td><td><code>f2650dacc9daab06b9fdf0e7748e977b2907010c</code></td></tr>
+</table></div>
 <h3 id="ti99">TI-99/4A: <code>nabu/plugins/ti99</code></h3>
 <div class="wide"><table class="roms">
 <tr><th>File</th><th>Bytes</th><th>What it is</th><th>SHA-1</th></tr>
 <tr><td><code>994arom.bin</code></td><td>8,192</td><td>The console&#x27;s ROM</td><td><code>6541705116598ab462ea9403c00656d6353ceb85</code></td></tr>
 <tr><td><code>994agrom.bin</code></td><td>24,576</td><td>The console&#x27;s GROMs</td><td><code>0c5eaad0093ed89e9562a2c0ee6a370bdc9df439</code></td></tr>
 <tr><td><code>spchrom.bin</code></td><td>32,768</td><td>Optional: the speech synthesizer&#x27;s</td><td><code>382292295c00dff348d7e17c5ce4da12a1d87763</code></td></tr>
+</table></div>
+<h3 id="trs80m2">TRS-80 Model II: <code>nabu/plugins/trs80m2</code></h3>
+<p>MAME's <code>trs80m2.zip</code> in the same folder works in place of the two files.</p>
+<div class="wide"><table class="roms">
+<tr><th>File</th><th>Bytes</th><th>What it is</th><th>SHA-1</th></tr>
+<tr><td><code>boot.rom</code></td><td>2,048</td><td>The ROM that starts a disk</td><td><code>aee0625bcbd8620b28ab705e15ad9bea804c8476</code></td></tr>
+<tr><td><code>font.rom</code></td><td>2,048</td><td>The characters</td><td><code>32a29dc202b7fcf21838289cc3bffc51ef943dab</code></td></tr>
 </table></div>
 <h3 id="vectrex">Vectrex: <code>nabu/plugins/vectrex</code></h3>
 <div class="wide"><table class="roms">

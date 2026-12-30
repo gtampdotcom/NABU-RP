@@ -1,0 +1,4 @@
+# What the TRS-80 Model II opens when it is in the menu's plugins/ folder (see NabuApp.h). Started by itself: its menu, for the online games.
+version=0.1
+folder=trs80m2 model2 trs-80-model-ii
+folderext=.imd .dsk .img .zip

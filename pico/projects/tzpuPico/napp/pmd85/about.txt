@@ -1,0 +1,20 @@
+name: PMD 85
+type: Computers
+short: Tesla's school and home computer from Czechoslovakia, 1985: the PMD 85-1 with its BASIC-G, and FujiNet's FujiBlast.
+roms: MAME's pmd851.zip in nabu/plugins/pmd85
+opens: .rmm and .mrm modules up to 32K, .ptp and .pmd tapes, and .zip, in a folder named pmd85, pmd-85 or pmd. Started by itself: BASIC-G
+more: A tape loads by itself, and a BASIC program on it runs. SAVE puts a program in nabu/pmd85/saved.ptp, after what is there. The colours of a ColorACE, or green or white; the whole picture on an F18A or PICO9918, and on the NABU's own video chip all of it smaller, or a part as it is. The speaker, and the MIF 85's music, its three loudest voices. The keyboard is a QWERTZ's with its letters where the NABU has them. Joystick 1 is the arrows and the button EOL, or any key you choose. Online: FujiBlast, over the picoZ80's WiFi. That and test programs were tried; the machine's own games were not, as there were none to try.
+picture: FujiBlast
+icon:
+............
+############
+#..........#
+#.##.##.##.#
+#..........#
+#.#.#.#.#..#
+#..........#
+############
+#.#.#.#.#.##
+#..#.#.#.#.#
+############
+............

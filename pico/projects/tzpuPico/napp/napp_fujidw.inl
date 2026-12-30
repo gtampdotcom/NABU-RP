@@ -34,6 +34,7 @@ static uint8_t dwGet(void)
     return i < dw.outN ? dw.out[i] : 0;
 }
 
+static __attribute__((unused)) void dwDrop(void)   { dw.say = 0; dw.outAt = dw.outAll; }    // (The PMD 85's: what waits is not wanted.)
 static void dwSay(uint8_t v)    { dw.got = v; dw.say = 1; }
 
 static void dwDone(int r)
