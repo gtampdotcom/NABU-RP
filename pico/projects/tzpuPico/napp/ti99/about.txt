@@ -1,9 +1,10 @@
 name: TI-99/4A
 type: Computers
-short: TI-99/4A cartridges and TI BASIC, with speech.
-roms: 994arom.bin and 994agrom.bin in nabu/plugins/ti99/; spchrom.bin for the speech
-opens: .ctg anywhere; .zip .bin .c .d .g in a folder named ti-99
-more: Uses the NABU's own video chip, as the TI had the same one. Cartridges only: no disks or cassettes.
+short: TI-99/4A cartridges, disks and TI BASIC, with speech.
+roms: 994arom.bin and 994agrom.bin in nabu/plugins/ti99/; spchrom.bin for the speech, disk.bin (the disk controller) for disks
+opens: .ctg anywhere; .dsk .zip .bin .c .d .g in a folder named ti99 or ti-99
+more: Uses the NABU's own video chip, as the TI had the same one; with an F18A or a PICO9918, games for the F18A as well. Three disk drives, saved to the card; Extended BASIC in nabu/plugins/ti99/ starts a disk by itself. No cassettes.
+picture: Titanium in its F18A mode, on a NABU with an F18A or a PICO9918
 icon:
 ............
 .##########.

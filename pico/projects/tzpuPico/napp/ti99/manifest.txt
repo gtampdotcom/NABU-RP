@@ -1,4 +1,6 @@
 # What the TI-99/4A opens when it is in the menu's plugins/ folder (see NabuApp.h): what the menu takes to be a
-# TI cartridge (.ctg; in a ti-99 folder .zip .bin .c .d .g).
-version=0.7
+# TI cartridge (.ctg; in a ti99 or ti-99 folder .zip .bin .c .d .g), and a disk in such a folder.
+version=0.9
 kind=ti99
+folder=ti99 ti-99 ti994a ti-994a ti99_4a ti-99_4a ti-99-4a ti99-4a
+folderext=.dsk

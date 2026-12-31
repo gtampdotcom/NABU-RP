@@ -109,6 +109,7 @@ int  con_colour(int c);
 // For a menu of a program (napp_help() has it): as con_init(), but a TMS9918A has the colours too, as a picture (Graphics II).
 // The program's screen after it needs all of the VDP's registers and memory again.
 void con_init_menu(int cols);
+void con_menu_end(void);                    // After it: the screen off, its registers as they were.
 void con_help(int y, const char *s);        // A line of help at row y: the keys, before a ':', in cyan.
 #define CON_NORMAL  0xF1                    // white on black
 #define CON_SELECT  0x71                    // cyan: with con_inverse(1), the menu's selection bar

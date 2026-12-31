@@ -10,13 +10,15 @@
 //                  TMS9901 (keyboard, joysticks, timer) and a cartridge: ROM in banks, GROM, or both.
 //                  The TMS9918A is the NABU's own. Its VRAM is kept here too, so that reading it costs
 //                  nothing; what is written goes to the VDP as the TI would write it, at the TI's pace.
+//                  An F18A or PICO9918 in the NABU is the TI's as well: once a program has unlocked it, all goes to it and
+//                  comes from it as in a TI (its processor writes the VRAM too).
 //                  The sound chip is an SN76489 as the ColecoVision's, made into the AY's sound. Speech: the
 //                  Speech Synthesizer's TMS5200 and its ROM (spchrom.bin, or cd2325a.vsm and cd2326a.vsm), its
 //                  samples the AY's channel C while it talks. Its synthesis is MAME's (tms5220.cpp, tms5110r.hxx:
 //                  BSD-3-Clause, Frank Palazzolo, Aaron Giles, Jonathan Gevaryahu, Raphael Nabet, Couriersud,
 //                  Michael Zapf).
 //                  Cartridges: ti99sim's .ctg, TOSEC's zips (.c .d .g, and their parts), V9T9's .bin.
-//                  Not here: disks and other cards, cassettes.
+//                  Disks: in the plugin (NabuTiDisk.inl). Not here: other cards, cassettes.
 //                  The .ctg format as ti99sim (Marc Rousseau, GPL) writes it: no code of it is used.
 //
 // Copyright:       (c) 2026 NABU persona contributors
@@ -87,6 +89,21 @@
 #define ST_OP           0x0400
 #define ST_X            0x0200
 
+#ifdef NAPP_PLUGIN                                     // The disk controller
+static const uint8_t  *tdRom;
+static bool            tdOut;                           // This cartridge is without the controller.
+static uint16_t tdWord(uint16_t a);
+static void     tdWrite(uint16_t a, uint8_t b);
+static void     tdCruOut(int bit, bool v);
+static int      tdCruIn(int bit);
+static void     tdReset(void);
+static void     tdSave(bool all);
+static void     tiAuto(void);
+#define TI_IFDISK(does)     do { if (tdRom != NULL && !tdOut) { does; } } while (0)
+#else
+#define TI_IFDISK(does)     do { } while (0)
+#endif
+
 static bool            tiOn;
 static t_Z80CPU       *tiCpu;
 static uint8_t         tiRom[0x2000];
@@ -114,9 +131,18 @@ static bool            tiGHalf, tiGRHalf;
 
 // VDP
 static uint16_t        tiVA, tiVReal;                   // Where the TI is, where the VDP is (0xFFFF: not known).
-static uint8_t         tiVFirst, tiVBuf, tiVSt, tiVReg[8];
-static bool            tiVHalf, tiVPoll;
+static uint8_t         tiVFirst, tiVBuf, tiVSt, tiVReg[64];
+static bool            tiVHalf;
 static uint32_t        tiVWrites;
+// An F18A
+static bool            tiF18;                           // There is one.
+static bool            tiVOpen, tiVKey;                 // It is unlocked; the first half of its key was written.
+static bool            tiVRaw;                          // It was, since the start: the VRAM is read from it.
+static bool            tiPalMod;                        // It has other colours than its own.
+static uint8_t         tiVSt1;                          // Status 1's line flag, seen but not read by the TI yet.
+static uint8_t         tiPalFirst, tiPalLate;
+static bool            tiPalHalf;
+static uint16_t        tiPal[64];
 
 // TMS9901
 static uint16_t        tiMask, tiPins;
@@ -146,7 +172,7 @@ static bool            spInhibit, spOldE, spOldP, spZpar, spUvZpar, spPitchZero;
 static uint32_t        spFrac, spFrames;
 #ifndef NABU_HOST
 static bool            tiFast;                          // An F18A: no need to wait.
-static uint64_t        tiBase, tiLineAt, tiVLast;
+static uint64_t        tiBase, tiLineAt, tiVLast, tiVCtlAt;
 static uint32_t        tiBaseLine;
 #endif
 
@@ -169,6 +195,27 @@ static inline void TI_HOT tiVWait(uint32_t gap)
 #endif
 }
 
+// Before a read: so long after the last write to the control port (a PICO9918 takes it in an interrupt, and only then has
+// the answer ready), and after the last read.
+static inline void TI_HOT tiVSettle(uint32_t us)
+{
+#ifndef NABU_HOST
+    while (time_us_64() < tiVCtlAt + us)
+        tight_loop_contents();
+#else
+    (void)us;
+#endif
+}
+
+static inline void TI_HOT tiVStamp(uint32_t less)
+{
+#ifndef NABU_HOST
+    tiVCtlAt = time_us_64() - less;
+#else
+    (void)less;
+#endif
+}
+
 static void TI_HOT tiVCtl(uint8_t b)
 {
     tiVWait(2);
@@ -188,14 +235,69 @@ static void TI_HOT tiVOut(uint16_t a, uint8_t b)
     tiVWrites++;
 }
 
+// A register's value and its number, without looking.
+static void TI_HOT tiVSet(uint8_t r, uint8_t v)
+{
+    tiVCtl(v);
+    tiVCtl((uint8_t)(0x80 | r));
+    tiVStamp(0);
+}
+
+// What the chip gets: never to interrupt the NABU. (Its flags come all the same.)
+static inline uint8_t TI_HOT tiVMasked(int r, uint8_t v)
+{
+    return r == 1 ? (uint8_t)(v & ~0x20) : r == 0 && tiF18 ? (uint8_t)(v & ~0x10) : v;
+}
+
+// The status register n, of an unlocked one. R15 stays there.
+static uint8_t TI_HOT tiVStatus(uint8_t n)
+{
+    tiVSet(15, (uint8_t)((tiVReg[15] & 0x10) | n));     // (its bits 5 and 6 are orders to the counter)
+    tiVSettle(10);
+    return NabuPC_VDP(tiCpu, true, NABU_IO_VDP_CTRL, 0);
+}
+
+static inline void TI_HOT tiVSaw(uint8_t s)
+{
+    if (!(tiVSt & 0x40))
+        tiVSt = (tiVSt & 0xE0) | (s & 0x1F);
+    tiVSt |= s & 0xE0;
+}
+
 static uint8_t TI_HOT tiVRead(bool status)
 {
     tiVHalf = false;
     if (status)
     {
+        uint8_t n = tiVOpen ? tiVReg[15] & 15 : 0;
+        if (n != 0 || (tiVReg[47] & 0x80))              // Another one; or it ends the palette's port, as any does.
+        {
+            tiVSettle(10);
+            uint8_t s = NabuPC_VDP(tiCpu, true, NABU_IO_VDP_CTRL, 0);
+            tiVReg[47] &= 0x7F;
+            tiPalHalf = false;
+            if (n != 0)
+            {
+                if (n == 1)
+                {
+                    s |= tiVSt1;
+                    tiVSt1 = 0;
+                }
+                return s;
+            }
+            tiVSaw(s);
+        }
         uint8_t s = tiVSt;
         tiVSt &= 0x1F;
         return s;
+    }
+    if (tiVRaw)
+    {
+        tiVSettle(6);
+        uint8_t v = NabuPC_VDP(tiCpu, true, NABU_IO_VDP_DATA, 0);
+        tiVStamp(4);                                    // The next one 2 us from now at the earliest.
+        tiVA = (uint16_t)(tiVA + (int8_t)tiVReg[48]) & 0x3FFF;
+        return v;
     }
     uint8_t r = tiVBuf;
     tiVBuf = tiVram[tiVA];
@@ -203,10 +305,100 @@ static uint8_t TI_HOT tiVRead(bool status)
     return r;
 }
 
+// As after a reset (R50's bit 7): locked.
+static void tiVReset(void)
+{
+    memset(tiVReg, 0, sizeof(tiVReg));
+    tiVReg[1]  = 0x40;
+    tiVReg[3]  = 0x10;
+    tiVReg[4]  = 1;
+    tiVReg[5]  = 0x0A;
+    tiVReg[6]  = 2;
+    tiVReg[7]  = 0x1F;
+    tiVReg[30] = 0;                                     // (its own number of sprites a line)
+    tiVReg[48] = 1;
+    tiVReg[51] = 32;
+    tiVReg[54] = 0x40;
+    tiVOpen = tiVKey = false;
+}
+
+static void TI_HOT tiVRegister(uint8_t b, uint8_t v)
+{
+    int r = b & 0x3F;
+    if (!tiF18)
+    {
+        tiVReg[r & 7] = v;                              // A TMS9918A has eight, whatever the number.
+        tiVCtl(tiVMasked(r & 7, v));
+        tiVCtl(b);
+        return;
+    }
+    if (b & 0x40)                                       // No register of its.
+        return;
+    if (r == 57)
+    {
+        bool key = (v & 0xFC) == 0x1C;
+        bool was = tiVOpen;
+        tiVOpen = key && tiVKey;
+        tiVKey  = key;
+        tiVSet(57, v);
+        if (tiVOpen && !was)
+            tiVReg[30] = 31;                            // As many sprites a line as there are.
+        if (tiVOpen && !tiVRaw)                         // From here on it knows better. Its address, the TI's.
+        {
+            tiVRaw = true;
+            uint16_t a = (tiVA - 1) & 0x3FFF;
+            tiVCtl((uint8_t)a);
+            tiVCtl((uint8_t)(a >> 8));
+            tiVStamp(0);
+        }
+        return;
+    }
+    tiVKey = false;
+    if (!tiVOpen)
+        r &= 7;
+    if (r == 59 || r == 63)                             // A PICO9918's settings and its firmware: not a game's.
+        return;
+    tiVReg[r] = v;
+    tiVSet(tiVOpen ? (uint8_t)r : b & 0x3F, tiVMasked(r, v));
+    if (r == 47)
+        tiPalHalf = false;
+    else if (r == 50 && (v & 0x80))
+    {
+        tiVReset();
+        tiVSet(1, tiVMasked(1, tiVReg[1]));
+    }
+}
+
 static void TI_HOT tiVWrite(bool ctl, uint8_t b)
 {
     if (!ctl)
     {
+        if (tiVRaw)
+        {
+            tiVWrites++;
+            (void)NabuPC_VDP(tiCpu, false, NABU_IO_VDP_DATA, b);
+            tiVStamp(4);
+            if (tiVReg[47] & 0x80)                      // The palette's: 0r, gb.
+            {
+                if (!tiPalHalf)
+                    tiPalFirst = b & 15;
+                else
+                {
+                    tiPal[tiVReg[47] & 63] = (uint16_t)((tiPalFirst << 8) | b);
+                    tiPalMod = true;
+                    if (tiVReg[47] & 0x40)
+                        tiVReg[47] = (uint8_t)(0xC0 | ((tiVReg[47] + 1) & 63));
+                    else
+                        tiVReg[47] &= 0x7F;
+                }
+                tiPalHalf = !tiPalHalf;
+                return;
+            }
+            tiVHalf = false;
+            tiVram[tiVA] = b;
+            tiVA = (uint16_t)(tiVA + (int8_t)tiVReg[48]) & 0x3FFF;
+            return;
+        }
         tiVHalf = false;
         tiVram[tiVA] = b;
         tiVBuf = b;
@@ -224,16 +416,19 @@ static void TI_HOT tiVWrite(bool ctl, uint8_t b)
     tiVHalf = false;
     if (b & 0x80)                                       // A register: the VDP is told, but not to interrupt.
     {
-        int reg = b & 0x3F;
-        if (reg < 8)
-            tiVReg[reg] = tiVFirst;
-        if (reg == 15)                                  // An F18A's: its other status registers.
-            tiVPoll = (tiVFirst & 0x0F) == 0;
-        tiVCtl(reg == 1 ? (uint8_t)(tiVFirst & ~0x20) : tiVFirst);
-        tiVCtl(b);
+        tiVRegister(b, tiVFirst);
         return;
     }
     tiVA = (uint16_t)(((b & 0x3F) << 8) | tiVFirst);
+    if (tiVRaw)
+    {
+        tiVCtl(tiVFirst);
+        tiVCtl(b);
+        tiVStamp(0);
+        if (!(b & 0x40))
+            tiVA = (uint16_t)(tiVA + (int8_t)tiVReg[48]) & 0x3FFF;
+        return;
+    }
     if (!(b & 0x40))                                    // To read: the VDP reads ahead.
     {
         tiVBuf = tiVram[tiVA];
@@ -241,20 +436,38 @@ static void TI_HOT tiVWrite(bool ctl, uint8_t b)
     }
 }
 
-// Its interrupt: the frame's, from the NABU's VDP.
+// Its interrupts: the frame's, from the NABU's VDP; an F18A's line's.
 static void TI_HOT tiVPollStatus(void)
 {
-    if (!tiVPoll)
+    bool    line = tiVOpen && (tiVReg[0] & 0x10) != 0;
+    uint8_t own  = tiVOpen ? tiVReg[15] & 15 : 0;
+    bool    pal  = (tiVReg[47] & 0x80) != 0;
+    if (pal && tiPalHalf && ++tiPalLate < 8)            // Between a colour's two bytes: not now.
         return;
-    uint8_t s = NabuPC_VDP(tiCpu, true, NABU_IO_VDP_CTRL, 0);
-    if (!(tiVSt & 0x40))
-        tiVSt = (tiVSt & 0xE0) | (s & 0x1F);
-    tiVSt |= s & 0xE0;
+    tiPalLate = 0;
+    if (own != 0 || line)                               // To the other register and back.
+    {
+        bool frame = (tiY & 3) == 0;
+        if (!line && !frame)
+            return;
+        if (frame)
+            tiVSaw(own != 0 ? tiVStatus(0) : NabuPC_VDP(tiCpu, true, NABU_IO_VDP_CTRL, 0));
+        if (line)
+            tiVSt1 |= tiVStatus(1) & 1;
+        tiVSet(15, tiVReg[15] & 0x1F);
+    }
+    else
+        tiVSaw(NabuPC_VDP(tiCpu, true, NABU_IO_VDP_CTRL, 0));
+    if (pal)                                            // A status read ended that: again where it was.
+    {
+        tiPalHalf = false;
+        tiVSet(47, tiVReg[47]);
+    }
 }
 
 static inline bool TI_HOT tiVInt(void)
 {
-    return (tiVSt & 0x80) && (tiVReg[1] & 0x20);
+    return ((tiVSt & 0x80) && (tiVReg[1] & 0x20)) || (tiVSt1 && (tiVReg[0] & 0x10));
 }
 
 // ---------------------------------------------------------------------------
@@ -334,7 +547,11 @@ static inline bool TI_HOT tiIntReq(void)
 static void TI_HOT tiCruOut(uint16_t bit, int v)
 {
     if (bit >= 0x400)
-        return;                                         // No cards.
+    {
+        if ((bit & 0xF80) == 0x880)
+            TI_IFDISK(tdCruOut(bit & 7, v != 0));
+        return;
+    }
     bit &= 31;
     if (bit == 0)
     {
@@ -372,7 +589,11 @@ static void TI_HOT tiCruOut(uint16_t bit, int v)
 static int TI_HOT tiCruIn(uint16_t bit)
 {
     if (bit >= 0x400)
+    {
+        if ((bit & 0xF80) == 0x880)
+            TI_IFDISK(return tdCruIn(bit & 7));
         return 0;
+    }
     bit &= 31;
     if (bit == 0)
         return tiClockMode;
@@ -770,6 +991,7 @@ static uint16_t TI_HOT tiRW(uint16_t a)
             return be16(tiRam + (a - 0x2000));
         case 2:
             tiCyc -= TI_SLOW;
+            TI_IFDISK(return tdWord(a));
             return 0;
         case 3:
         {
@@ -807,6 +1029,7 @@ static void TI_HOT tiWW(uint16_t a, uint16_t v)
             return;
         case 2:
             tiCyc -= TI_SLOW;
+            TI_IFDISK(tdWrite(a, (uint8_t)(v >> 8)));
             return;
         case 3:
         {
@@ -847,6 +1070,7 @@ static void TI_HOT tiWB(uint16_t a, uint8_t v)
             return;
         case 2:
             tiCyc -= 2 * TI_SLOW;
+            TI_IFDISK(tdWrite(a, v));
             return;
         case 3:
         {
@@ -1487,6 +1711,10 @@ static void tiFrame(t_Z80CPU *cpu)
             tiTapPhase = 0;
     }
     tiColsRead = 0;
+#ifdef NAPP_PLUGIN
+    tdSave(false);
+    tiAuto();
+#endif
     while (tiTapPhase == 0)
     {
         int b = NabuConsole_Key();
@@ -1571,21 +1799,131 @@ void TI_HOT NabuTi_Run(t_Z80CPU *cpu)
 // ---------------------------------------------------------------------------
 // Start and stop
 // ---------------------------------------------------------------------------
-// The VDP again after something else had it (a plugin's menu): the TI's registers and VRAM, as it has them.
-static void __attribute__((unused)) tiRedraw(t_Z80CPU *cpu)
+// An F18A's colours 16-63.
+static const uint16_t tiPalRest[48] = {
+    0x000, 0x2C3, 0x000, 0x54F, 0x000, 0xD54, 0x000, 0x4EF, 0x000, 0xCCC, 0x000, 0xDC3, 0x000, 0xC5C, 0x000, 0xFFF,
+    0x000, 0x00A, 0x0A0, 0x0AA, 0xA00, 0xA0A, 0xA50, 0xAAA, 0x555, 0x55F, 0x5F5, 0x5FF, 0xF55, 0xF5F, 0xFF5, 0xFFF,
+    0x000, 0x555, 0x000, 0x00A, 0x000, 0x0A0, 0x000, 0x0AA, 0x000, 0xA00, 0x000, 0xA0A, 0x000, 0xA50, 0x000, 0xFFF,
+};
+
+// An F18A's registers and colours as a menu needs them: a TMS9918A's. Unlocked before and after.
+static const uint8_t tiVPlain[][2] = { { 15, 0 }, { 47, 0 }, { 50, 0 }, { 10, 0 }, { 11, 0 }, { 19, 0 }, { 24, 0 }, { 25, 0 }, { 26, 0 }, { 27, 0 }, { 28, 0 },
+    { 29, 0 }, { 30, 0 }, { 31, 0 }, { 48, 1 }, { 49, 0 }, { 51, 32 } };
+
+static void __attribute__((noinline, optimize("Os"))) tiVColours(const uint16_t *rgb, int count)
 {
-    (void)NabuPC_VDP(cpu, false, NABU_IO_VDP_CTRL, 0x80);   // Blank meanwhile.
-    (void)NabuPC_VDP(cpu, false, NABU_IO_VDP_CTRL, 0x81);
-    (void)NabuPC_VDP(cpu, false, NABU_IO_VDP_CTRL, 0x00);
-    (void)NabuPC_VDP(cpu, false, NABU_IO_VDP_CTRL, 0x40);
+    tiVSet(47, 0xC0);
+    for (int i = 0; i < count; i++)
+    {
+        (void)NabuPC_VDP(tiCpu, false, NABU_IO_VDP_DATA, (uint8_t)(rgb[i] >> 8));
+        (void)NabuPC_VDP(tiCpu, false, NABU_IO_VDP_DATA, (uint8_t)rgb[i]);
+    }
+    tiVSet(47, 0);
+}
+
+static void __attribute__((noinline, optimize("Os"))) tiVMakePlain(void)
+{
+    tiVSet(57, 0x1C);
+    tiVSet(57, 0x1C);
+    for (unsigned i = 0; i < sizeof(tiVPlain) / 2; i++)
+        tiVSet(tiVPlain[i][0], tiVPlain[i][1]);
+    if (tiPalMod)
+        tiVColours(tmsColours, 16);
+}
+
+// Before the menu: what the F18A's processor made of the VRAM, that the picture can come back; then its registers for the menu.
+static bool tiVStopped;                                 // Its processor was in the middle of something.
+static void __attribute__((unused, optimize("Os"))) tiVLeave(t_Z80CPU *cpu)
+{
+    tiVStopped = false;
+    if (!tiF18 || !tiVRaw)
+        return;
+    (void)NabuPC_VDP(cpu, true, NABU_IO_VDP_CTRL, 0);
+    tiVSet(57, 0x1C);
+    tiVSet(57, 0x1C);
+    tiVSet(50, 0);                                      // Not started by a line or a frame anymore.
+#ifndef NABU_HOST
+    uint64_t until = time_us_64() + 20000;              // It is done by then, or runs all the time.
+    while ((tiVStopped = (tiVStatus(2) & 0x80) != 0) && time_us_64() < until)
+        tight_loop_contents();
+#else
+    tiVStopped = (tiVStatus(2) & 0x80) != 0;
+#endif
+    if (tiVStopped)
+        tiVSet(56, 0);
+    tiVSet(15, 0);
+    tiVSet(47, 0);
+    tiVSet(48, 1);
+    tiVCtl(0);
+    tiVCtl(0);
+    tiVStamp(0);
+    for (int i = 0; i < 0x4000; i++)
+    {
+        tiVSettle(6);
+        tiVram[i] = NabuPC_VDP(cpu, true, NABU_IO_VDP_DATA, 0);
+        tiVStamp(4);
+    }
+    tiVMakePlain();
+}
+
+// The VDP again after something else had it (a plugin's menu): the TI's registers and VRAM, as it has them.
+static void __attribute__((unused, optimize("Os"))) tiRedraw(t_Z80CPU *cpu)
+{
+    (void)NabuPC_VDP(cpu, true, NABU_IO_VDP_CTRL, 0);
+    tiVSet(1, 0x80);                                    // Blank meanwhile.
+    if (tiF18)
+        tiVMakePlain();
+    tiVCtl(0x00);
+    tiVCtl(0x40);
     for (int i = 0; i < 0x4000; i++)
         (void)NabuPC_VDP(cpu, false, NABU_IO_VDP_DATA, tiVram[i]);
-    for (int r = 0; r < 8; r++)
+    if (tiF18)
     {
-        (void)NabuPC_VDP(cpu, false, NABU_IO_VDP_CTRL, r == 1 ? (uint8_t)(tiVReg[1] & ~0x20) : tiVReg[r]);
-        (void)NabuPC_VDP(cpu, false, NABU_IO_VDP_CTRL, (uint8_t)(0x80 | r));
+        bool own = false;                               // A PICO9918 takes the colours it was set to again (the menu has its own).
+#ifdef NAPP_PLUGIN
+        own = !tiPalMod && !tiVOpen && napp->vdp == NAPP_VDP_PICO9918;
+#endif
+        if (!own)
+            tiVColours(tiPal, tiPalMod ? 64 : 16);
+        if (tiVOpen)
+        {
+            for (int r = 8; r < 52; r++)
+                if (r != 15 && r != 47)
+                    tiVSet((uint8_t)r, r == 50 ? tiVReg[50] & 0x7F : tiVReg[r]);
+            if (tiVStopped)                             // That program again, from its start.
+            {
+                tiVSet(54, tiVReg[54]);
+                tiVSet(55, tiVReg[55]);
+            }
+        }
+        else
+        {
+            if (own)
+                tiVSet(50, 0xC0);
+            tiVSet(57, 0);
+        }
+    }
+    tiVStopped = false;
+    for (int i = 0; i < 8; i++)                         // R1 last.
+    {
+        uint8_t r = (uint8_t)((i + 2) & 7);
+        tiVSet(r, tiVMasked(r, tiVReg[r]));
     }
     tiVReal = 0xFFFF;
+    if (tiVRaw)                                         // Where the TI was.
+    {
+        uint16_t a = (uint16_t)(tiVA - (tiVOpen ? (int8_t)tiVReg[48] : 1)) & 0x3FFF;
+        tiVCtl((uint8_t)a);
+        tiVCtl((uint8_t)(a >> 8));
+        tiVStamp(0);
+    }
+    if (tiVOpen)
+    {
+        if (tiVReg[47] & 0x80)
+            tiVSet(47, tiVReg[47]);
+        tiPalHalf = false;
+        tiVSet(15, tiVReg[15] & 0x1F);
+    }
 }
 
 void NabuTi_Start(t_Z80CPU *cpu)
@@ -1626,7 +1964,21 @@ void NabuTi_Start(t_Z80CPU *cpu)
     tiVA = 0;
     tiVReal = 0xFFFF;
     tiVHalf = false;
-    tiVPoll = true;
+    tiF18 = NabuF18A_Present(cpu);
+    tiVOpen = tiVKey = tiVRaw = tiPalHalf = tiVStopped = false;
+    tiVSt1 = tiPalLate = 0;
+    if (tiF18)                                          // Locked, and as it was before a game.
+    {
+        (void)NabuPC_VDP(cpu, true, NABU_IO_VDP_CTRL, 0);
+        tiVMakePlain();
+        tiVSet(57, 0);
+        memcpy(tiPal, tmsColours, sizeof(tmsColours));
+        for (int i = 16; i < 64; i++)
+            tiPal[i] = tiPalRest[i - 16];
+    }
+    tiPalMod = false;
+    tiVReg[48] = 1;
+    tiVReg[51] = 32;
     tiVSt = tiVBuf = tiVFirst = 0;
     tiVWrites = 0;
     tiGA = 0;
@@ -1646,10 +1998,11 @@ void NabuTi_Start(t_Z80CPU *cpu)
     tiCyc = 0;
     tiIdle = tiNoInt = false;
     tiST = 0;
+    TI_IFDISK(tdReset());
     tiWP = tiRW(0) & 0xFFFE;
     tiPC = tiRW(2) & 0xFFFE;
 #ifndef NABU_HOST
-    tiFast     = NabuF18A_Present(cpu);
+    tiFast     = tiF18;
     tiBase     = time_us_64();
     tiBaseLine = 0;
     tiVLast    = 0;
@@ -2066,6 +2419,8 @@ static const char *tiZip(t_Z80CPU *cpu, const uint8_t *zip, uint32_t zsize, uint
 // A file: a zip, or a part of a cartridge.
 #pragma GCC pop_options
 
+static const char *tiNear = "";                         // The file that was opened: the ROMs may be in its folder.
+
 static const char *tiFile(t_Z80CPU *cpu, const char *path, uint8_t *img, bool must)
 {
     int n = tiReadFile(path, TI_RAW(cpu), TI_RAW_MAX + 1);
@@ -2087,25 +2442,26 @@ const char *NabuTi_Load(t_Z80CPU *cpu, const char *path, const char *startDir)
     char        file[MAX_IC_FILENAME_LEN + 8];
     const char *why = NULL, *part;
     int         len = (int)strlen(path);
+    const char *near = tiNear[0] != '\0' ? tiNear : path;
 
     memset(img, 0, TI_IMG_MAX);
     img[TI_H_GNEXT + 1] = 0x60;
 
     // The console.
-    if (tiReadUp(path, startDir, "994arom.bin", img + TI_ROM_AT, 0x2000) != 0x2000 ||
-        tiReadUp(path, startDir, "994agrom.bin", img + TI_GROM_AT, 0x6000) != 0x6000)
+    if (tiReadUp(near, startDir, "994arom.bin", img + TI_ROM_AT, 0x2000) != 0x2000 ||
+        tiReadUp(near, startDir, "994agrom.bin", img + TI_GROM_AT, 0x6000) != 0x6000)
     {
-        int n = tiReadUp(path, startDir, "ti-994a.ctg", TI_RAW(cpu), TI_RAW_MAX);
+        int n = tiReadUp(near, startDir, "ti-994a.ctg", TI_RAW(cpu), TI_RAW_MAX);
         if (n <= 0 || tiCtg(TI_LZW(cpu), TI_RAW(cpu), (uint32_t)n, img, true) != NULL)
             return "Needs 994arom.bin, 994agrom.bin";
     }
     if (img[TI_ROM_AT] == 0 && img[TI_ROM_AT + 1] == 0)
         return "Bad 994arom.bin";
     // The speech ROM, if it is there: as spchrom.bin has it, the bits of each byte the other way round from the VSMs'.
-    if (tiReadUp(path, startDir, "spchrom.bin", img + TI_SPEECH_AT, 0x8000) == 0x8000)
+    if (tiReadUp(near, startDir, "spchrom.bin", img + TI_SPEECH_AT, 0x8000) == 0x8000)
         img[TI_H_SPEECH] = 1;
-    else if (tiReadUp(path, startDir, "cd2325a.vsm", img + TI_SPEECH_AT, 0x4000) == 0x4000 &&
-             tiReadUp(path, startDir, "cd2326a.vsm", img + TI_SPEECH_AT + 0x4000, 0x4000) == 0x4000)
+    else if (tiReadUp(near, startDir, "cd2325a.vsm", img + TI_SPEECH_AT, 0x4000) == 0x4000 &&
+             tiReadUp(near, startDir, "cd2326a.vsm", img + TI_SPEECH_AT + 0x4000, 0x4000) == 0x4000)
     {
         for (int i = 0; i < 0x8000; i++)
         {
@@ -2116,6 +2472,9 @@ const char *NabuTi_Load(t_Z80CPU *cpu, const char *path, const char *startDir)
         }
         img[TI_H_SPEECH] = 1;
     }
+
+    if (path[0] == '\0')                                // The console alone: TI BASIC.
+        goto ready;
 
     // The cartridge: a zip and the other parts of it; a file and the others of its name (C D G).
     if (len >= (int)sizeof(file))
@@ -2168,12 +2527,14 @@ const char *NabuTi_Load(t_Z80CPU *cpu, const char *path, const char *startDir)
     if (why != NULL)
         return why;
 
-    uint32_t banks = tiImgBanks(img);
+    uint32_t banks;
+    banks = tiImgBanks(img);
     if (banks == 0 && img[TI_H_GROMS] == 0 && img[TI_H_RAM] == 0)
         return "No TI-99 cartridge in it";
     // A 379's banks: the first is the last one (the one with the header) when they are inverted.
     if (!img[TI_H_CTG] && banks > 1 && img[TI_BANKS_AT] != 0xAA && img[TI_BANKS_AT + (banks - 1) * 0x2000] == 0xAA)
         img[TI_H_INVERT] = 1;
+ready:
     img[0] = 'T';
     img[1] = 'I';
     img[2] = '9';

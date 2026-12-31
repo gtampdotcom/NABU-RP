@@ -269,7 +269,8 @@ ROMS = [
     ('TI-99/4A', 'ti99', '', [
         ('994arom.bin', 8192, '6541705116598ab462ea9403c00656d6353ceb85', 'The console\'s ROM'),
         ('994agrom.bin', 24576, '0c5eaad0093ed89e9562a2c0ee6a370bdc9df439', 'The console\'s GROMs'),
-        ('spchrom.bin', 32768, '382292295c00dff348d7e17c5ce4da12a1d87763', 'Optional: the speech synthesizer\'s')]),
+        ('spchrom.bin', 32768, '382292295c00dff348d7e17c5ce4da12a1d87763', 'Optional: the speech synthesizer\'s'),
+        ('disk.bin', 8192, 'ed91d48c1eaa8ca37d5055bcf67127ea51c4cad5', 'Optional: the disk controller\'s, for .dsk disks')]),
     ('TRS-80 Model II', 'trs80m2', 'MAME\'s <code>trs80m2.zip</code> in the same folder works in place of the two files.', [
         ('boot.rom', 2048, 'aee0625bcbd8620b28ab705e15ad9bea804c8476', 'The ROM that starts a disk'),
         ('font.rom', 2048, '32a29dc202b7fcf21838289cc3bffc51ef943dab', 'The characters')]),
@@ -317,7 +318,7 @@ GAMES = [
     ('RCA Studio II', ['studio2', 'studioii', 'rca'], '', '.st2 .bin .rom .zip'),
     ('SG-1000', ['sg1000', 'sg', 'sg-1000'], '.sg', '.bin .rom'),
     ('SNES', ['snes', 'sfc', 'super nintendo', 'super famicom'], '.sfc .smc', '.bin .rom'),
-    ('TI-99/4A', ['ti99', 'ti-99', 'ti994a', 'ti-994a', 'ti99_4a', 'ti-99_4a', 'ti-99-4a', 'ti99-4a'], '.ctg', '.zip .bin .c .d .g'),
+    ('TI-99/4A', ['ti99', 'ti-99', 'ti994a', 'ti-994a', 'ti99_4a', 'ti-99_4a', 'ti-99-4a', 'ti99-4a'], '.ctg', '.dsk .zip .bin .c .d .g'),
     ('TRS-80 Model II', ['trs80m2', 'model2', 'trs-80-model-ii'], '', '.imd .dsk .img .zip'),
     ('Vectrex', ['vectrex', 'vec'], '.vec .gam', '.bin .rom'),
     ('VIC-20', ['vic20', 'vic-20', 'vic1001', 'vc20'], '', '.crt .prg .tap .d64 .t64 .a0 .b0 .20 .40 .60 .70 .bin .rom .zip'),

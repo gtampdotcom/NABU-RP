@@ -91,7 +91,7 @@ What several plugins share is in `napp/` itself (`napp.h` and `napp_*`) and in `
 | [`snes`](pico/projects/tzpuPico/napp/snes) | SNES | `NabuSnes.c` |
 | [`studio2`](pico/projects/tzpuPico/napp/studio2) | RCA Studio II | `NabuStudio2.c`, `NabuCdp1802.inl`, `cart/` |
 | [`text`](pico/projects/tzpuPico/napp/text) | Text files | `src/drivers/NABU/NabuText.c` (the firmware has it too) |
-| [`ti99`](pico/projects/tzpuPico/napp/ti99) | TI-99/4A | `NabuTi.c` |
+| [`ti99`](pico/projects/tzpuPico/napp/ti99) | TI-99/4A | `NabuTi.c`, `NabuTiDisk.inl` |
 | [`trs80m2`](pico/projects/tzpuPico/napp/trs80m2) | TRS-80 Model II | `NabuM2.c`, `NabuM2Cpm.inl` (the Z80 is in `fujinet/`) |
 | [`vectrex`](pico/projects/tzpuPico/napp/vectrex) | Vectrex | `NabuVec.c`, `NabuVx.inl`, `Nabu6809.inl` |
 | [`vic20`](pico/projects/tzpuPico/napp/vic20) | Commodore VIC-20 | `NabuVic20.c` |

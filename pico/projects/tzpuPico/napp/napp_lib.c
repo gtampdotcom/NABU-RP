@@ -665,6 +665,11 @@ static void menuLeave(void)
     conColOn = conPic = false;
 }
 
+void con_menu_end(void)
+{
+    menuLeave();
+}
+
 void con_help(int y, const char *s)
 {
     uint8_t at[80];
