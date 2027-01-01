@@ -139,6 +139,7 @@ static bool            tiF18;                           // There is one.
 static bool            tiVOpen, tiVKey;                 // It is unlocked; the first half of its key was written.
 static bool            tiVRaw;                          // It was, since the start: the VRAM is read from it.
 static bool            tiPalMod;                        // It has other colours than its own.
+static bool            tiVLate;                         // Retroplex: see tiVRegister
 static uint8_t         tiVSt1;                          // Status 1's line flag, seen but not read by the TI yet.
 static uint8_t         tiPalFirst, tiPalLate;
 static bool            tiPalHalf;
@@ -154,6 +155,8 @@ static int32_t         tiTimerAcc;
 static uint8_t         tiTap[2];                        // A key typed, and its modifier (0xFF none): (column << 3) | row.
 static uint8_t         tiTapPhase, tiTapScans, tiTapAge;   // Down until the TI has looked at it, then up until it has again.
 static uint8_t         tiColsRead;                      // The columns it read in this frame.
+static uint8_t         tiArrows;                        // The NABU's arrows: 0 FCTN and E S D X (the TI's arrow keys), 1 E S D X, 2 joystick 1 (the space bar its button too).
+#define TI_FIRE         0x30                            // Joystick 1 is column 6: button left right down up.
 static uint8_t         tiHeld[8][2];                    // E0-E7 held: what they press.
 static uint8_t         tiHeldOn;
 static int             tiY;
@@ -358,6 +361,10 @@ static void TI_HOT tiVRegister(uint8_t b, uint8_t v)
         r &= 7;
     if (r == 59 || r == 63)                             // A PICO9918's settings and its firmware: not a game's.
         return;
+    // Retroplex's interrupt program lets others in before it is done. The one that waited for it while it had them off
+    // comes in the middle of a picture: the next is there before it ends, and the game is lost (a fifth of its starts).
+    if (r == 1 && tiVLate && (v & 0x20) && !(tiVReg[1] & 0x20))
+        tiVSt &= 0x7F;
     tiVReg[r] = v;
     tiVSet(tiVOpen ? (uint8_t)r : b & 0x3F, tiVMasked(r, v));
     if (r == 47)
@@ -517,7 +524,7 @@ static uint8_t TI_HOT tiRows(int col)
     if (col >= 6)
     {
         uint8_t p = NabuConsole_NesPad(col - 6);
-        return (uint8_t)(((p & 3) ? 1 : 0) | ((p & 0x40) ? 2 : 0) | ((p & 0x80) ? 4 : 0) | ((p & 0x20) ? 8 : 0) | ((p & 0x10) ? 16 : 0));
+        r = (uint8_t)(((p & 3) ? 1 : 0) | ((p & 0x40) ? 2 : 0) | ((p & 0x80) ? 4 : 0) | ((p & 0x20) ? 8 : 0) | ((p & 0x10) ? 16 : 0));
     }
     for (int i = 0; i < 2; i++)
     {
@@ -534,7 +541,7 @@ static uint8_t TI_HOT tiRows(int col)
                 r |= (uint8_t)(1 << (tiHeld[k][i] & 7));
         }
     }
-    if (!(tiPins & 0x20))                               // Alpha lock, down.
+    if (!(tiPins & 0x20) && col < 6)                    // Alpha lock, down.
         r |= 0x10;
     return r;
 }
@@ -1624,7 +1631,9 @@ static void TI_HOT tiRun(void)
 {
     while (tiCyc > 0)
     {
-        if (!tiNoInt && (tiST & 15) != 0 && tiIntReq())
+        // (Retroplex writes the VDP's registers with interrupts on, and its interrupt program reads the status: one between a
+        // register's two bytes, and all that follow are wrong. So it waits for the second.)
+        if (!tiNoInt && (tiST & 15) != 0 && !(tiVLate && tiVHalf && !tiIdle) && tiIntReq())
         {
             tiSwitch(tiRW(4), tiRW(6));
             tiST  &= (uint16_t)~15;
@@ -1699,7 +1708,8 @@ static void tiFrame(t_Z80CPU *cpu)
         tiTapAge++;
         // Its column, in a scan of them all: the interrupt only looks at column 0, for QUIT.
         uint8_t col = tiTap[0] != K_NONE ? (uint8_t)(tiTap[0] >> 3) : 1;
-        if ((tiColsRead & (1 << col)) && (tiColsRead & 0x3E))
+        if (((tiColsRead & (1 << col)) && (tiColsRead & 0x3E)) ||
+            (tiArrows == 2 && (tiColsRead & 0x40) && (tiTapPhase == 2 || tiTap[1] == TI_FIRE)))    // It reads the joystick.
             tiTapScans++;
         if (tiTapPhase == 1 && (tiTapScans >= 3 || tiTapAge > 90))
         {
@@ -1722,8 +1732,9 @@ static void tiFrame(t_Z80CPU *cpu)
             break;
         if (b >= 0xE0 && b < 0xE8)
         {
-            tiHeld[b - 0xE0][0] = tiKeyOf(tiSpecial[b - 0xE0]);
-            tiHeld[b - 0xE0][1] = K_FCTN;
+            static const uint8_t stick[4] = { TI_FIRE + 2, TI_FIRE + 1, TI_FIRE + 4, TI_FIRE + 3 };    // Right left up down
+            tiHeld[b - 0xE0][0] = b < 0xE4 && tiArrows == 2 ? stick[b - 0xE0] : tiKeyOf(tiSpecial[b - 0xE0]);
+            tiHeld[b - 0xE0][1] = b < 0xE4 && tiArrows != 0 ? K_NONE : K_FCTN;
             tiHeldOn |= (uint8_t)(1 << (b - 0xE0));
         }
         else if (b >= 0xF0 && b < 0xF8)
@@ -1735,6 +1746,10 @@ static void tiFrame(t_Z80CPU *cpu)
             tiTapPhase = 1;
             tiTapScans = tiTapAge = 0;
         }
+#ifdef NAPP_PLUGIN
+        else if (b == 0xE8)                             // SYM: the joysticks swapped.
+            nfwSwap ^= 1;
+#endif
         else if (b == 0xEA)                             // TV/NABU: the menu.
         {
             NabuMenu_Return(cpu);
@@ -1742,6 +1757,8 @@ static void tiFrame(t_Z80CPU *cpu)
         }
         else if (b < 0x80 && tiKeyFor((uint8_t)b, &tiTap[0], &tiTap[1]))
         {
+            if (b == ' ' && tiArrows == 2)
+                tiTap[1] = TI_FIRE;
             tiTapPhase = 1;
             tiTapScans = tiTapAge = 0;
         }
@@ -1833,36 +1850,151 @@ static void __attribute__((noinline, optimize("Os"))) tiVMakePlain(void)
 
 // Before the menu: what the F18A's processor made of the VRAM, that the picture can come back; then its registers for the menu.
 static bool tiVStopped;                                 // Its processor was in the middle of something.
+static bool tiVUsed;                                    // It ran a program of ours: its start address isn't the game's.
+
+static void __attribute__((noinline, optimize("Os"))) tiVPut(uint16_t a, const uint8_t *p, int n)
+{
+    tiVCtl((uint8_t)a);
+    tiVCtl((uint8_t)((a >> 8) | 0x40));
+    while (n-- > 0)
+    {
+        tiVWait(8);
+        (void)NabuPC_VDP(tiCpu, false, NABU_IO_VDP_DATA, *p++);
+    }
+}
+
+static void __attribute__((noinline, optimize("Os"))) tiVGet(uint16_t a, uint8_t *p, int n)
+{
+    tiVCtl((uint8_t)a);
+    tiVCtl((uint8_t)(a >> 8));
+    tiVStamp(0);
+    while (n-- > 0)
+    {
+        tiVSettle(6);
+        *p++ = NabuPC_VDP(tiCpu, true, NABU_IO_VDP_DATA, 0);
+        tiVStamp(4);
+    }
+}
+
+// Its processor is given time: so long, or until it is done. True: it still runs.
+static bool __attribute__((noinline, optimize("Os"))) tiVRuns(uint32_t us, bool done)
+{
+    bool busy = (tiVStatus(2) & 0x80) != 0;
+#if defined(NAPP_PLUGIN) || !defined(NABU_HOST)
+    uint64_t until = time_us_64() + us;
+    while ((busy || !done) && time_us_64() < until)
+    {
+#ifdef NABU_HOST
+        napp->idle();                                   // The next line.
+#endif
+        busy = (tiVStatus(2) & 0x80) != 0;
+    }
+#endif
+    return busy;
+}
+
+static void __attribute__((noinline, optimize("Os"))) tiVGo(uint16_t a)
+{
+    tiVSet(56, 0);
+    tiVSet(54, (uint8_t)(a >> 8));
+    tiVSet(55, (uint8_t)a);
+}
+
+// A PICO9918's registers and colours, which its processor may have changed: a program for it that copies them to 3F00, where
+// the TI can read. (R1 and R2 as they were. Its end is for Retroplex: the stack, if that was stopped in a subroutine.)
+static const uint8_t tiVLook[] = {
+    0xC8, 0x01, 0x3F, 0xC2, 0xC8, 0x02, 0x3F, 0xC4,     // MOV R1,@>3FC2  MOV R2,@>3FC4
+    0x02, 0x01, 0x60, 0x00, 0x02, 0x02, 0x3F, 0x00,     // LI R1,>6000  LI R2,>3F00
+    0xDC, 0xB1, 0x02, 0x81, 0x60, 0x40, 0x16, 0xFC,     // MOVB *R1+,*R2+  CI R1,>6040  JNE
+    0x02, 0x01, 0x50, 0x00,                             // LI R1,>5000
+    0xCC, 0xB1, 0x02, 0x81, 0x50, 0x80, 0x16, 0xFC,     // MOV *R1+,*R2+  CI R1,>5080  JNE
+    0xC0, 0x60, 0x3F, 0xC2, 0xC0, 0xA0, 0x3F, 0xC4,     // MOV @>3FC2,R1  MOV @>3FC4,R2
+    0x03, 0x40,                                         // IDLE
+    0x02, 0x0F, 0x9F, 0xFE, 0x03, 0x40                  // LI R15,>9FFE  IDLE
+};
+#define TI_LOOK_END 44
+
+static void __attribute__((noinline, optimize("Os"))) tiVLookAt(bool paused)
+{
+    uint8_t b[192];
+    tiVPut(0x3E00, tiVLook, sizeof(tiVLook));
+    if (tiVStopped && tiVLate && tiVReg[54] == 0xB4)
+    {
+        b[0] = 0x10; b[1] = 0;                          // JMP to what is next
+        tiVPut(0x3E00 + TI_LOOK_END, b, 2);
+    }
+    tiVPut(0x3F00, tiVLook, 1);
+    tiVUsed = true;
+    tiVGo(0x3E00);
+    if (tiVRuns(40000, true))
+        return;
+    tiVGet(0x3F00, b, sizeof(b));
+    if (b[1] != 0x80 || b[54] != 0x3E)                  // It did not run.
+        return;
+    for (int r = 2; r < 52; r++)
+        if (r < 8 || r == 10 || r == 11 || (r >= 24 && r <= 36) || r == 49 || r == 51)
+            tiVReg[r] = b[r];
+    for (int i = 0; i < 64; i++)
+    {
+        uint16_t c = (uint16_t)((b[64 + i * 2] & 15) << 8 | b[65 + i * 2]);
+        if (paused)                                     // (dark, as it waits: what it makes them of)
+            c = (uint16_t)((tiVram[0x2F80 + i * 2] & 15) << 8 | tiVram[0x2F81 + i * 2]);
+        if (c != tiPal[i])
+        {
+            tiPal[i] = c;
+            tiPalMod = true;
+        }
+    }
+}
+
 static void __attribute__((unused, optimize("Os"))) tiVLeave(t_Z80CPU *cpu)
 {
-    tiVStopped = false;
+    static const uint8_t idle[2] = { 0x03, 0x40 };
+    uint8_t was[2] = { 0, 0 };
+    bool    own = false;
+    tiVStopped = tiVUsed = false;
     if (!tiF18 || !tiVRaw)
         return;
     (void)NabuPC_VDP(cpu, true, NABU_IO_VDP_CTRL, 0);
     tiVSet(57, 0x1C);
     tiVSet(57, 0x1C);
-    tiVSet(50, 0);                                      // Not started by a line or a frame anymore.
-#ifndef NABU_HOST
-    uint64_t until = time_us_64() + 20000;              // It is done by then, or runs all the time.
-    while ((tiVStopped = (tiVStatus(2) & 0x80) != 0) && time_us_64() < until)
-        tight_loop_contents();
-#else
-    tiVStopped = (tiVStatus(2) & 0x80) != 0;
-#endif
-    if (tiVStopped)
-        tiVSet(56, 0);
     tiVSet(15, 0);
     tiVSet(47, 0);
     tiVSet(48, 1);
-    tiVCtl(0);
-    tiVCtl(0);
-    tiVStamp(0);
-    for (int i = 0; i < 0x4000; i++)
+    // Retroplex's level is a program that runs on and on. It has a pause: there it can be stopped, and started again with
+    // nothing lost. (Else the menu would get its picture, and the game an end in the middle of a move.)
+    if (tiVLate && tiVReg[54] == 0xB4 && tiVReg[55] == 4 && (tiVStatus(2) & 0x80))
     {
-        tiVSettle(6);
-        tiVram[i] = NabuPC_VDP(cpu, true, NABU_IO_VDP_DATA, 0);
-        tiVStamp(4);
+        tiVGet(0x2F10, was, 1);
+        own = (was[0] & 0x40) == 0;
+        was[1] = was[0] | 0x40;
+        if (own)
+            tiVPut(0x2F10, was + 1, 1);
+        tiVStopped = tiVRuns(70000, false);
     }
+    tiVSet(1, 0x80);                                    // Blank from here on.
+    tiVSet(50, 0);                                      // Not started by a line or a frame anymore.
+    if (!tiVStopped)
+        tiVStopped = tiVRuns(20000, true);              // It is done by then, or runs all the time.
+    if (tiVStopped)                                     // (A PICO9918 may go on in spite of R56: another program stops it.)
+    {
+        uint8_t at[2];
+        tiVGet(0x3E00, at, 2);
+        tiVPut(0x3E00, idle, 2);
+        tiVUsed = true;
+        tiVGo(0x3E00);
+        tiVRuns(20000, true);
+        tiVPut(0x3E00, at, 2);
+    }
+    tiVSet(15, 0);
+    tiVGet(0, tiVram, 0x4000);
+    if (own)
+        tiVram[0x2F10] = was[0];
+#ifdef NAPP_PLUGIN
+    if (tiVOpen && napp->vdp == NAPP_VDP_PICO9918)
+        tiVLookAt(own);
+#endif
+    tiVSet(15, 0);
     tiVMakePlain();
 }
 
@@ -1890,11 +2022,6 @@ static void __attribute__((unused, optimize("Os"))) tiRedraw(t_Z80CPU *cpu)
             for (int r = 8; r < 52; r++)
                 if (r != 15 && r != 47)
                     tiVSet((uint8_t)r, r == 50 ? tiVReg[50] & 0x7F : tiVReg[r]);
-            if (tiVStopped)                             // That program again, from its start.
-            {
-                tiVSet(54, tiVReg[54]);
-                tiVSet(55, tiVReg[55]);
-            }
         }
         else
         {
@@ -1903,12 +2030,29 @@ static void __attribute__((unused, optimize("Os"))) tiRedraw(t_Z80CPU *cpu)
             tiVSet(57, 0);
         }
     }
-    tiVStopped = false;
     for (int i = 0; i < 8; i++)                         // R1 last.
     {
         uint8_t r = (uint8_t)((i + 2) & 7);
         tiVSet(r, tiVMasked(r, tiVReg[r]));
     }
+    if (tiF18 && tiVOpen)                               // Its processor, now that the registers are there
+    {
+        if (tiVStopped)                             // That program again, from its start.
+        {
+            tiVSet(54, tiVReg[54]);
+            tiVSet(55, tiVReg[55]);
+        }
+        else if (tiVUsed && tiVReg[54] < 0x40)      // Its address again. (Writing it is a start: of nothing.)
+        {
+            static const uint8_t idle[2] = { 0x03, 0x40 };
+            uint16_t at = (uint16_t)((tiVReg[54] << 8 | tiVReg[55]) & 0x3FFE);
+            tiVPut(at, idle, 2);
+            tiVGo((uint16_t)(tiVReg[54] << 8 | tiVReg[55]));
+            tiVRuns(1000, true);
+            tiVPut(at, tiVram + at, 2);
+        }
+    }
+    tiVStopped = tiVUsed = false;
     tiVReal = 0xFFFF;
     if (tiVRaw)                                         // Where the TI was.
     {
@@ -1952,6 +2096,8 @@ void NabuTi_Start(t_Z80CPU *cpu)
     memset(tiCartRam, 0, sizeof(tiCartRam));
     tiCartSelect(0);
     spRom = img[TI_H_SPEECH] ? img + TI_SPEECH_AT : NULL;
+    tiVLate = memcmp(tiCart + 0x11, "RETROPLEX ", 10) == 0;
+    tiArrows = tiVLate;                                 // It looks for FCTN first, and then sees only that.
     spReset();
     spLevel = false;
     spFrac = spFrames = 0;

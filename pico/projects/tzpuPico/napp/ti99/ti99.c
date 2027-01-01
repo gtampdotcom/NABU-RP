@@ -244,6 +244,44 @@ static bool __attribute__((optimize("Os"))) tipXb(const char *disk, char *path)
     return n <= MAX_IC_FILENAME_LEN && napp->sdSize(path, &size, &isDir) && !isDir;
 }
 
+// What the arrows are for a game, kept in arrows.cfg beside the plugin: lines of 11 characters, the hash of its file's name and
+// 0-2. The newest 90 (the oldest goes). set: -1 to read it.
+static uint32_t tipGame;
+static void tipGameIs(const char *file)
+{
+    const char *slash = strrchr(file, '/');
+    tipGame = 2166136261u;
+    for (const char *p = slash != NULL ? slash + 1 : file; *p != '\0'; p++)
+        tipGame = (tipGame ^ (uint8_t)*p) * 16777619u;
+}
+static void __attribute__((noinline, optimize("Os"))) tipArrows(int set)
+{
+    enum { LINE = 11, MOST = 90 };
+    char       *text = (char *)TI_STAGE(&nfwCpu), path[MAX_IC_FILENAME_LEN + 1], id[12];
+    const char *start = NabuMenu_StartDir();
+    snprintf(path, sizeof(path), "%s%splugins/ti99-arrows.cfg", start, start[0] != '\0' ? "/" : "");
+    int n = napp->sdRead(path, 0, text, LINE * MOST) / LINE, at = 0;
+    if (n < 0)
+        n = 0;
+    snprintf(id, sizeof(id), "%08lX=", (unsigned long)tipGame);
+    while (at < n && memcmp(text + at * LINE, id, 9) != 0)
+        at++;
+    if (set < 0)
+    {
+        if (at < n && text[at * LINE + 9] >= '0' && text[at * LINE + 9] <= '2')
+            tiArrows = (uint8_t)(text[at * LINE + 9] - '0');
+        return;
+    }
+    if (at == n && n == MOST)
+        at = 0;
+    if (at < n)                                         // Out; it goes to the end.
+        memmove(text + at * LINE, text + (at + 1) * LINE, (size_t)(--n - at) * LINE);
+    snprintf(id + 9, 3, "%d", set);
+    id[10] = '\n';
+    memcpy(text + n * LINE, id, LINE);
+    napp->sdWrite(path, text, (uint32_t)(n + 1) * LINE);
+}
+
 static const char *tipLoad(t_Z80CPU *cpu, const char *cart)     // The cartridge, and the TI on.
 {
     const char *why = cart[0] == '\0' ? NabuTi_Load(cpu, "", NabuMenu_StartDir()) : NabuTi_Load(cpu, cart, NabuMenu_StartDir());
@@ -254,6 +292,7 @@ static const char *tipLoad(t_Z80CPU *cpu, const char *cart)     // The cartridge
     // The controller takes the end of the VDP's memory, as in a TI; this one (a copy without its loader) wants all of it.
     tdOut = memcmp(TI_IMG(cpu) + TI_BANKS_AT + 0x15, "WORM ATTACK", 11) == 0;
     NabuTi_Start(cpu);
+    tipArrows(-1);
     return NULL;
 }
 
@@ -265,6 +304,7 @@ static const char *tiPlug(t_Z80CPU *cpu, const char *file)
     snprintf(tipDir, sizeof(tipDir), "%.*s", slash != NULL ? (int)(slash - file) : 0, file);
     snprintf(tipNear, sizeof(tipNear), "%s", file);
     tiNear = tipNear;
+    tipGameIs(file);
     tdStart(cpu, file);
     if (!tiExt(file, "dsk") && !tiExt(file, "zip"))
         return tipLoad(cpu, file);
@@ -347,17 +387,33 @@ static void tipCartDo(int d)
     (void)d;
     if (!tipPick(&nfwCpu, "The cartridge", "None: TI BASIC", true, path))
         return;
+    uint32_t was = tipGame;
+    tipGameIs(path);
     if ((tipSays[3] = tipLoad(&nfwCpu, path)) != NULL)
+    {
+        tipGame = was;
         tipLoad(&nfwCpu, tipCart);                      // The one it had, again.
+    }
     else
         napp_help_close();
     tipAuto = 1;
 }
 static void tipResetDo(int d)       { (void)d; tipLoad(&nfwCpu, tipCart); tipAuto = 1; napp_help_close(); }
+static const char *tipArrowsIs(void)
+{
+    static const char *const is[] = { "FCTN + E S D X", "E S D X", "Joystick 1" };
+    return is[tiArrows];
+}
+static void tipArrowsDo(int d)
+{
+    tiArrows = (uint8_t)((tiArrows + (d < 0 ? 2 : 1)) % 3);
+    tipArrows(tiArrows);
+}
 static void tipPause(bool on)
 {
     if (on)
     {
+        tiHeldOn = 0;
         tdSave(true);
         tiVLeave(&nfwCpu);
     }
@@ -365,8 +421,7 @@ static void tipPause(bool on)
 #define NAPD_PAUSE(c, on)   tipPause(on)
 
 static const char *tipHelp[] = {
-    " The NABU's keys are the TI's",
-    " Arrows: FCTN E S D X",
+    " Arrows: as set; joystick 1: SPACE fires",
     " >>> <<<: FCTN 8 9 (REDO BACK)",
     " NO YES: FCTN 4 6 (CLEAR PROC'D)",
     " ESC: BACK   TAB: AID",
@@ -383,15 +438,16 @@ static const t_NappSetting tipSet[] = {
     { "Disk 3", tipDisk3, tipDisk3Do },
     { "Cartridge", tipCartIs, tipCartDo },
     { "Reset and start it", NULL, tipResetDo },
+    { "Arrows", tipArrowsIs, tipArrowsDo },
     { "Joysticks", nfwSwapName, nfwSwapDo },
 };
 #define NAPD_HELP           ((const char *const *)tipHelp)
 #define NAPD_SET            tipSet
-#define NAPD_NSET           8
+#define NAPD_NSET           9
 #define NAPD_REDRAW         tiRedraw
 #define NAPD_TITLE          "TI-99/4A"
 #define NAPD_HINT           ".ctg; in ti99, .dsk .zip .bin .c .d .g"
-#define NAPD_BEFORE         (nfwKeyMode = NFW_KEYS_NOJOY)
+#define NAPD_BEFORE         (nfwKeyMode = NFW_KEYS_NOJOY, nfwKeysOwn = true)
 #define NAPD_START(c, f)    tiPlug(c, f)
 #define NAPD_LINE           NabuTi_Line
 #define NAPD_RUN            NabuTi_Run

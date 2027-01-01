@@ -576,8 +576,14 @@ static uint64_t  nfwDigitUntil, nfwStartUntil, nfwSelectUntil, nfwAUntil, nfwSne
 // button and the space bar are then that one). Set by the plugin (napp_cfg's swapbuttons).
 static int       nfwFire;
 
+// A driver that looks at the joysticks in the middle of a picture, and reads the keys itself (NabuConsole_Key, once a frame):
+// without this the keys that come in between are taken here, and it never sees them.
+static bool      nfwKeysOwn;
+
 static void nfwKeyPoll(void)
 {
+    if (nfwKeysOwn)
+        return;
     uint64_t now = napp->micros();
     for (int b; (b = napp->key()) >= 0;)
     {
