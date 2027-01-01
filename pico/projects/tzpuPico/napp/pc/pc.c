@@ -70,6 +70,9 @@ static const char *pcPlug(t_Z80CPU *cpu, const char *file)
     msStick = (uint8_t)napp_cfg_get("stick", MS_AUTO);
     if (msStick >= MS_STICKS)
         msStick = MS_AUTO;
+    msFire = (uint8_t)napp_cfg_get("fire", 0);
+    if (msFire >= MS_FIRES)
+        msFire = 0;
     pcClockOf[0] = napp_cfg_get("clock", 0);
     pcClockOf[1] = napp_cfg_get("clock386", 4);
     NabuXt_SetClock(pcClock);
@@ -80,21 +83,20 @@ static const char *pcPlug(t_Z80CPU *cpu, const char *file)
 static void pcpRedraw(t_Z80CPU *cpu)                    // Set up again at its next frame.
 {
     (void)cpu;
+    msKeys(0);                                          // What the stick held as the menu came.
     NabuXt_SetCard(pcpCard);
     pvKind = PV_NONE;
     sbAgain();
 }
 static const char *pcpHelp[] = {
     " <<< >>>: PgUp PgDn   YES NO: Ins Del",
-    " DEL: backspace",
-    " SYM then a digit: F1-F10",
+    " DEL: backspace   SYM, digit: F1-F10",
     " SYM then a letter: Alt and it",
     " SYM then / ? -: \\ | ~",
     " SYM then left, right: Home, End",
     " SYM then up, down: 43, 50 line text",
-    " Joystick 1: mouse or game port",
-    " Joystick 2: always the mouse",
-    " Fire: left button; SYM then fire: right",
+    " Joystick 1: as set   2: the mouse",
+    " Mouse: fire left; SYM then fire right",
     " CPU, Video: then Ctrl+Alt+Del",
     NULL
 };
@@ -124,20 +126,35 @@ static const char *pcpSnd(void) { return sbOn ? "SB + AdLib" : "Speaker"; }
 static void pcpSndSet(int dir) { (void)dir; sbSet(!sbOn); napp_cfg_set("sb", sbOn); }
 static const char *pcpStick(void)
 {
-    static const char *const name[MS_STICKS] = { "Auto", "Mouse", "Game port" };
+    static const char *const name[MS_STICKS] = { "Auto", "Mouse", "Game port", "Arrow keys" };
     return name[msStick];
 }
 static void pcpStickSet(int dir)
 {
+    msKeys(0);
     msStick = (uint8_t)((msStick + (dir < 0 ? MS_STICKS - 1 : 1)) % MS_STICKS);
     napp_cfg_set("stick", msStick);
 }
+static const char *pcpFire(void)
+{
+    static const char *const name[MS_FIRES] = { "Space", "Enter", "Ctrl", "Alt", "Shift", "Esc" };
+    return msStick == MS_KEYS ? name[msFire] : "(for Arrow keys)";
+}
+static void pcpFireSet(int dir)
+{
+    if (msStick != MS_KEYS)
+        return;
+    msKeys(0);
+    msFire = (uint8_t)((msFire + (dir < 0 ? MS_FIRES - 1 : 1)) % MS_FIRES);
+    napp_cfg_set("fire", msFire);
+}
 static const t_NappSetting pcpSet[] = { { "CPU", pcpCpu, pcpCpuSet }, { "Video", pcpVid, pcpVidSet }, { "Clock", pcpClk, pcpClkSet },
                                         { "Sound", pcpSnd, pcpSndSet }, { "Joystick 1", pcpStick, pcpStickSet },
+                                        { "Fire button", pcpFire, pcpFireSet },
                                         { "Online games", lbBrowse, pcpNet } };
 #define NAPD_HELP           ((const char *const *)pcpHelp)
 #define NAPD_SET            pcpSet
-#define NAPD_NSET           6
+#define NAPD_NSET           7
 #define NAPD_REDRAW         pcpRedraw
 #define NAPD_TITLE          "PC"
 #define NAPD_HINT           ".ima .vfd .img"

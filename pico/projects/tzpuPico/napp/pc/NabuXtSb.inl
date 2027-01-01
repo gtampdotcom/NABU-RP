@@ -40,7 +40,7 @@ static const uint8_t oplSlot[9] = { 0, 1, 2, 8, 9, 10, 16, 17, 18 };
 static uint8_t  dspQ[16], dspQAt, dspQN;                // What it says, to be read at 22Ah.
 static uint8_t  dspCmd, dspNeed, dspArg[2], dspArgN;
 static bool     dspResetHi, dspDma, dspAuto, dspPause, dspSilent, dspSpeaker, dspIrq;
-static uint8_t  dspTc = 0x83, dspTest;
+static uint8_t  dspTc = 0x83, dspTest, dspBusy;
 static uint16_t dspBlock = 0x7FF;
 static uint32_t dspLeft;
 static uint64_t dspAt, dspFrac, dspDirectAt;
@@ -50,9 +50,11 @@ static uint16_t dmaAddr[4], dmaCount[4], dmaBaseA[4], dmaBaseC[4];
 static uint8_t  dmaPage[4], dmaMode[4], dmaMask = 0x0F, dmaStat;
 static bool     dmaFf;
 
+static int      pulLevel = -1;                          // The speaker's samples (pcPulse), on channel A: its level, or -1.
+
 static void sbMixer(void)                               // Tones on but on a DAC channel C; noise off; A out, B in.
 {
-    uint8_t mix = (uint8_t)(0x78 | (dspLevel >= 0 ? 4 : 0));
+    uint8_t mix = (uint8_t)(0x78 | (dspLevel >= 0 ? 4 : 0) | (pulLevel >= 0 ? 1 : 0));
     if (mix != sbMix)
     {
         sbMix = mix;
@@ -153,12 +155,13 @@ static void tsOff(void)
 static void tsFrame(void)
 {
     static bool spk;
-    if (!tsNew && spk == pcAyOn)
+    bool        now = pcAyOn || pulLevel >= 0;
+    if (!tsNew && spk == now)
         return;
     tsNew = false;
-    spk   = pcAyOn;
+    spk   = now;
     int     nc  = -1;
-    uint8_t mix = 0x78;
+    uint8_t mix = (uint8_t)(0x78 | (pulLevel >= 0 ? 1 : 0));
     if (tsVol[3] < 15)
     {
         for (int c = spk ? 1 : 0; c < 3; c++)
@@ -189,7 +192,7 @@ static void tsFrame(void)
 
 static void oplFrame(void)
 {
-    uint8_t own = (uint8_t)((pcAyOn ? 0 : 1) | 2 | (dspLevel >= 0 ? 0 : 4));
+    uint8_t own = (uint8_t)((pcAyOn || pulLevel >= 0 ? 0 : 1) | 2 | (dspLevel >= 0 ? 0 : 4));
     if (tsOn)
     {
         tsFrame();
@@ -472,11 +475,42 @@ static bool dmaByte(int ch, uint8_t *v)                 // A byte from memory by
     return true;
 }
 
+static void pulLine(uint64_t now)                       // The speaker's samples: the last one's level.
+{
+    int lvl = -1;
+    if ((pcPort61 & 3) == 3 && now - pcPulseAt < SB_HZ / 200)
+        lvl = dspAyLevel((uint8_t)pcPulseLvl);
+    else
+        pcPulseLvl = -1;
+    if (lvl == pulLevel)
+        return;
+    bool other = (lvl < 0) != (pulLevel < 0);
+    pulLevel = lvl;
+    if (other)
+    {
+        sbMixer();
+        oplFollow[0] = -1;
+        oplPer[0]    = 0xFFFF;
+        oplLvl[0]    = 0xFF;
+        oplOwn      &= (uint8_t)~1;
+        tsNew        = tsOn;
+    }
+    if (lvl >= 0)
+        pcAy(8, (uint8_t)lvl);
+    else                                                // The tone's again, or nothing.
+    {
+        pcAyKnown = false;
+        pcSpeaker();
+    }
+}
+
 // Each NABU line: the samples the PC's time since gives.
 static void sbLine(void)
 {
     uint64_t now = pcNow(), el = now - dspAt;
     dspAt = now;
+    if (pcPulseLvl >= 0 || pulLevel >= 0)
+        pulLine(now);
     if (!sbOn)
         return;
     if (!dspDma)
@@ -561,7 +595,9 @@ static int sbIn(uint16_t port)
     }
     case 0x22C:
         sbIsa();
-        return 0x7F;                                    // Ready for a command.
+        // Ready for a command, but busy now and then while it plays, as the chip is: Creative's driver (CT-VOICE) waits
+        // for that before it stops a sound.
+        return dspDma && (++dspBusy & 7) == 0 ? 0xFF : 0x7F;
     case 0x22E:
         sbIsa();
         dspIrq = false;                                 // The interrupt seen.
@@ -648,6 +684,7 @@ static void sbStart(void)
     }
     oplOwn = 0;
     dspLevel = -1;
+    pulLevel = -1;
     dspReset();
     dspQN = 0;                                          // Not reset by a program: nothing to say.
     dmaMask = 0x0F;

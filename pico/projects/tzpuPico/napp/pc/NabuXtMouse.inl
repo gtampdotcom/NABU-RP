@@ -2,13 +2,13 @@
 // BIOS, so nothing has to be loaded. Included by NabuXt.c.
 //
 // The mouse is a NABU joystick: joystick 2 always, joystick 1 by the plugin's setting (MS_AUTO: while a program uses the
-// mouse and not the game port). It goes slowly at first, then faster. Fire is the left button, SYM and then fire the right.
+// mouse and not the game port; MS_KEYS: the arrow keys and one for fire instead). It goes slowly at first, then faster. Fire is the left button, SYM and then fire the right.
 //
 // The pointer is not drawn into the PC's memory: NabuXtVidPic.inl puts it over the picture, so a program that draws
 // under it leaves no marks. A program's own routine (function 0Ch) is called from an interrupt (74h, a PS/2 mouse's).
 // Copyright (c) 2026 NABU persona contributors. GNU General Public License v3.0.
 
-enum { MS_AUTO, MS_MOUSE, MS_PORT, MS_STICKS };
+enum { MS_AUTO, MS_MOUSE, MS_PORT, MS_KEYS, MS_STICKS };
 typedef struct { int16_t x0, y0, x1, y1; } t_MsBox;
 typedef struct                                          // What functions 16h and 17h keep.
 {
@@ -38,6 +38,8 @@ static uint8_t  msBtn;                                  // Down: 1 left, 2 right
 static uint8_t  msHeld;                                 // Frames that a direction is held.
 static bool     msRight[2];                             // This press of the fire button is the right one's.
 static bool     msShown;                                // It was seen since the last picture: hidden to draw, no more.
+static uint8_t  msDown[5];                               // MS_KEYS: what each holds down, by its scan code; 0: nothing.
+static uint8_t  msLast, msWait;                          // The last arrow pressed repeats, as a keyboard's does.
 static uint32_t msUsedAt;                               // The frame a program last asked where it is.
 
 static const uint16_t msArrow[32] = {
@@ -145,6 +147,8 @@ static void msStart(void)                               // The PC starts.
     msArmed  = true;
     msUsedAt = pcFrames - 1000;
     msBtn = msHeld = 0;
+    memset(msDown, 0, sizeof(msDown));
+    msLast = 0;
 }
 
 // DOS has given all of INT 20h to 3Fh an IRET as it started: the driver's again, if no other was loaded.
@@ -167,6 +171,37 @@ static bool msMine(void)                                // Joystick 1 is the mou
     if (msSeen() || ms.mask != 0)
         return true;
     return pcFrames - msUsedAt < 120 && pcFrames - joyAt >= 120;
+}
+
+// Joystick 1 as keys: left, down, right, up, fire.
+#define MS_FIRES            6
+static const uint8_t msFireKey[MS_FIRES] = { 0x39, 0x1C, 0x1D, 0x38, 0x2A, 0x01 };     // Space Enter Ctrl Alt Shift Esc.
+static uint8_t msFire;                                  // The setting.
+
+static void msKeys(uint8_t v)
+{
+    static const uint8_t key[4] = { 0x4B, 0x50, 0x4D, 0x48 };
+    for (int i = 0; i < 5; i++)
+    {
+        bool on = (v >> i) & 1;
+        if (on == (msDown[i] != 0))
+            continue;
+        if (!on)
+        {
+            kbPut((uint8_t)(msDown[i] | 0x80));
+            if (msLast == msDown[i])
+                msLast = 0;
+            msDown[i] = 0;
+            continue;
+        }
+        msDown[i] = i < 4 ? key[i] : msFireKey[msFire];
+        kbPut(msDown[i]);
+        if (i < 4)
+        {
+            msLast = msDown[i];
+            msWait = 30;                                // Half a second, then 15 a second.
+        }
+    }
 }
 
 static void msEvent(uint8_t ev)
@@ -222,6 +257,11 @@ static void msJoy(int n, uint8_t v)                     // A joystick's byte fro
     uint8_t *j = n == 0 ? &pcJoy : &pcJoy2;
     bool     press = (v & 0x10) && !(*j & 0x10);
     *j = v;
+    if (n == 0 && msStick == MS_KEYS)
+    {
+        msKeys(v);
+        return;
+    }
     if (press)
     {
         msRight[n] = kbSym && (n == 1 || msMine());
@@ -235,7 +275,13 @@ static void msFrame(void)                               // 60 times a second.
 {
     bool    mine = msMine();
     uint8_t d    = (uint8_t)(((mine ? pcJoy : 0) | pcJoy2) & 0x0F);
-    pcJoyPort = mine ? 0 : pcJoy;
+    pcJoyPort = mine || msStick == MS_KEYS ? 0 : pcJoy;
+    if (msLast != 0 && --msWait == 0)
+    {
+        msWait = 4;
+        if (kbIn == kbOut)                              // Only if the last was taken.
+            kbPut(msLast);
+    }
     msButtons(msFires());
     if (d == 0)
     {

@@ -389,6 +389,7 @@ static void pitSchedule(void)
 }
 
 static void pcSpeaker(void);
+static void pcPulse(uint32_t n);
 
 static void pitOut8(uint16_t port, uint8_t v)
 {
@@ -443,7 +444,11 @@ static void pitOut8(uint16_t port, uint8_t v)
         pitSchedule();
     }
     if (ch == 2)
+    {
         pcSpeaker();
+        if (p->mode == 0 && p->access == 1)
+            pcPulse(n);
+    }
 }
 
 static uint8_t pitIn8(uint16_t port)
@@ -501,6 +506,21 @@ static void pcSpeaker(void)
         pcAy(1, (uint8_t)(tone >> 8));
     }
     pcAy(8, on ? 12 : 0);
+}
+
+// Samples on the speaker: a program's timer interrupt, some 10,000 or more a second, gives channel 2 each time a pulse as
+// long as the sample is loud (mode 0, one byte). Here its part of the time between two is channel A's volume, written
+// once a NABU line (sbLine).
+static int      pcPulseLvl = -1;                        // 0-255 as last given; -1: no samples.
+static uint64_t pcPulseAt;
+
+static void pcPulse(uint32_t n)
+{
+    uint32_t all = pit[0].reload;
+    if ((pcPort61 & 3) != 3 || all > 256)               // Not so many a second: a single click.
+        return;
+    pcPulseLvl = n >= all ? 255 : (int)(n * 255 / all);
+    pcPulseAt  = pcNow();
 }
 
 // ---------------------------------------------------------------------------
@@ -2229,6 +2249,7 @@ void NabuXt_Start(t_Z80CPU *cpu, const char *path)
     pcJoySel = pcJoy = pcJoy2 = pcJoyPort = 0;
     joyAt = (uint32_t)-1000;
     pcAyKnown = false;
+    pcPulseLvl = -1;
     pcFrames = 0;
     pcCycles = 0;
     pcFrameAt = 0;
