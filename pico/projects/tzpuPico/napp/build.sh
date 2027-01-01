@@ -21,12 +21,26 @@ CC="arm-none-eabi-gcc -mcpu=cortex-m33 -mthumb $OPT -std=gnu11 -Wall -Wextra -Wn
 # And sources.txt: more files (patterns, from here) for it.
 SF=$(dirname $(echo $SRCS | cut -d' ' -f1))/sources.txt
 [ -f "$SF" ] && SRCS="$SRCS $(ls $(grep -v '^#' "$SF"))"
-OBJS=""
+# C++ files (.cpp): no exceptions, no library; cxxflags.txt: more flags for them (after cflags.txt's).
+CXX=$(echo "$CC" | sed 's/arm-none-eabi-gcc/arm-none-eabi-g++/; s/-std=gnu11/-std=gnu++17 -fno-exceptions -fno-rtti -fno-threadsafe-statics -fno-use-cxa-atexit/')
+XF=$(dirname $(echo $SRCS | cut -d' ' -f1))/cxxflags.txt
+[ -f "$XF" ] && CXX="$CXX $(grep -v '^#' "$XF" | tr '\n' ' ')"
+HOT=$(dirname $(echo $SRCS | cut -d' ' -f1))/hot.txt
+OBJS=""; CXXPIDS=""
 for s in napp_lib.c $SRCS; do
-    o=$O/$(basename ${s%.c}).o
-    $CC -c $s -o $o
+    case $s in
+    *.cpp) o=$O/$(basename ${s%.cpp}).o
+           if grep -qx "$(basename $s)" "$HOT" 2>/dev/null; then    # Its code is in SRAM in a program of two parts.
+               ($CXX -fno-function-sections -c $s -o $o && arm-none-eabi-objcopy --rename-section .text=.time_critical.cxx $o) &
+           else
+               $CXX -c $s -o $o &
+           fi
+           CXXPIDS="$CXXPIDS $!" ;;
+    *)     o=$O/$(basename ${s%.c}).o; $CC -c $s -o $o ;;
+    esac
     OBJS="$OBJS $o"
 done
+for p in $CXXPIDS; do wait $p; done
 LINK="arm-none-eabi-gcc -mcpu=cortex-m33 -mthumb $OPT -nostdlib -nostartfiles -Wl,--gc-sections -Wl,--no-warn-rwx-segments"
 for base in 0 0x100000; do
     $LINK -Wl,--defsym=NAPP_BASE=$base -T napp.ld $OBJS -lgcc -o $O/$NAME.$base.elf

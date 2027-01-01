@@ -16,6 +16,7 @@ coco3.nap	234300	3	64DA351B	0.6	CoCo 3
 cpc.nap	110032	3	849B5F41	0.1	Amstrad CPC
 creativision.nap	52396	2	64629348	0.1	CreatiVision
 doom.nap	442212	3	0C152477	0.7	Doom
+flashback.nap	263608	3	BA8AFE02	0.3	Flashback
 fujinet.nap	241688	3	FC892A3A	0.1	FujiNet games
 galaga.nap	177552	3	4EE87DDD	0.8	Galaga
 gauntlet.nap	477220	3	8203578A	0.9	Gauntlet

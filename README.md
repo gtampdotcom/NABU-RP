@@ -73,6 +73,7 @@ What several plugins share is in `napp/` itself (`napp.h` and `napp_*`) and in `
 | [`cpc`](pico/projects/tzpuPico/napp/cpc) | Amstrad CPC 6128, CPC Plus and GX4000 | `NabuCpc.c`, `NabuCpc*.inl` |
 | [`creativision`](pico/projects/tzpuPico/napp/creativision) | VTech CreatiVision | `NabuCrv.c` |
 | [`doom`](pico/projects/tzpuPico/napp/doom) | Doom | `NabuDoom.c`, `doom/` |
+| [`flashback`](pico/projects/tzpuPico/napp/flashback) | Flashback | `NabuFlash.c`; the engine is in `rs/` |
 | [`fujinet`](pico/projects/tzpuPico/napp/fujinet) | FujiNet's online games for the MSX, ColecoVision and Master System | `fujinet.c`, `Fc*.inl` |
 | [`galaga`](pico/projects/tzpuPico/napp/galaga) | Galaga | `NabuGal.c`, `galaga/` |
 | [`gauntlet`](pico/projects/tzpuPico/napp/gauntlet) | Gauntlet | `NabuGaunt.c`, `m68k.inl`, `tms5220.inl` |
@@ -190,6 +191,7 @@ the [Z80 library](https://github.com/redcode/Z80) (Manuel Sainz de Baranda y Go√
 [doomgeneric](https://github.com/ozkl/doomgeneric) and Chocolate Doom (id Software, Simon Howard and others),
 [MAME](https://github.com/mamedev/mame) (Asteroids', Galaga's, Gauntlet's, Ghosts'n Goblins' and Ms. Pac-Man's boards, the CoCo 3's characters, the Astrocade, the Atari 7800, the CreatiVision, the Arcadia 2001's characters (GPL v2 or later), and how many chips and machines behave), Musashi (Karl Stenerud),
 [ScummVM](https://www.scummvm.org) (what is known of AGI, SCI and Another World), the Parrot Cart plugins,
+[REminiscence](https://github.com/cyxx/REminiscence) (Gregory Montoir; the engine of Flashback, which has no licence stated by its author),
 [Handy](https://github.com/libretro/libretro-handy) (K. Wilkins, zlib; the Atari Lynx, by way of [parrot-plugin-lynx](https://github.com/plasticbugs/parrot-plugin-lynx)),
 [C-BIOS](http://cbios.sourceforge.net/), [BearSSL](https://bearssl.org) (Thomas Pornin),
 [FujiNet](https://github.com/FujiNetWIFI/fujinet-firmware) (GPL v3: the Atari 2600's text and pictures, with Omegamatrix's 36 character kernel; the Studio II's cartridge; and how its devices behave),

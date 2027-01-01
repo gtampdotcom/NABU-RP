@@ -1405,6 +1405,9 @@ static const uint8_t picGpu[] = {                       // As NabuNes.c's.
 #define PIC_TMS
 static bool      picTms;
 static int       picTmsTop = 0, picTmsH = PIC_LINES;
+#ifdef PIC_TMS_ROWS
+static uint8_t   picTmsRow[192];                        // The driver says which line of picBuf each of the 192 is.
+#endif
 
 static void __func_in_RAM(picTmsShow)(t_Z80CPU *cpu)
 {
@@ -1417,6 +1420,9 @@ static void __func_in_RAM(picTmsShow)(t_Z80CPU *cpu)
     for (int y = 0; y < 192; y++)
     {
         int sy = h <= 192 ? y - off : y * h / 192;
+#ifdef PIC_TMS_ROWS
+        sy = picTmsRow[y] - top;
+#endif
         if (sy < 0 || sy >= h || top + sy >= PIC_LINES)
             memset(line, 1, sizeof(line));
         else

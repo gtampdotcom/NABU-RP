@@ -1,0 +1,2 @@
+# REminiscence: its memory is the plugin's; its own warnings are not for here.
+-include flashback/rs/nabu_cpp.h -O2 -w

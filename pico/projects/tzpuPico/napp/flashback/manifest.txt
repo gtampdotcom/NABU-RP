@@ -1,0 +1,4 @@
+# What Flashback opens when it is in the menu's plugins/ folder (see NabuApp.h): its DOS release's LEVEL1.MAP, the
+# rest of the game in that folder.
+version=0.3
+name=level1.map

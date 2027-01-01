@@ -1,0 +1,10 @@
+# The C++ files whose code goes in SRAM (build.sh): what draws and thinks in every picture, and the sound interrupt.
+video.cpp
+graphics.cpp
+game.cpp
+piege.cpp
+collision.cpp
+sfx_player.cpp
+prf_player.cpp
+midi_parser.cpp
+nabu_sys.cpp

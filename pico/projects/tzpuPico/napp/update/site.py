@@ -326,7 +326,7 @@ GAMES = [
 ]
 ANYWHERE = [
     ('Commodore 64', '.d64 .t64 .prg'), ('Doom', 'a .wad'), ('Sierra AGI games', 'a folder with LOGDIR, or a .zip of it'),
-    ('Sierra SCI games', 'a folder with RESOURCE.MAP'), ('Another World', 'a folder with BANK01 or MEMLIST.BIN'),
+    ('Sierra SCI games', 'a folder with RESOURCE.MAP'), ('Another World', 'a folder with BANK01 or MEMLIST.BIN'), ('Flashback', 'a folder with LEVEL1.MAP'),
     ('Arcade games', "MAME's asteroid.zip, galaga.zip, gauntlet.zip, gng.zip, mspacman.zip or pacman.zip"), ('NABU programs', '.nabu'), ('Text', '.txt and the like'),
     ('Videos', '.mpg .nvid'), ('Web pages', '.htm .html .url'),
 ]
