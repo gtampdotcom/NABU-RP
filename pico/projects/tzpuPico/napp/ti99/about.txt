@@ -3,7 +3,7 @@ type: Computers
 short: TI-99/4A cartridges, disks and TI BASIC, with speech.
 roms: 994arom.bin and 994agrom.bin in nabu/plugins/ti99/; spchrom.bin for the speech, disk.bin (the disk controller) for disks
 opens: .ctg anywhere; .dsk .zip .bin .c .d .g in a folder named ti99 or ti-99
-more: Uses the NABU's own video chip, as the TI had the same one; with an F18A or a PICO9918, games for the F18A as well, and with a PICO9918 those for it (Retroplex). The arrow keys can be the TI's arrows, the letters E S D X or joystick 1, for each game. Three disk drives, saved to the card; Extended BASIC in nabu/plugins/ti99/ starts a disk by itself. No cassettes.
+more: The NABU has the same video chip as the TI, so games look just as they did. If your NABU has an F18A or PICO9918, you can also play games made for them. You can choose whether the arrow keys act as the TI's arrow keys, the letters E S D X or joystick 1, and each game remembers its setting. There are three disk drives, and anything you save goes to the SD card. To have disks start by themselves, put Extended BASIC in nabu/plugins/ti99/. Cassettes aren't supported.
 picture: Titanium in its F18A mode, on a NABU with an F18A or a PICO9918
 icon:
 ............
