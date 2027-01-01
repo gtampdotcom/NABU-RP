@@ -3,7 +3,7 @@ type: Tools
 short: Plays videos from the SD card.
 roms: None
 opens: .mpg .mpeg .nvid
-more: MPEG-1 with sound, or .nvid, a format made for the NABU's screen. Pause, and skip by ten seconds.
+more: It plays MPEG-1 videos with sound, and .nvid, a format made for the NABU's screen. You can pause, and skip forwards or back ten seconds.
 icon:
 ............
 .##########.

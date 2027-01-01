@@ -3,7 +3,7 @@ type: Tools
 short: Reads text files.
 roms: None
 opens: .txt .md .doc .nfo .diz .asc .me .1st .log
-more: Scrolls by a line or a screen, with the keyboard or a joystick. 80 columns are for an F18A or a PICO9918.
+more: You can scroll by a line or a screen at a time, with the keyboard or a joystick. With an F18A or PICO9918 you can read in 80 columns.
 icon:
 ............
 ..#######...

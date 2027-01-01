@@ -3,7 +3,7 @@ type: Consoles
 short: Intellivision cartridges, with the Intellivoice's speech.
 roms: exec.bin and grom.bin in nabu/plugins/intv/; ivoice.bin for the speech
 opens: .int .itv anywhere; .bin .rom .zip in a folder named intellivision, intv or inty
-more: Joystick 1 is the left controller's disc, the number keys are its keypad. Which side button the joystick's button is can be chosen in the menu. Online games, by FujiNet's lobby, and programs straight from TNFS servers: Online games in its menu (TV/NABU), with the picoZ80 on your WiFi.
+more: Joystick 1 is the disc on the left controller, and the number keys are its keypad. You can choose which side button the joystick button presses in the menu (TV/NABU). If your picoZ80 is on your WiFi, you can also play online games from FujiNet's lobby and run programs from TNFS servers. Choose Online games in the menu (TV/NABU).
 icon:
 ............
 ..########..

@@ -1,9 +1,9 @@
 name: Ohio Scientific C1P
 type: Computers
-short: Ohio Scientific's Challenger 1P (1978), the Superboard II in a case: its Microsoft BASIC, and four of FujiNet's online games.
+short: Ohio Scientific's Challenger 1P from 1978, with Microsoft BASIC and four of FujiNet's online games.
 roms: MAME's c1p.zip in nabu/plugins/c1p
-opens: .65d disks, BASIC listings (.bas, .txt), the monitor's tapes (.lod), and .zip, in a folder named c1p, osi, osic1p or superboard. Started by itself: BASIC
-more: A disk starts by itself; a listing loads, and runs. What BASIC says after SAVE goes to nabu/c1p/saved.bas, after what is there: SAVE, then LIST. 40K of memory, the 630 board's colours, tone and joystick, and pictures of 32 or 64 characters across; on the NABU's own video chip those of 64 are smaller, or a half of them as it is. Joystick 1 is its joystick 1, and the button its fire, or any key you choose. Online: FujiBarrage, FujiBlast, Golf and M.U.L.E., over the picoZ80's WiFi. Those, BASIC and test programs were tried; Ohio Scientific's own OS65D disks were not, as there were none to try.
+opens: .65d disks, BASIC listings (.bas, .txt), the monitor's tapes (.lod), and .zip, in a folder named c1p, osi, osic1p or superboard. If you start it without a file, you get BASIC
+more: Disks start by themselves, and BASIC listings load and run. To save a BASIC program, type SAVE and then LIST, and it's added to the end of nabu/c1p/saved.bas. The computer has 40K of memory and the colour, sound and joystick of the 630 board. The screen can be 32 or 64 characters wide. On the NABU's own video chip, a 64-character screen is shown either in small letters or half at a time. Joystick 1 works as the C1P's joystick 1, and you can make its button any key you like. If your picoZ80 is on your WiFi, you can play FujiBarrage, FujiBlast, Golf and M.U.L.E. online. So far BASIC, those four games and some test programs have been tested, but not Ohio Scientific's own OS65D disks.
 picture: Golf
 icon:
 ............

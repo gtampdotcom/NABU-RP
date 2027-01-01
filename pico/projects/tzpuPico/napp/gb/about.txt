@@ -3,7 +3,7 @@ type: Consoles
 short: Game Boy and Game Boy Color cartridges.
 roms: None
 opens: .gb .gbc, also zipped
-more: Games' own saves are kept on the SD card. Key 1 shows a Game Boy's picture in grey in place of green.
+more: If a game can save, the save is kept on the SD card. Press 1 to switch a Game Boy game's picture from green to grey.
 icon:
 ............
 ..########..

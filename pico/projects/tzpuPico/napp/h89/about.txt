@@ -1,9 +1,9 @@
 name: Heathkit H89
 type: Computers
-short: Heath's CP/M computer of 1979 (Zenith sold it as the Z-89), with its H19 terminal and its disk drives, and FujiNet's online games.
+short: Heathkit's CP/M computer from 1979, also sold as the Zenith Z-89, with its disk drives and FujiNet's online games.
 roms: MAME's h89.zip in nabu/plugins/h89
-opens: .h8d disks, and .zip in a folder named h89, heathkit or heath. Started by itself: the monitor (B starts a disk)
-more: Both of its processors run, each with its own ROM: the computer and the terminal. Disks of ten hard sectors, 100K to 400K; what is written to them is kept. A disk that has only a program on it needs CP/M: put yours in nabu/plugins/h89 as cpm.h8d. If you have none, the one that FujiNet's server has on its M.U.L.E. disk is fetched once and kept there. The program then starts by itself. All 80 columns on an F18A or PICO9918; on the NABU's own video chip 40 of them, or all in small letters. The arrows and joystick 1 are the keypad's arrows, the button is Space or any key you choose. Online: FujiAcro, FujiBarrage, FujiBlast, FujiNet Golf and M.U.L.E., over the picoZ80's WiFi. Those five were tried; HDOS disks were not, as there were none to try.
+opens: .h8d disks, and .zip in a folder named h89, heathkit or heath. If you start it without a file, you get the monitor (press B to start a disk)
+more: It emulates both of the H89's processors, one for the computer and one for the terminal, each running its original ROM. It uses hard-sectored disks (ten sectors) from 100K to 400K, and anything you save is kept. Some disks only have a program on them and need CP/M to run it. Put your own CP/M disk in nabu/plugins/h89 as cpm.h8d. If you don't have one, the plugin downloads one from FujiNet's server the first time and keeps it. The program then starts by itself. An F18A or PICO9918 shows all 80 columns. The NABU's own video chip shows 40 at a time, or all 80 in small letters. The arrow keys and joystick 1 work as the arrows on the keypad, and the button is Space or any key you choose. If your picoZ80 is on your WiFi, you can play FujiAcro, FujiBarrage, FujiBlast, FujiNet Golf and M.U.L.E. online. So far only those five games have been tested, not HDOS disks.
 picture: FujiBlast
 icon:
 ............

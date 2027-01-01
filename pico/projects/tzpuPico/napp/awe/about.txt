@@ -3,7 +3,7 @@ type: Games
 short: Another World, also called Out of This World.
 roms: None: your own copy of the game
 opens: BANK01 or MEMLIST.BIN in the game's folder
-more: Plays the Amiga, Atari ST and PC releases, with the sound effects as samples. The arrows or the joystick move, and the button is the action. The button, the space bar, GO or ESC skips the introduction.
+more: It plays the Amiga, Atari ST and PC versions, with sampled sound effects. Move with the arrow keys or the joystick, and use the button for actions. To skip the introduction, press the button, the space bar, GO or ESC.
 icon:
 ............
 ........##..

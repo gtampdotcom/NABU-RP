@@ -3,7 +3,7 @@ type: Consoles
 short: Atari 7800 cartridges.
 roms: None
 opens: .a78 cartridges; .bin cartridges and zips of either in a folder named atari7800, atari-7800, a7800 or 7800
-more: The two-button joystick's left button is fire and its right one <<<, B or a second button; the menu (TV/NABU) can swap them or put both on fire. RESET, SELECT, PAUSE and the difficulty switches are there and on keys. Bigger cartridges, extra RAM, POKEY sound and the XM's RAM and POKEYs work. The light gun, paddles, trackball, YM2151 music, High Score Cart and 2600 cartridges are not there: for the last, use the Atari 2600 plugin. Online games, by FujiNet's lobby, and programs straight from TNFS servers: Online games in its menu (TV/NABU), with the picoZ80 on your WiFi.
+more: The joystick's button is the 7800's left button. For the right button, press <<<, B or a second joystick button. The menu (TV/NABU) can swap the two buttons or put both on fire. RESET, SELECT, PAUSE and the difficulty switches are in the menu and on the keyboard. Larger cartridges, extra RAM, POKEY sound and the XM expansion's RAM and POKEYs all work. The light gun, paddles, trackball, YM2151 music and High Score Cart aren't supported. To play 2600 cartridges, use the Atari 2600 plugin. If your picoZ80 is on your WiFi, you can also play online games from FujiNet's lobby and run programs from TNFS servers. Choose Online games in the menu (TV/NABU).
 picture: Commando on a NABU with an F18A or a PICO9918
 icon:
 ............

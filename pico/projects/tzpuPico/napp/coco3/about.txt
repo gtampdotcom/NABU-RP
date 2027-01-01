@@ -1,9 +1,9 @@
 name: CoCo 3
 type: Computers
-short: Tandy Color Computer 3 cartridges and disks, and those of the CoCo 1 and 2.
+short: Cartridges and disks for the Tandy Color Computer 3, and for the CoCo 1 and 2.
 roms: coco3.rom, or MAME's coco3.zip, in nabu/plugins/coco3/; for disks also disk11.rom, or MAME's coco_fdc_v11.zip
 opens: .dsk disks, .vhd hard disks, .ccc and .rom cartridges and zips of them, in a folder named coco3
-more: Without a cartridge it is the CoCo 3 with BASIC. 512K of memory (or 128K: its menu, TV/NABU). When a game asks for your monitor choose composite or TV, or RGB after setting the menu's Monitor to RGB. A disk's program starts by itself; the menu has the disk's other programs. What is written to a disk or a hard disk is saved in its own file, so keep a copy of it; a zip's goes to a .sav file beside it. A hard disk's image starts its OS-9, on a 6309 (a CoCo SDC's image with NitrOS-9 works); its BASIC floppies are in the menu (Hard disk: the part). Tapes do not work. Online games, by FujiNet's lobby, and programs straight from TNFS servers: Online games in its menu (TV/NABU), with the picoZ80 on your WiFi.
+more: If you start it without a cartridge, you get a CoCo 3 with BASIC. It has 512K of memory, which you can change to 128K in the menu (TV/NABU). If a game asks what monitor you have, choose composite or TV. To use RGB, set Monitor to RGB in the menu first. Disks start by themselves, and the menu lists the other programs on them. Programs write to your disk and hard disk files directly, so keep a copy. If the disk is in a zip, changes go to a .sav file next to it. Hard disk images start OS-9 on a 6309 processor, including CoCo SDC images with NitrOS-9. If the image also holds BASIC floppies, you can choose them in the menu. Tapes don't work. If your picoZ80 is on your WiFi, you can also play online games from FujiNet's lobby and run programs from TNFS servers. Choose Online games in the menu (TV/NABU).
 icon:
 ............
 ............

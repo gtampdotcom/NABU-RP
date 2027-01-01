@@ -3,7 +3,7 @@ type: Computers
 short: Atari 8-bit computer disks, programs and cartridges.
 roms: atarixl.rom (the 800XL's OS) and ataribas.rom (BASIC; optional), or MAME's a800xl.zip, in nabu/plugins/atari8/
 opens: .atr .xex .xfd .car anywhere; .com .rom .bin too in a folder named atari8bit, atari8 or atari800
-more: An NTSC 800XL, with the 130XE's 128K for what uses it. Disks are drive 1 and booted; programs and cartridges are started; on its own it is BASIC. Disks are written to only until it stops. Games in BASIC: turn BASIC on in its menu (TV/NABU). Network (in its menu, with the picoZ80 on your WiFi): online games, by way of FujiNet's lobby, and disks and programs straight from FujiNet's TNFS servers, or one of your own. Programs for a FujiNet find its network devices (HTTP, HTTPS, TCP, UDP, JSON), app keys and netstream here; its other network file systems, WebSockets, TCP servers and CONFIG are not there. Copy-protected disk images (.atx) and cassettes do not work.
+more: This is an American (NTSC) 800XL, with the 130XE's 128K for programs that use it. Disks go into drive 1 and start by themselves, as do programs and cartridges. If you don't choose a file, you get BASIC. Some games need BASIC, which you can turn on in the menu (TV/NABU). Programs can write to a disk, but the changes are lost when you leave. If your picoZ80 is on your WiFi, Network in the menu lets you play online games from FujiNet's lobby and load disks and programs from FujiNet's TNFS servers, or from your own. Programs written for a FujiNet can use HTTP, HTTPS, TCP, UDP, JSON, app keys and netstream. FujiNet's other network file systems, WebSockets, TCP servers and CONFIG aren't supported. Copy-protected disk images (.atx) and cassettes don't work.
 icon:
 ............
 ............

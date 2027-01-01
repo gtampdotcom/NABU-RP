@@ -1,9 +1,9 @@
 name: Atari 5200
 type: Consoles
-short: Atari 5200 cartridges, and FujiNet's online games.
+short: Atari 5200 cartridges and FujiNet's online games.
 roms: 5200.rom (the console's BIOS) in nabu/plugins/atari5200
-opens: .a52 cartridges; .bin, .rom, .car and .zip cartridges in a folder named atari5200, atari-5200, a5200 or 5200. Started by itself it opens its menu, for the online games
-more: Cartridges of 4K to 32K, Bounty Bob's 40K and Super Carts to 512K. The joystick is the analog stick pushed all the way; for a paddle's game the menu (TV/NABU) makes it stay where you put it. Fire is the upper button, a second button, B or <<< the lower one; the menu can put both on fire, and has START, PAUSE, RESET and the keypad for a joystick with one button. Online: 5 Card Stud, Battleship, FujiBarrage, FujiBlast, FujiNet Golf, Fujitzee, M.U.L.E. and Texas Hold'em, over the picoZ80's WiFi. The FujiNet games were tried; the console's own cartridges were not, as there were none to try.
+opens: .a52 cartridges; .bin, .rom, .car and .zip cartridges in a folder named atari5200, atari-5200, a5200 or 5200. If you start it without a file, you get the menu with the online games
+more: It runs cartridges from 4K to 32K, the 40K Bounty Bob cartridge and Super Carts up to 512K. Your joystick works like the 5200's analog stick pushed all the way. For paddle games, the menu (TV/NABU) can make it stay where you put it. Fire is the upper button, and a second button, B or <<< is the lower one. If you only have one button, the menu can make it do both, and it also has START, PAUSE, RESET and the keypad. If your picoZ80 is on your WiFi, you can play 5 Card Stud, Battleship, FujiBarrage, FujiBlast, FujiNet Golf, Fujitzee, M.U.L.E. and Texas Hold'em online. So far only the online games have been tested, not the console's own cartridges.
 picture: FujiNet Golf on a NABU with an F18A or a PICO9918
 icon:
 ............

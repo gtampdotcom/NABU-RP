@@ -2,8 +2,8 @@ name: FujiNet games
 type: Consoles
 short: FujiNet's online games for the MSX, ColecoVision and Sega Master System.
 roms: coleco.rom in nabu/plugins/coleco, for the ColecoVision's games only
-opens: nothing; started by itself it asks for the system, then shows the games that are online now. .col, .sms and .rom cartridges in a folder named fujinet
-more: Folo, FujiBlast and M.U.L.E. on the MSX; FujiBarrage, FujiBlast, FujiNet Golf and M.U.L.E. on the ColecoVision and the Master System. The games come from FujiNet's servers when you choose them: the picoZ80 has to be on your WiFi, a FujiNet is not needed. A joystick with one button is enough; keys that a joystick has not are in the menu (TV/NABU). For cartridges without a network use the picoZ80's own MSX, ColecoVision and Master System: they have more mappers, sound chips and disks.
+opens: .col, .sms and .rom cartridges in a folder named fujinet. If you start it without a file, it asks which system you want and lists the games that are online now
+more: On the MSX you can play Folo, FujiBlast and M.U.L.E. On the ColecoVision and the Master System you can play FujiBarrage, FujiBlast, FujiNet Golf and M.U.L.E. Your picoZ80 has to be on your WiFi, but you don't need a FujiNet. Each game is downloaded from FujiNet's servers when you choose it. A one-button joystick is enough, because the menu (TV/NABU) has the keys a joystick doesn't. To play ordinary cartridges, use the MSX, ColecoVision and Master System that are built into the picoZ80. They support more kinds of cartridges, more sound chips, and disks.
 picture: FujiBlast on a NABU with an F18A or a PICO9918, as a Master System
 icon:
 ............

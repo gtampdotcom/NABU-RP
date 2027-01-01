@@ -3,7 +3,7 @@ type: Consoles
 short: Bally Professional Arcade / Astrocade cartridges, and its built-in games.
 roms: astro.bin (8K), or MAME's astrocde.zip, in nabu/plugins/astrocade/
 opens: .bin cartridges, and zips of them, in a folder named astrocade or bally
-more: Without a cartridge it is the console with its own Gunfight, Checkmate, Calculator and Scribbling. The knob on top of its handle turns with the joystick's left and right, or with the keys <<< and >>>; the menu (TV/NABU) can give it to joystick 2. In BASIC you type on the NABU's keyboard and the keypad's coloured shifts are pressed for you. BASIC's tape, the light pen and cartridges over 8K are not there. Online games, by FujiNet's lobby, and programs straight from TNFS servers: Online games in its menu (TV/NABU), with the picoZ80 on your WiFi. Then press 1 in the console's own menu.
+more: If you start it without a cartridge, you get the console's built-in Gunfight, Checkmate, Calculator and Scribbling. To turn the knob on the hand controller, move the joystick left and right or press <<< and >>>. The menu (TV/NABU) can also put the knob on joystick 2. In BASIC you can type on the NABU's keyboard, without worrying about the keypad's coloured shift keys. The BASIC tape, the light pen and cartridges bigger than 8K aren't supported. If your picoZ80 is on your WiFi, you can also play online games from FujiNet's lobby and run programs from TNFS servers. Choose Online games in the menu (TV/NABU). When the console's own menu appears, press 1.
 picture: The Incredible Wizard on a NABU with an F18A or a PICO9918
 icon:
 ............

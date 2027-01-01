@@ -3,7 +3,7 @@ type: Arcade
 short: The arcade game, from your own MAME set.
 roms: None besides gauntlet.zip
 opens: gauntlet.zip (the set gauntlet, revision 14)
-more: The arcade board itself, with its speech. High scores are not kept.
+more: This emulates the original arcade board, including its speech. High scores aren't saved.
 icon:
 ............
 .##......##.

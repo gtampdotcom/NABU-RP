@@ -3,7 +3,7 @@ type: Consoles
 short: PC Engine and TurboGrafx-16 HuCards.
 roms: None
 opens: .pce, also zipped
-more: HuCards up to 1 MB, and Street Fighter II'. Samples are not played, and there is no CD-ROM.
+more: It plays HuCards up to 1 MB, and Street Fighter II'. Sampled sounds aren't played, and CD-ROM games aren't supported.
 icon:
 ............
 ...######...

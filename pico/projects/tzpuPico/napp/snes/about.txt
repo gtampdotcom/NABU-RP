@@ -3,7 +3,7 @@ type: Consoles
 short: Super Nintendo cartridges.
 roms: None
 opens: .sfc .smc, also zipped
-more: LoROM and HiROM cartridges up to 4 MB. Cartridges with a chip of their own, such as the Super FX, do not run.
+more: It plays LoROM and HiROM cartridges up to 4 MB. Games with an extra chip in the cartridge, such as the Super FX, don't work.
 icon:
 ............
 ............

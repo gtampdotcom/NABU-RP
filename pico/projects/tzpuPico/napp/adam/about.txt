@@ -1,9 +1,9 @@
 name: Coleco Adam
 type: Computers
-short: Coleco's Adam computer: SmartWriter, digital data packs, disks, and FujiNet's online games.
+short: Coleco's Adam computer, with SmartWriter, digital data packs, disks and FujiNet's online games.
 roms: adam.zip, or os7.rom, wp.rom and eos.rom, in nabu/plugins/adam
-opens: .ddp tapes; .ddp, .dsk and .zip in a folder named adam, coleco-adam or colecoadam. Started by itself it opens its menu, over SmartWriter
-more: 64K and a 64K memory expander, a keyboard, disks and tapes that can be written, two controllers. SYM, then 1 to 6 are the SmartKeys; SYM and a letter are HOME, UNDO, STORE and the others: the menu (TV/NABU) lists them. With one joystick button all works: the menu makes the joystick the arrow keys with Space or RETURN, and sends any key. Online: 5 Card Stud, Black Jack, FujiBarrage, FujiBlast, FujiNet Golf, Fujirkle, Fujitzee, M.U.L.E., SYN-ACK-WIRE and Texas Hold'em, over the picoZ80's WiFi. The printer is not there. The FujiNet games and SmartWriter were tried; the Adam's own tapes and disks were not, as there were none to try.
+opens: .ddp tapes; .ddp, .dsk and .zip in a folder named adam, coleco-adam or colecoadam. If you start it without a file, you get SmartWriter and the menu
+more: This is an Adam with 64K, a 64K memory expander and two controllers. Anything you save to a disk or tape is kept. Press SYM and then 1 to 6 for the SmartKeys, or SYM and a letter for keys such as HOME, UNDO and STORE. The menu (TV/NABU) lists them all. You can do everything with a one-button joystick, because the menu can turn it into the arrow keys and press any key for you. If your picoZ80 is on your WiFi, you can play 5 Card Stud, Black Jack, FujiBarrage, FujiBlast, FujiNet Golf, Fujirkle, Fujitzee, M.U.L.E., SYN-ACK-WIRE and Texas Hold'em online. The printer isn't supported. So far only SmartWriter and the online games have been tested, not the Adam's own tapes and disks.
 picture: FujiBlast on a NABU with an F18A or a PICO9918
 icon:
 ............

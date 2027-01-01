@@ -3,7 +3,7 @@ type: Consoles
 short: Vectrex cartridges.
 roms: vectrex.rom in nabu/plugins/vectrex/
 opens: .vec
-more: Draws the lines of the vector screen in a bitmap. The 3-D Imager and the light pen are not there.
+more: The Vectrex drew its games with lines on a vector screen, and here those lines are drawn on the NABU's screen. The 3-D Imager and the light pen aren't supported.
 icon:
 ............
 ..########..

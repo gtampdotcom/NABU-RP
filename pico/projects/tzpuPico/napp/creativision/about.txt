@@ -3,7 +3,7 @@ type: Consoles
 short: CreatiVision (Dick Smith Wizzard, FunVision) cartridges, and its BASIC.
 roms: bioscv.rom (2K), or MAME's crvision.zip, in nabu/plugins/creativision/
 opens: .bin and .rom cartridges, and zips of them, in a folder named creativision
-more: The joystick's button does the console's RESET and start keys: press it to come to the game's number, move the stick for another number, press it again to play, and once more when the game is over. In BASIC you type on the NABU's keyboard. The cassette recorder and the printer are not there.
+more: The joystick button also works as the console's RESET and start keys. Press it to get to the game number, move the stick to change the number, and press it again to play. When the game is over, press it once more. In BASIC you type on the NABU's keyboard. The cassette recorder and the printer aren't supported.
 picture: Crazy Chicky
 icon:
 ............

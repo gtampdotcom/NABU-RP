@@ -1,9 +1,9 @@
 name: Emerson Arcadia 2001
 type: Consoles
-short: The Arcadia 2001 of 1982, and its many cousins, with FujiNet's online games.
+short: The Arcadia 2001 console from 1982 and its many clones, with FujiNet's online games.
 roms: none needed
-opens: .bin and .zip in a folder named arcadia, arcadia2001 or emerson. Started by itself it opens its menu, where the online games are
-more: Two players: the discs are the joysticks, and the button is the fire (the keypad's 2). 0 to 9, RETURN and C are the keypad; S, O and L are START, OPTION and SELECT. With one joystick button all works: the menu (TV/NABU) presses any key. Online: FujiBarrage, FujiBlast, FujiNet Golf and M.U.L.E., over the picoZ80's WiFi. Only those four and test programs were tried, not the console's own cartridges, as there were none to try.
+opens: .bin and .zip in a folder named arcadia, arcadia2001 or emerson. If you start it without a file, you get the menu with the online games
+more: Two people can play. The joysticks move the discs, and the joystick button is fire (2 on the keypad). On the NABU's keyboard, 0 to 9, RETURN and C are the keypad, S is START, O is OPTION and L is SELECT. If you only have a one-button joystick, the menu (TV/NABU) can press any key for you. If your picoZ80 is on your WiFi, you can play FujiBarrage, FujiBlast, FujiNet Golf and M.U.L.E. online. So far only those four games and some test programs have been tested, not the console's own cartridges.
 picture: FujiNet Golf on a NABU with an F18A or a PICO9918
 icon:
 ............

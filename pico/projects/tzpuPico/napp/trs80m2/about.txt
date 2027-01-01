@@ -1,9 +1,9 @@
 name: TRS-80 Model II
 type: Computers
-short: Tandy's business computer of 1979, with its 8" disk drive and 80 columns, and FujiNet's online games.
+short: Tandy's business computer from 1979, with an 8" disk drive, 80 columns and FujiNet's online games.
 roms: MAME's trs80m2.zip in nabu/plugins/trs80m2
-opens: .imd, .dsk (256256 bytes) and .zip in a folder named trs80m2 or model2. Started by itself: a prompt, and its menu
-more: A disk with a system on it starts as in the machine, by its own ROM; what is written is kept. A disk that has only programs on it needs no system: the plugin has a small CP/M of its own for them, with DIR, and starts the program by itself. All 80 columns on an F18A or PICO9918; on the NABU's own video chip 40 of them, or all in small letters. Joystick 1 is the arrows, the button is Space or any key you choose. Online: 5 Card Stud, Blackjack, Fujirkle and Fujitzee, over the picoZ80's WiFi. Those four and test programs were tried; TRSDOS and Tandy's own programs were not, as there were none to try.
+opens: .imd, .dsk (256256 bytes) and .zip in a folder named trs80m2 or model2. If you start it without a file, you get a prompt and the menu
+more: System disks start just as they did on the real computer, and anything you save is kept. If a disk only has programs on it, the plugin starts the program for you, using a small CP/M of its own. An F18A or PICO9918 shows all 80 columns. The NABU's own video chip shows 40 at a time, or all 80 in small letters. Joystick 1 works as the arrow keys, and the button is Space or any key you choose. If your picoZ80 is on your WiFi, you can play 5 Card Stud, Blackjack, Fujirkle and Fujitzee online. So far only those four games and some test programs have been tested, not TRSDOS or Tandy's own software.
 picture: Blackjack
 icon:
 ............

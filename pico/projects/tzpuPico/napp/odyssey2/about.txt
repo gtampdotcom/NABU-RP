@@ -1,9 +1,9 @@
 name: Magnavox Odyssey 2
 type: Consoles
-short: The Odyssey 2 of 1978, the Philips Videopac G7000 in Europe, with FujiNet's online games.
+short: The Odyssey 2 from 1978, sold in Europe as the Philips Videopac G7000, with FujiNet's online games.
 roms: o2rom.bin (or o2bios.rom), or MAME's odyssey2.zip, in nabu/plugins/odyssey2. For The Voice, optional: O2EM's recordings (E480.WAV to EE96.WAV) in nabu/plugins/odyssey2/voice, or its ROMs sp0256b-019.bin and spr128-003.bin next to o2rom.bin
-opens: .bin, .rom, .o2 and .zip in a folder named odyssey2, o2, videopac or g7000. Started by itself it has the online games
-more: Two joysticks and the console's keyboard, which is the NABU's: Go is ENTER, DEL is CLEAR. SELECT GAME waits for a number, mostly 1; the menu (TV/NABU) presses any key for you, so one joystick is enough. A game for one player reads the left or the right joystick, so yours moves both until a second one is used. Cartridges of 2K to 16K, and The Voice, which speaks in ten of them. European games that need it have Europe's 50 pictures a second by themselves, others by a setting. Not there: the Videopac+ graphics, the chess module's own processor. Online: FujiBarrage, FujiBlast, FujiNet Golf and M.U.L.E., over the picoZ80's WiFi. Those four and 130 cartridges were tried.
+opens: .bin, .rom, .o2 and .zip in a folder named odyssey2, o2, videopac or g7000. If you start it without a file, you get the online games
+more: You can use two joysticks, and the NABU's keyboard is the console's keyboard. GO is ENTER and DEL is CLEAR. When you see SELECT GAME, press a number, usually 1. If you only have a joystick, the menu (TV/NABU) can press any key for you. Some one-player games use the left joystick and others the right, so yours controls both until you use a second one. It runs cartridges from 2K to 16K, and ten of them talk if you have The Voice. European games run at 50 Hz when they need it, and you can also choose that yourself in the menu. The Videopac+ graphics and the chess module aren't supported. If your picoZ80 is on your WiFi, you can play FujiBarrage, FujiBlast, FujiNet Golf and M.U.L.E. online. Those four games and 130 cartridges have been tested.
 picture: FujiBlast on a NABU with an F18A or a PICO9918
 icon:
 ............

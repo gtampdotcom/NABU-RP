@@ -3,7 +3,7 @@ type: Games
 short: Doom, from your own WAD.
 roms: None: your own WAD, the free shareware one too
 opens: .wad
-more: The real engine (doomgeneric, from Chocolate Doom), with sound effects, music and saved games. Keyboard or joystick.
+more: This is the real Doom engine (doomgeneric, based on Chocolate Doom), with sound effects, music and saved games. You can play with the keyboard or a joystick.
 icon:
 ............
 ..########..

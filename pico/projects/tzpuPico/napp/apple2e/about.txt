@@ -3,7 +3,7 @@ type: Computers
 short: Apple IIe disks, with 128K and two drives.
 roms: AppleIIe.rom, apple2e-character.rom and AppleIIe_DiskII.rom in nabu/plugins/apple2e/
 opens: .do .po .nib .hdv .2mg anywhere; .dsk and .zip in a folder named apple2, apple2e, appleii or appleiie
-more: Text in 40 and 80 columns, low, high and double high resolution, and ProDOS hard disks. What a program writes goes back to the disk file. Online games, by FujiNet's lobby, and programs straight from TNFS servers: Online games in its menu (TV/NABU), with the picoZ80 on your WiFi.
+more: It shows text in 40 and 80 columns, and graphics in low, high and double high resolution. ProDOS hard disks work too. Anything a program saves is written back to the disk file. If your picoZ80 is on your WiFi, you can also play online games from FujiNet's lobby and run programs from TNFS servers. Choose Online games in the menu (TV/NABU).
 icon:
 ............
 .##########.

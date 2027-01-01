@@ -1,9 +1,9 @@
 name: Fairchild Channel F
 type: Consoles
-short: The Channel F of 1976, the first console with cartridges, with FujiNet's online games.
+short: The Channel F from 1976, the first console with cartridges, plus FujiNet's online games.
 roms: sl31253.bin and sl31254.bin (sl90025.bin instead of the first is the Channel F II's), or MAME's channelf.zip, in nabu/plugins/channelf
-opens: .bin, .chf and .zip in a folder named channelf, chanf or fairchild. Started by itself it has the console's own Tennis and Hockey (1 or 2, then 4)
-more: Two players. The joystick moves the hand controller and its button pushes it down; button 2 pulls it up, and <<< and >>> turn it. 1 to 4 are TIME, HOLD, MODE and START. With one joystick button all works: the menu (TV/NABU) says what the button does, and presses any other. Online: FujiBarrage, FujiBlast, FujiNet Golf and M.U.L.E., over the picoZ80's WiFi. Those four, the console's own games and test programs were tried, not the Videocarts, as there were none to try.
+opens: .bin, .chf and .zip in a folder named channelf, chanf or fairchild. If you start it without a file, you get the built-in Tennis and Hockey (press 1 or 2, then 4)
+more: Two people can play. The joystick moves the hand controller, and its button pushes the controller down. A second button pulls it up, and <<< and >>> twist it. Keys 1 to 4 are TIME, HOLD, MODE and START. If you only have a one-button joystick, the menu (TV/NABU) lets you choose what the button does and can press the other controls for you. If your picoZ80 is on your WiFi, you can play FujiBarrage, FujiBlast, FujiNet Golf and M.U.L.E. online. So far those four games, the console's built-in games and some test programs have been tested, but no Videocarts.
 picture: FujiNet Golf on a NABU with an F18A or a PICO9918
 icon:
 ............
